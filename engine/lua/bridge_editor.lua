@@ -191,6 +191,7 @@ return function(ctx)
 					quality = gem.quality,
 					enabled = gem.enabled ~= false,
 					support = (gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.support) and true or false,
+					color = gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.color or nil,
 					error = gem.errMsg and strip(gem.errMsg) or nil,
 				})
 			end
@@ -466,20 +467,54 @@ return function(ctx)
 		local build = requireBuild()
 		local gems = { }
 		for id, gem in pairs(build.data.gems) do
-			if not gem.uniqueTriggered and gem.name then
+			local effect = gem.grantedEffect
+			-- Like PoB's gem picker: leave out skills only items or passives grant.
+			if not gem.uniqueTriggered and gem.name and not (effect and (effect.fromItem or effect.fromTree)) then
+				local levels = effect and effect.levels
 				t_insert(gems, {
 					id = id,
 					name = gem.name,
-					support = (gem.grantedEffect and gem.grantedEffect.support) and true or false,
+					support = (effect and effect.support) and true or false,
 					tags = gem.tagString,
 					type = gem.gemType,
 					max_level = gem.naturalMaxLevel,
+					-- 1 strength (red), 2 dexterity (green), 3 intelligence (blue).
+					color = effect and effect.color or nil,
+					level_req = levels and levels[1] and levels[1].levelRequirement or nil,
+					description = effect and effect.description and strip(effect.description) or nil,
 					req = { str = gem.reqStr, dex = gem.reqDex, int = gem.reqInt },
 				})
 			end
 		end
 		table.sort(gems, function(a, b) return a.name < b.name end)
 		return { gems = gems }
+	end
+
+	-- Support gems that can support the active skill of a skill group
+	-- (1-based, as in PoB's socket group list), as PoB's gem picker decides.
+	function commands.support_fit(req)
+		local build = requireBuild()
+		local group = build.skillsTab.socketGroupList[tonumber(req.group) or 0]
+		local names = { }
+		local skills = group and group.displaySkillList
+		if skills and skills[1] then
+			local seen = { }
+			for _, gem in pairs(build.data.gems) do
+				local effect = gem.grantedEffect
+				if effect and effect.support and not effect.fromItem and not effect.fromTree and not seen[gem.name] then
+					for _, activeSkill in ipairs(skills) do
+						local ok, fits = pcall(calcLib.canGrantedEffectSupportActiveSkill, effect, activeSkill)
+						if ok and fits then
+							seen[gem.name] = true
+							t_insert(names, gem.name)
+							break
+						end
+					end
+				end
+			end
+			table.sort(names)
+		end
+		return { names = names }
 	end
 
 	-- Replaces the build's skill groups with the given list:
@@ -669,6 +704,126 @@ return function(ctx)
 		for _, g in pairs(build.data.gems) do
 			if g.gameId == id then return g end
 		end
+	end
+
+	---------------------------------------------------------------------------
+	-- Build overview: what each equipped item does for the build
+	---------------------------------------------------------------------------
+
+	-- Words in passive stat text that point at this slot or item type.
+	local function itemKeywords(slotName, item)
+		local words = { }
+		local slotBase = slotName:gsub(" Swap$", ""):gsub(" %d+$", "")
+		if slotBase ~= "Weapon" then
+			t_insert(words, slotBase)
+		end
+		local itemType = item.base and item.base.type
+		if itemType and itemType ~= slotBase then
+			local short = itemType:gsub("^One Hand ", ""):gsub("^Two Hand ", "")
+			t_insert(words, short)
+			if itemType:match("^One Hand") then t_insert(words, "One Handed") end
+			if itemType:match("^Two Hand") or itemType == "Staff" or itemType == "Bow" or itemType == "Crossbow" then
+				t_insert(words, "Two Handed")
+			end
+			if itemType == "Staff" then
+				t_insert(words, "Quarterstav")
+				t_insert(words, "Stav")
+			elseif itemType == "Focus" then
+				t_insert(words, "Foci")
+			end
+		end
+		return words
+	end
+
+	local function hasWord(text, word)
+		return text:find("%f[%w]" .. word:gsub("%p", "%%%0")) ~= nil
+	end
+
+	-- Allocated passives whose text names the item's slot or type, or one of
+	-- the defences the item has (global defence bonuses scale it too).
+	local function treeBonuses(build, slotName, item)
+		local words = itemKeywords(slotName, item)
+		local defences = { }
+		local ad = item.armourData or { }
+		if (ad.Armour or 0) > 0 then t_insert(defences, "Armour") end
+		if (ad.Evasion or 0) > 0 then t_insert(defences, "Evasion") end
+		if (ad.EnergyShield or 0) > 0 then t_insert(defences, "Energy Shield") end
+		local out = { }
+		for id, node in pairs(build.spec.allocNodes) do
+			local lines = { }
+			for _, raw in ipairs(node.sd or { }) do
+				local line = strip(raw) or ""
+				local named = false
+				for _, w in ipairs(words) do
+					if hasWord(line, w) then named = true break end
+				end
+				-- "from Equipped Gloves" etc. only counts for that slot.
+				local otherSlot = line:find("Equipped") and not named
+				local defence = false
+				if not otherSlot then
+					for _, d in ipairs(defences) do
+						if hasWord(line, d) then defence = true break end
+					end
+				end
+				if named or defence then
+					t_insert(lines, line)
+				end
+			end
+			if lines[1] and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" then
+				t_insert(out, { id = id, name = strip(node.dn or node.name), type = node.type, lines = lines })
+			end
+		end
+		table.sort(out, function(a, b) return a.name < b.name end)
+		return out
+	end
+
+	-- For every equipped item: its defences, what it changes in the build
+	-- (PoB's own comparison of the build with and without it, as stat lines
+	-- and raw numbers), and the allocated passives that boost it.
+	function commands.item_impact()
+		local build = requireBuild()
+		local itemsTab = build.itemsTab
+		local calcFunc, calcBase = build.calcsTab:GetMiscCalculator(build)
+		local statKeys = ctx.stat_keys or { }
+		local result = { }
+		for _, slotName in ipairs(GEAR_SLOTS) do
+			local slot = itemsTab.slots[slotName]
+			local item = slot and slot.selItemId and slot.selItemId ~= 0 and itemsTab.items[slot.selItemId] or nil
+			if item then
+				local entry = { slot = slotName, name = strip(item.title or item.name), changes = { }, deltas = { } }
+				local ad = item.armourData
+				if ad then
+					entry.defences = {
+						armour = ad.Armour, evasion = ad.Evasion,
+						energy_shield = ad.EnergyShield, ward = ad.Ward,
+					}
+				end
+				if calcFunc and not slotName:match("Swap$") then
+					local ok, without = pcall(calcFunc, { repSlotName = slotName, repItem = nil })
+					if ok and without then
+						local fakeTooltip = {
+							AddLine = function(_, _, text)
+								local line = strip(text)
+								if line and line ~= "" then t_insert(entry.changes, line) end
+							end,
+							AddSeparator = function() end,
+						}
+						-- Base = build without the item, compare = build as it is.
+						pcall(build.AddStatComparesToTooltip, build, fakeTooltip, without, calcBase, "This item gives you:")
+						for _, key in ipairs(statKeys) do
+							local a, b = without[key], calcBase[key]
+							if type(a) == "number" and type(b) == "number" and a == a and b == b
+								and math.abs(b - a) > 1e-6 and math.abs(b) ~= math.huge and math.abs(a) ~= math.huge then
+								entry.deltas[key] = b - a
+							end
+						end
+					end
+				end
+				entry.tree = treeBonuses(build, slotName, item)
+				t_insert(result, entry)
+			end
+		end
+		return { items = result }
 	end
 
 	-- Loads a .build file as the current build: class and ascendancy,

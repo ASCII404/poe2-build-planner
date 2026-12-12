@@ -3,6 +3,7 @@
   // click a node to allocate or remove it. With GGG's tree art downloaded
   // (npm run fetch-tree-art) nodes use the game's icons and frames and the
   // class artwork sits in the centre; without it, plain circles are drawn.
+  import { clampZoom } from "../lib/zoom";
   import { onMount } from "svelte";
   import { Application, Container, Graphics, Sprite, TilingSprite } from "pixi.js";
   import type { TreeNode } from "../lib/engine";
@@ -240,6 +241,9 @@
     }
   }
 
+  // Scale that shows the whole tree; zooming out stops a little past it.
+  let fitScale = 0.05;
+
   function fit() {
     if (!app || !world || !nodes.length) return;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -257,6 +261,7 @@
     const w = app.renderer.width / app.renderer.resolution;
     const h = app.renderer.height / app.renderer.resolution;
     const scale = Math.min(w / (maxX - minX + pad * 2), h / (maxY - minY + pad * 2));
+    fitScale = scale;
     world.scale.set(scale);
     world.position.set(w / 2 - ((minX + maxX) / 2) * scale, h / 2 - ((minY + maxY) / 2) * scale);
   }
@@ -275,7 +280,7 @@
   function zoomAt(sx: number, sy: number, factor: number) {
     if (!world) return;
     const old = world.scale.x;
-    const next = Math.min(2, Math.max(0.01, old * factor));
+    const next = clampZoom(old * factor, fitScale);
     const wx = (sx - world.position.x) / old;
     const wy = (sy - world.position.y) / old;
     world.scale.set(next);

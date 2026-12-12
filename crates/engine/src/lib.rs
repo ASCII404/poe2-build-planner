@@ -171,6 +171,8 @@ pub fn is_reading_command(cmd: &str) -> bool {
             | "preview_node"
             | "list_gems"
             | "search_uniques"
+            | "support_fit"
+            | "item_impact"
             | "export_build_file"
     )
 }

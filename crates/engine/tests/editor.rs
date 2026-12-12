@@ -51,6 +51,8 @@ fn edit_a_build_from_scratch() {
     let r = call(&mut e, "set_class", json!({ "class_id": 7 }));
     assert_eq!(r["editor"]["tree"]["class"], "Sorceress");
     assert_eq!(allocated(&r).len(), 1);
+    // No skill picked yet: PoB's fallback punch isn't reported as the main skill.
+    assert!(r["build"]["main_skill"].is_null(), "{}", r["build"]["main_skill"]);
     drop(r);
 
     // Tree data: thousands of nodes, every class with its ascendancies.
@@ -141,6 +143,19 @@ fn edit_a_build_from_scratch() {
     assert!(stat(&r, "TotalDPS") > 0.0);
     let groups = r["editor"]["skills"]["groups"].as_array().unwrap();
     assert_eq!(groups.len(), 1);
+    // Fireball is an intelligence (blue) gem.
+    assert_eq!(groups[0]["gems"][0]["color"], 3);
+
+    // The gem picker's "works with this skill" list for the Fireball group.
+    let fit = call(&mut e, "support_fit", json!({ "group": 1 }));
+    let fit: Vec<&str> = fit["names"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert!(fit.len() > 10, "only {} supports fit Fireball", fit.len());
+    assert!(!fit.contains(&"Adhesive Grenades I"), "a grenade support fits a spell");
 
     // Items: a pasted rare helmet changes life and resistances, removing it undoes that.
     let life_before = stat(&r, "Life");
@@ -158,6 +173,45 @@ fn edit_a_build_from_scratch() {
     assert_eq!(helmet["item"]["base"], "Twig Circlet");
     assert_eq!(stat(&r, "FireResist"), -20.0);
     assert!(stat(&r, "Life") > life_before);
+
+    // Build overview: the helmet's own impact on the build.
+    let impact = call(&mut e, "item_impact", json!({}));
+    let hood = impact["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["slot"] == "Helmet")
+        .unwrap();
+    assert_eq!(hood["deltas"]["FireResist"], 30.0, "{hood}");
+    assert!(hood["deltas"]["Life"].as_f64().unwrap() >= 50.0, "{hood}");
+    assert!(!hood["changes"].as_array().unwrap().is_empty(), "{hood}");
+    assert!(hood["defences"]["energy_shield"].as_f64().unwrap() > 0.0, "{hood}");
+    // An allocated Energy Shield passive shows up as boosting the hood.
+    let es_node = nodes
+        .iter()
+        .find(|n| {
+            n["ascendancy"].is_null()
+                && n["stats"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|l| l.as_str().unwrap_or("").contains("increased maximum Energy Shield"))
+        })
+        .unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    call(&mut e, "toggle_node", json!({ "node": es_node }));
+    let impact = call(&mut e, "item_impact", json!({}));
+    let hood = impact["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["slot"] == "Helmet")
+        .unwrap();
+    assert!(
+        hood["tree"].as_array().unwrap().iter().any(|n| n["id"].as_u64() == Some(es_node)),
+        "{hood}"
+    );
     let r = call(&mut e, "unequip_item", json!({ "slot": "Helmet" }));
     assert_eq!(stat(&r, "FireResist"), -50.0);
 
