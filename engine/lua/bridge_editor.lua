@@ -611,11 +611,22 @@ return function(ctx)
 	-- Equips an item from its text (as copied in game with Ctrl+C, or from
 	-- PoB). Without a slot, it goes into the first slot it fits, preferring
 	-- an empty one.
+	-- PoB fills its unique list a little at a time on each frame after
+	-- startup; run frames until it's complete so searches see every item.
+	local function waitForUniques()
+		local frames = 0
+		while main.uniqueDB.loading and frames < 5000 do
+			runCallback("OnFrame")
+			frames = frames + 1
+		end
+	end
+
 	function commands.equip_item(req)
 		local build = requireBuild()
 		local itemsTab = build.itemsTab
 		local text = req.text
 		if req.unique then
+			waitForUniques()
 			local u = main.uniqueDB.list[req.unique]
 			if not u then
 				fail("unknown unique item: " .. tostring(req.unique))
@@ -1000,6 +1011,7 @@ return function(ctx)
 	-- Unique items whose name or base contains the query, for a picker.
 	function commands.search_uniques(req)
 		local build = requireBuild()
+		waitForUniques()
 		local q = tostring(req.query or ""):lower()
 		local results = { }
 		for name, item in pairs(main.uniqueDB.list) do

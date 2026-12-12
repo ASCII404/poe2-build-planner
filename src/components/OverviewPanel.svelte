@@ -8,6 +8,11 @@
   import { BELT_SLOTS, DOLL_SLOTS, impactList, rarityClass } from "../lib/overview";
   import { describeBuild } from "../lib/stats";
   import GemIcon from "./GemIcon.svelte";
+  import ItemArt from "./ItemArt.svelte";
+  import { itemPicture } from "../lib/itemArt.svelte";
+
+  // One inventory grid unit in px (matches --u in the styles).
+  const UNIT = 50;
 
   interface Props {
     result: EditorResult;
@@ -71,14 +76,15 @@
         <button
           class="slot {rarityClass(it?.rarity)}"
           class:empty={!it}
+          class:noart={!!it && !itemPicture(it, 10, 10)}
           class:selected={selected === s.slot}
           style="grid-area: {s.area}"
           onclick={() => (selected = s.slot)}
           title={it ? `${it.name}\n${it.base}` : `${s.label}: empty`}
         >
           {#if it}
+            <ItemArt item={it} maxW={s.w * UNIT - 8} maxH={s.h * UNIT - 8} />
             <span class="iname">{it.name}</span>
-            {#if it.name !== it.base}<span class="ibase">{it.base}</span>{/if}
             {#if top}<span class="badge" class:bad={!top.good}>{top.label} {top.text}</span>{/if}
           {:else}
             <span class="slabel">{s.label}</span>
@@ -91,6 +97,7 @@
       {#each BELT_SLOTS as slot (slot)}
         {@const it = slots.get(slot)}
         <button class="mini {rarityClass(it?.rarity)}" class:empty={!it} class:selected={selected === slot} onclick={() => (selected = slot)} title={it?.name ?? `${slot}: empty`}>
+          {#if it}<ItemArt item={it} maxW={40} maxH={36} />{/if}
           <span>{it ? it.name : shortName(slot)}</span>
         </button>
       {/each}
@@ -123,6 +130,7 @@
     <div class="slot-title">{selected}</div>
     {#if item}
       <div class="card {rarityClass(item.rarity)}">
+        <div class="card-art"><ItemArt {item} maxW={180} maxH={200} /></div>
         <div class="card-head">
           <div class="cname">{item.name}</div>
           {#if item.name !== item.base}<div class="cbase">{item.base}</div>{/if}
@@ -189,7 +197,7 @@
 
   /* In-game inventory layout: weapons either side, armour in the middle. */
   .doll {
-    --u: 3.3rem;
+    --u: 50px;
     display: grid; gap: 0.4rem; width: max-content;
     grid-template-columns: repeat(2, var(--u)) calc(var(--u) * 0.9) repeat(2, var(--u)) calc(var(--u) * 0.9) repeat(2, var(--u));
     grid-template-rows: repeat(6, var(--u));
@@ -216,21 +224,28 @@
   .slot.unique { background: linear-gradient(180deg, rgba(120, 60, 20, 0.35), rgba(20, 12, 6, 0.9)); border-color: #7a4a22; }
   .slot.rare { background: linear-gradient(180deg, rgba(110, 100, 30, 0.3), rgba(18, 16, 6, 0.9)); border-color: #6d6228; }
   .slot.magic { background: linear-gradient(180deg, rgba(50, 50, 130, 0.35), rgba(10, 10, 24, 0.9)); border-color: #3f3f88; }
-  .iname { font-size: 0.72rem; font-weight: 600; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
-  .ibase { font-size: 0.62rem; color: var(--muted); line-height: 1.1; }
+  .slot :global(.pic) { position: absolute; inset: 0; margin: auto; }
+  .iname {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 0.1rem 0.2rem; font-size: 0.62rem; font-weight: 600;
+    line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: linear-gradient(0deg, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0)); opacity: 0; transition: opacity 0.12s;
+  }
+  .slot:hover .iname, .slot.selected .iname { opacity: 1; }
+  .slot.noart .iname { position: static; opacity: 1; white-space: normal; background: none; font-size: 0.72rem; }
   .slabel { font-size: 0.68rem; color: #6c6455; }
   .badge {
-    margin-top: 0.15rem; font-size: 0.62rem; padding: 0.05rem 0.3rem; border-radius: 3px;
-    background: rgba(127, 191, 106, 0.18); color: var(--good); white-space: nowrap;
+    position: absolute; top: 3px; right: 3px; z-index: 1; font-size: 0.62rem; padding: 0.05rem 0.3rem; border-radius: 3px;
+    background: rgba(18, 32, 14, 0.88); color: var(--good); white-space: nowrap;
   }
-  .badge.bad { background: rgba(224, 108, 90, 0.18); color: var(--bad); }
+  .badge.bad { background: rgba(40, 14, 10, 0.88); color: var(--bad); }
   .unique .iname, .card.unique .cname { color: #c07a3c; }
   .rare .iname, .card.rare .cname { color: #d9c55a; }
   .magic .iname, .card.magic .cname { color: #8888ff; }
 
   .belt { display: flex; gap: 0.4rem; margin-top: 0.5rem; }
   .mini {
-    width: 5.4rem; height: 2.6rem; font: inherit; font-size: 0.66rem; color: var(--text); cursor: pointer;
+    display: flex; align-items: center; gap: 0.3rem; text-align: left;
+    width: 7.4rem; height: 2.9rem; font: inherit; font-size: 0.66rem; color: var(--text); cursor: pointer;
     background: rgba(0, 0, 0, 0.35); border: 1px solid #3d4a5c; border-radius: 4px; padding: 0.2rem; overflow: hidden;
   }
   .mini.empty { border-style: dashed; border-color: #3a342a; color: #6c6455; }
@@ -249,6 +264,7 @@
 
   .slot-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 0.5rem; }
   .card { background: #0d0b09; border: 1px solid #4a3f2e; border-radius: 6px; overflow: hidden; text-align: center; }
+  .card-art { display: flex; justify-content: center; padding: 0.8rem 0 0.4rem; background: radial-gradient(ellipse at center, #241f18 0%, #0d0b09 70%); }
   .card-head { padding: 0.5rem; background: linear-gradient(180deg, #2a2419, #17140f); border-bottom: 1px solid #4a3f2e; }
   .cname { font-weight: 600; }
   .cbase { color: var(--text); font-size: 0.85rem; }

@@ -2,6 +2,7 @@
   // Gear slots. Put an item in by pasting its text (in game: hover the item
   // and press Ctrl+C, then paste here) or by picking a unique.
   import type { EditorState, UniqueInfo } from "../lib/engine";
+  import ItemArt from "./ItemArt.svelte";
 
   interface Props {
     slots: EditorState["items"]["slots"];
@@ -66,13 +67,18 @@
           {/if}
         </div>
         {#if s.item}
-          <div class="item-name {rarityClass(s.item.rarity)}">{s.item.name}</div>
-          {#if s.item.base && s.item.base !== s.item.name}<div class="base">{s.item.base}</div>{/if}
-          <ul>
-            {#each s.item.lines as l, i (i)}
-              <li class={l.kind}>{l.text}</li>
-            {/each}
-          </ul>
+          <div class="item-body">
+            <ItemArt item={s.item} maxW={64} maxH={110} />
+            <div class="item-text">
+              <div class="item-name {rarityClass(s.item.rarity)}">{s.item.name}</div>
+              {#if s.item.base && s.item.base !== s.item.name}<div class="base">{s.item.base}</div>{/if}
+              <ul>
+                {#each s.item.lines as l, i (i)}
+                  <li class={l.kind}>{l.text}</li>
+                {/each}
+              </ul>
+            </div>
+          </div>
         {:else}
           <div class="empty">Empty</div>
         {/if}
@@ -114,6 +120,8 @@
   .slot-name { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
   .spacer { flex: 1; }
   .item-name { font-weight: 600; }
+  .item-body { display: flex; gap: 0.7rem; align-items: flex-start; }
+  .item-text { min-width: 0; flex: 1; }
   .item-name.unique { color: #c07a3c; }
   .item-name.rare { color: #d9c55a; }
   .item-name.magic { color: #8888ff; }

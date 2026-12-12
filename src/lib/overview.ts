@@ -1,17 +1,17 @@
 // Helpers for the Build overview's inventory view.
 
-/** Where each gear slot sits in the inventory grid (CSS grid-area names). */
-export const DOLL_SLOTS: { slot: string; area: string; label: string }[] = [
-  { slot: "Weapon 1", area: "w1", label: "Weapon" },
-  { slot: "Helmet", area: "helm", label: "Helmet" },
-  { slot: "Weapon 2", area: "w2", label: "Off hand" },
-  { slot: "Amulet", area: "amu", label: "Amulet" },
-  { slot: "Ring 1", area: "r1", label: "Ring" },
-  { slot: "Body Armour", area: "body", label: "Body armour" },
-  { slot: "Ring 2", area: "r2", label: "Ring" },
-  { slot: "Gloves", area: "glo", label: "Gloves" },
-  { slot: "Belt", area: "belt", label: "Belt" },
-  { slot: "Boots", area: "boo", label: "Boots" },
+/** Where each gear slot sits in the inventory grid (CSS grid-area names) and its size in grid units. */
+export const DOLL_SLOTS: { slot: string; area: string; label: string; w: number; h: number }[] = [
+  { slot: "Weapon 1", area: "w1", label: "Weapon", w: 2, h: 4 },
+  { slot: "Helmet", area: "helm", label: "Helmet", w: 2, h: 2 },
+  { slot: "Weapon 2", area: "w2", label: "Off hand", w: 2, h: 4 },
+  { slot: "Amulet", area: "amu", label: "Amulet", w: 0.9, h: 1 },
+  { slot: "Ring 1", area: "r1", label: "Ring", w: 0.9, h: 1 },
+  { slot: "Body Armour", area: "body", label: "Body armour", w: 2, h: 3 },
+  { slot: "Ring 2", area: "r2", label: "Ring", w: 0.9, h: 1 },
+  { slot: "Gloves", area: "glo", label: "Gloves", w: 2, h: 2 },
+  { slot: "Belt", area: "belt", label: "Belt", w: 2, h: 1 },
+  { slot: "Boots", area: "boo", label: "Boots", w: 2, h: 2 },
 ];
 
 export const BELT_SLOTS = ["Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3"];
