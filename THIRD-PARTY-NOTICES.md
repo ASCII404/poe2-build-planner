@@ -33,11 +33,16 @@ notices, at `engine/pob2/LICENSE.md`.
 - **Tauri** (https://tauri.app), MIT or Apache-2.0.
 - **Svelte** (https://svelte.dev), MIT.
 - **PixiJS** (https://pixijs.com), MIT.
+- **dat-schema** (https://github.com/poe-tool-dev/dat-schema), MIT,
+  Copyright (c) 2021 Alexander Drozdov. The app's **Game data** import
+  carries a trimmed copy of its table layouts (and fetches the latest one).
+- **oozextract** (MIT) and **texture2ddecoder** (MIT or Apache-2.0) read the
+  game's compressed files and textures for the Game data import.
 - **ureq**, **serde**, **flate2** and the other Rust crates listed below,
   each under its own licence (mostly MIT and/or Apache-2.0).
 
 ## Tools used only by developers (not shipped)
 
 - **pathofexile-dat** (https://github.com/SnosMe/poe-dat-viewer), MIT, and
-  **dat-schema** (https://github.com/poe-tool-dev/dat-schema), used by the
-  extractor scripts that read a local game install.
+  **dat-schema**, used by the older extractor scripts that read a local game
+  install.

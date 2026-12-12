@@ -11,7 +11,10 @@ interface Sheet {
   h: number;
 }
 
-const SHEETS = ["/gem-art/skill-icons", "/gem-art/gem-items"];
+import { gameDataUrl } from "./gameData";
+
+// skill-icons ships with the app; gem-items is game data.
+const sheets = () => ["/gem-art/skill-icons", gameDataUrl("gem-art/gem-items")];
 
 const state = $state<{ ready: boolean; byPath: Map<string, { sheet: Sheet; x: number; y: number }>; byName: Map<string, string> }>({
   ready: false,
@@ -39,7 +42,7 @@ async function loadSheet(base: string) {
 
 /** Loads the sheets once; safe to call from every component. */
 export function loadGemArt(): Promise<void> {
-  loading ??= Promise.all(SHEETS.map(loadSheet)).then(() => {
+  loading ??= Promise.all(sheets().map(loadSheet)).then(() => {
     state.ready = true;
   });
   return loading;

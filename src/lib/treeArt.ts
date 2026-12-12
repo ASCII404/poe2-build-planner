@@ -3,6 +3,7 @@
 // (meta.scale 0.5), so one sheet pixel is two tree units.
 import { ImageSource, Rectangle, Texture } from "pixi.js";
 import type { TreeNode } from "./engine";
+import { gameDataUrl } from "./gameData";
 
 export interface Sprite {
   texture: Texture;
@@ -124,4 +125,9 @@ export function atlasIconNames(n: TreeNode, active: boolean): string[] {
   return active ? [`atlasActive:${n.icon}`] : [`atlasInactive:${n.icon}`, `atlasActive:${n.icon}`];
 }
 
-export const ATLAS_SHEETS = ["/atlas/atlas-skills", "/atlas/atlas-skills-disabled", "/atlas/atlas-frame", BASE + "background"];
+export const atlasSheets = () => [
+  gameDataUrl("atlas/atlas-skills"),
+  gameDataUrl("atlas/atlas-skills-disabled"),
+  gameDataUrl("atlas/atlas-frame"),
+  BASE + "background",
+];

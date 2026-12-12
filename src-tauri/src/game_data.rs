@@ -1,0 +1,201 @@
+//! Game data the downloads can't include (item and support gem pictures, the
+//! Atlas tree, keyword explanations): read on request from the player's own
+//! Path of Exile 2 install, read-only, and kept in the app's data folder.
+//! The UI loads the files through the `gamedata://` protocol.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use poe2_gamedata::{bundle::Bundles, detect, Schema, BUNDLED_SCHEMA};
+use serde::Serialize;
+use tauri::{Emitter, Manager};
+
+/// dat-schema's current table layouts (a public GitHub release). Game patches
+/// move table columns around, so the newest layout is preferred; the copy
+/// built into the app is the fallback when offline.
+const SCHEMA_URL: &str =
+    "https://github.com/poe-tool-dev/dat-schema/releases/download/latest/schema.min.json";
+
+pub fn data_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
+    app.path()
+        .app_local_data_dir()
+        .ok()
+        .map(|d| d.join("game-data"))
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct GameDataStatus {
+    /// Files were imported and are in use.
+    pub imported: bool,
+    /// The install they came from (or the one found, if nothing was imported).
+    pub game_dir: Option<String>,
+    pub summary: Option<serde_json::Value>,
+    pub imported_at: Option<u64>,
+}
+
+fn read_info(dir: &Path) -> Option<serde_json::Value> {
+    let text = std::fs::read_to_string(dir.join("info.json")).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+pub fn status(app: &tauri::AppHandle, saved_game_dir: Option<String>) -> GameDataStatus {
+    let info = data_dir(app).and_then(|d| read_info(&d));
+    let game_dir = saved_game_dir
+        .filter(|d| detect::normalize(Path::new(d)).is_some())
+        .or_else(|| {
+            detect::find(app.path().home_dir().ok().as_deref()).map(|p| p.display().to_string())
+        });
+    GameDataStatus {
+        imported: info.is_some(),
+        game_dir,
+        summary: info.as_ref().map(|i| i["summary"].clone()),
+        imported_at: info.as_ref().and_then(|i| i["imported_at"].as_u64()),
+    }
+}
+
+fn latest_schema() -> Option<Schema> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(15)))
+        .build()
+        .into();
+    let mut res = agent
+        .get(SCHEMA_URL)
+        .header("User-Agent", crate::build_links::USER_AGENT)
+        .call()
+        .ok()?;
+    let text = res
+        .body_mut()
+        .with_config()
+        .limit(32 * 1024 * 1024)
+        .read_to_string()
+        .ok()?;
+    let schema = Schema::from_json(&text).ok()?;
+    poe2_gamedata::TABLES
+        .iter()
+        .all(|t| schema.has(t))
+        .then_some(schema)
+}
+
+#[derive(Clone, Serialize)]
+struct Progress {
+    step: String,
+    fraction: f32,
+}
+
+/// Imports from `game_dir` (a folder the player picked or that was found).
+/// Blocking; run it off the UI thread.
+pub fn import(app: &tauri::AppHandle, game_dir: &Path) -> Result<poe2_gamedata::Summary, String> {
+    let game_dir = detect::normalize(game_dir).ok_or_else(|| {
+        format!(
+            "{} isn't a Path of Exile 2 folder. Pick the folder that has the game's Bundles2 folder in it.",
+            game_dir.display()
+        )
+    })?;
+    let out = data_dir(app).ok_or("Couldn't find the app's data folder.")?;
+    let send = |step: &str, fraction: f32| {
+        let _ = app.emit(
+            "game-data-progress",
+            Progress {
+                step: step.to_string(),
+                fraction,
+            },
+        );
+    };
+    send("Getting the latest table layout", 0.0);
+    let bundled = Schema::from_json(BUNDLED_SCHEMA)?;
+    let latest = latest_schema();
+    send("Reading the game's file index", 0.01);
+    let run = |schema: &Schema| -> Result<poe2_gamedata::Summary, String> {
+        let mut files = Bundles::open(&game_dir)?;
+        poe2_gamedata::import(&mut files, schema, &out, &mut |step, f| send(step, f))
+    };
+    let summary = match &latest {
+        Some(schema) => run(schema).or_else(|_| run(&bundled))?,
+        None => run(&bundled)?,
+    };
+    // Note when and from where, for the status line.
+    if let Some(mut info) = read_info(&out) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        info["imported_at"] = serde_json::json!(now);
+        info["game_dir"] = serde_json::json!(game_dir.display().to_string());
+        let _ = std::fs::write(out.join("info.json"), info.to_string());
+    }
+    Ok(summary)
+}
+
+/// Serves `gamedata://localhost/<path>` (`http://gamedata.localhost/<path>`
+/// on Windows) from the data folder.
+pub fn serve(
+    app: &tauri::AppHandle,
+    request: &tauri::http::Request<Vec<u8>>,
+) -> tauri::http::Response<Vec<u8>> {
+    let respond = |status: u16, mime: &str, body: Vec<u8>| {
+        tauri::http::Response::builder()
+            .status(status)
+            .header("Content-Type", mime)
+            .header("Access-Control-Allow-Origin", "*")
+            .body(body)
+            .unwrap()
+    };
+    let raw = request.uri().path().trim_start_matches('/');
+    let path = percent_decode(raw);
+    if path.is_empty()
+        || path
+            .split(['/', '\\'])
+            .any(|p| p == ".." || p.contains(':'))
+    {
+        return respond(400, "text/plain", b"bad path".to_vec());
+    }
+    let Some(dir) = data_dir(app) else {
+        return respond(404, "text/plain", Vec::new());
+    };
+    let file = path.split('/').fold(dir, |p, part| p.join(part));
+    match std::fs::read(&file) {
+        Ok(bytes) => {
+            let mime = match file.extension().and_then(|e| e.to_str()) {
+                Some("json") => "application/json",
+                Some("webp") => "image/webp",
+                Some("png") => "image/png",
+                _ => "application/octet-stream",
+            };
+            respond(200, mime, bytes)
+        }
+        Err(_) => respond(404, "text/plain", Vec::new()),
+    }
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::percent_decode;
+
+    #[test]
+    fn decodes_paths() {
+        assert_eq!(
+            percent_decode("item-art%2Fitems.json"),
+            "item-art/items.json"
+        );
+        assert_eq!(percent_decode("atlas/atlas.json"), "atlas/atlas.json");
+        assert_eq!(percent_decode("a%20b%"), "a b%");
+    }
+}

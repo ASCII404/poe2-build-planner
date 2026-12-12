@@ -7,7 +7,7 @@
   import type { TreeNode } from "../lib/engine";
   import { loadAtlas, neighbours, pathTo, pointsByTree, withoutNode, type AtlasData, type AtlasNode } from "../lib/atlas";
   import { prepareTree, searchNodes, type PreparedTree } from "../lib/tree";
-  import { ATLAS_SHEETS, TreeArt, atlasFrameName, atlasIconNames } from "../lib/treeArt";
+  import { atlasSheets, TreeArt, atlasFrameName, atlasIconNames } from "../lib/treeArt";
   import TreeView from "./TreeView.svelte";
 
   const STORAGE_KEY = ATLAS_STORAGE_KEY;
@@ -44,7 +44,7 @@
     } catch {
       allocated = new Set();
     }
-    const a = new TreeArt(ATLAS_SHEETS);
+    const a = new TreeArt(atlasSheets());
     if (await a.init()) art = a;
   });
 
@@ -74,14 +74,11 @@
   {#if missing}
     <div class="placeholder">
       <h2>Atlas tree</h2>
-      <p>GGG doesn't publish the PoE2 Atlas tree, so its data is copied from your own game install.</p>
-      <p>
-        The downloadable release doesn't include it, because it would mean sharing the game's own files. Building from
-        source, you can add it yourself:
-      </p>
-      <p>
-        Run <code>npm run extract-atlas -- "&lt;your Path of Exile 2 folder&gt;"</code>, then
-        <code>python3 scripts/convert-atlas.py atlas-export</code>. It only reads the game's files.
+      <p>GGG doesn't publish the PoE2 Atlas tree, so it's read from your own game install.</p>
+      <p>Press <b>Game data</b> at the top and import from your Path of Exile 2 folder. The app only reads the game's files.</p>
+      <p class="muted">
+        From a source checkout you can also run <code>npm run extract-atlas -- "&lt;your Path of Exile 2 folder&gt;"</code>, then
+        <code>python3 scripts/convert-atlas.py atlas-export</code>.
       </p>
     </div>
   {:else if tree && data}

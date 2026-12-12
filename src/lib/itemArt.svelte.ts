@@ -1,3 +1,5 @@
+import { gameDataUrl } from "./gameData";
+
 // Item pictures from public/item-art (made by scripts/convert-item-art.py
 // from the player's own game files). Uniques are found by name, everything
 // else by base type.
@@ -17,11 +19,11 @@ let loading: Promise<void> | null = null;
 export function loadItemArt(): Promise<void> {
   loading ??= (async () => {
     try {
-      const res = await fetch("/item-art/items.json");
+      const res = await fetch(gameDataUrl("item-art/items.json"));
       if (!res.ok) return;
       const data = await res.json();
       const img = new Image();
-      img.src = "/item-art/items.webp";
+      img.src = gameDataUrl("item-art/items.webp");
       await img.decode();
       state.sheet = { url: img.src, w: img.naturalWidth, h: img.naturalHeight, icons: data.icons, bases: data.bases ?? {}, uniques: data.uniques ?? {} };
     } catch {
