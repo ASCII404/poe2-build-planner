@@ -100,7 +100,7 @@ export interface ItemInfo {
   name: string;
   base: string;
   rarity: string;
-  lines: { text: string; kind: string }[];
+  lines: { text: string; kind: string; unsupported?: boolean }[];
   raw: string;
   /** Set for items made in the crafter, so they can be edited again. */
   craft?: CraftSpec;
@@ -172,7 +172,7 @@ export interface CraftSpec {
 export interface CraftPreview {
   name: string;
   text: string;
-  lines: { text: string; kind: string }[];
+  lines: { text: string; kind: string; unsupported?: boolean }[];
   level_req?: number;
   invalid?: string;
   /** The crafted item compared to what the slot holds now. */

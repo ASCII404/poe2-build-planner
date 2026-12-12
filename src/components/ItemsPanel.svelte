@@ -6,6 +6,8 @@
   import ItemArt from "./ItemArt.svelte";
   import ItemPicker from "./ItemPicker.svelte";
   import ItemCrafter from "./ItemCrafter.svelte";
+  import KeywordText from "./KeywordText.svelte";
+  import NotCounted from "./NotCounted.svelte";
   import type { CraftSpec } from "../lib/engine";
 
   interface Props {
@@ -96,7 +98,7 @@
               {#if s.item.base && s.item.base !== s.item.name}<div class="base">{s.item.base}</div>{/if}
               <ul>
                 {#each s.item.lines as l, i (i)}
-                  <li class={l.kind}>{l.text}</li>
+                  <li class={l.kind}><KeywordText text={l.text} />{#if l.unsupported}<NotCounted />{/if}</li>
                 {/each}
               </ul>
             </div>

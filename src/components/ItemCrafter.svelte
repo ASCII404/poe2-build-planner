@@ -17,6 +17,7 @@
   import { impactList } from "../lib/overview";
   import ItemArt from "./ItemArt.svelte";
   import KeywordText from "./KeywordText.svelte";
+  import NotCounted from "./NotCounted.svelte";
 
   type Kind = "prefixes" | "suffixes";
 
@@ -251,7 +252,7 @@
             {#if preview.name !== options.base}<div class="muted small">{options.base}</div>{/if}
             {#if preview.level_req}<div class="muted small">Requires level {preview.level_req}</div>{/if}
             <ul>
-              {#each preview.lines as l, i (i)}<li class={l.kind}><KeywordText text={l.text} /></li>{/each}
+              {#each preview.lines as l, i (i)}<li class={l.kind}><KeywordText text={l.text} />{#if l.unsupported}<NotCounted />{/if}</li>{/each}
             </ul>
           </div>
           {#if preview.invalid}<p class="err">{preview.invalid}</p>{/if}

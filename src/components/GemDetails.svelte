@@ -7,6 +7,7 @@
   import { impactList } from "../lib/overview";
   import GemIcon from "./GemIcon.svelte";
   import KeywordText from "./KeywordText.svelte";
+  import NotCounted from "./NotCounted.svelte";
 
   interface Props {
     group: number;
@@ -71,7 +72,7 @@
               {#if l.kind === "muted" && l.text === info.tags}
                 <!-- tags already shown -->
               {:else}
-                <div class="line {l.kind}"><KeywordText text={l.text ?? ""} /></div>
+                <div class="line {l.kind}"><KeywordText text={l.text ?? ""} />{#if l.kind === "unsupported"}<NotCounted />{/if}</div>
               {/if}
             {/each}
           </div>
@@ -119,7 +120,7 @@
   .line.description { color: #d8c99c; font-style: italic; }
   .line.stat { color: #a9a9ff; }
   .line.title { color: var(--accent); font-weight: 600; }
-  .line.unsupported { color: #e07a6a; }
+  .line.unsupported { color: #a9a9ff; opacity: 0.75; }
   .line.warning { color: var(--bad); }
   h4 { margin: 0 0 0.5rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
   .chg { display: flex; justify-content: space-between; font-size: 0.86rem; padding: 0.15rem 0; }

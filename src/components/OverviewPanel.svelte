@@ -9,6 +9,8 @@
   import { describeBuild } from "../lib/stats";
   import GemIcon from "./GemIcon.svelte";
   import ItemArt from "./ItemArt.svelte";
+  import KeywordText from "./KeywordText.svelte";
+  import NotCounted from "./NotCounted.svelte";
   import { itemPicture } from "../lib/itemArt.svelte";
 
   // One inventory grid unit in px (matches --u in the styles).
@@ -138,7 +140,7 @@
         {#if defenceText(impact?.defences)}<div class="def">{defenceText(impact?.defences)}</div>{/if}
         <div class="mods">
           {#each item.lines as l, i (i)}
-            <div class="mod {l.kind}">{l.text}</div>
+            <div class="mod {l.kind}"><KeywordText text={l.text} />{#if l.unsupported}<NotCounted />{/if}</div>
           {/each}
         </div>
       </div>
