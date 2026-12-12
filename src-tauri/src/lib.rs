@@ -4,6 +4,7 @@
 //! the background when the app opens, so the first calculation is quick.
 
 mod build_links;
+mod game_folder;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -162,17 +163,68 @@ async fn export_pob_code(state: State<'_, AppState>) -> Result<String, String> {
     .await
 }
 
-/// The folder the game reads planner files from:
-/// Documents/My Games/Path of Exile 2/BuildPlanner.
+/// The app's own settings file (in the OS's app config folder).
+fn settings_path(app: &tauri::AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("settings.json"))
+}
+
+fn read_settings(app: &tauri::AppHandle) -> serde_json::Value {
+    settings_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .filter(|v: &serde_json::Value| v.is_object())
+        .unwrap_or_else(|| serde_json::json!({}))
+}
+
+fn write_settings(app: &tauri::AppHandle, settings: &serde_json::Value) -> Result<(), String> {
+    let path = settings_path(app).ok_or("Couldn't find the app's settings folder.")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
+    }
+    std::fs::write(&path, serde_json::to_string_pretty(settings).unwrap_or_default())
+        .map_err(|e| format!("Couldn't save settings: {e}"))
+}
+
+/// Where Build Planner files go: a folder picked with "Change folder", else
+/// the game's folder found in Documents (or a Steam Proton prefix on Linux).
+fn build_folder(app: &tauri::AppHandle) -> game_folder::FolderInfo {
+    let custom = read_settings(app)["build_folder"].as_str().map(PathBuf::from);
+    game_folder::resolve(custom, app.path().document_dir().ok(), app.path().home_dir().ok())
+}
+
+/// The BuildPlanner folder, or a message saying it wasn't found.
 fn build_planner_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let docs = app
-        .path()
-        .document_dir()
-        .map_err(|e| format!("Couldn't find your Documents folder: {e}"))?;
-    Ok(docs
-        .join("My Games")
-        .join("Path of Exile 2")
-        .join("BuildPlanner"))
+    let info = build_folder(app);
+    match (info.found, info.path) {
+        (true, Some(path)) => Ok(PathBuf::from(path)),
+        _ => Err(format!(
+            "Couldn't find Path of Exile 2's folder (looked in {}). Start the game once so it makes its folder, or pick it with Change folder.",
+            if info.looked_in.is_empty() { "your Documents folder".to_string() } else { info.looked_in.join(", ") }
+        )),
+    }
+}
+
+#[tauri::command]
+fn build_folder_info(app: tauri::AppHandle) -> game_folder::FolderInfo {
+    build_folder(&app)
+}
+
+/// Remembers a folder picked by hand (the game's folder or its BuildPlanner
+/// folder), or forgets it with no path so the folder is found again.
+#[tauri::command]
+fn set_build_folder(app: tauri::AppHandle, path: Option<String>) -> Result<game_folder::FolderInfo, String> {
+    let mut settings = read_settings(&app);
+    match path.filter(|p| !p.trim().is_empty()) {
+        Some(p) => {
+            let dir = game_folder::normalize_choice(std::path::Path::new(&p));
+            settings["build_folder"] = serde_json::json!(dir.display().to_string());
+        }
+        None => {
+            settings.as_object_mut().map(|o| o.remove("build_folder"));
+        }
+    }
+    write_settings(&app, &settings)?;
+    Ok(build_folder(&app))
 }
 
 /// Keeps a file name inside the target folder.
@@ -259,6 +311,7 @@ fn open_build_folder(app: tauri::AppHandle) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             engine: Arc::new(Mutex::new(None)),
             status: Arc::new(Mutex::new(EngineStatus::Starting)),
@@ -274,7 +327,9 @@ pub fn run() {
             export_pob_code,
             engine_call,
             save_build_file,
-            open_build_folder
+            open_build_folder,
+            build_folder_info,
+            set_build_folder
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")
