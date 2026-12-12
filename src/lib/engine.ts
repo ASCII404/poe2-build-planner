@@ -160,6 +160,27 @@ export interface ItemImpact {
   tree: { id: number; name: string; type: string; lines: string[] }[];
 }
 
+/** One entry of the full item list: a unique or a plain base type. */
+export interface EquipArgs {
+  text?: string;
+  unique?: string;
+  base_id?: string;
+  slot?: string;
+}
+
+export interface ItemChoice {
+  kind: "unique" | "base";
+  name: string;
+  base?: string;
+  type?: string;
+  level?: number;
+  /** Uniques: the name to equip by. */
+  unique?: string;
+  /** Base types: the id to equip by. */
+  base_id?: string;
+  implicit?: string;
+}
+
 export interface UniqueInfo {
   name: string;
   base: string;
@@ -209,7 +230,9 @@ export const editor = {
   supportFit: (group: number) => call<{ names: string[] }>("support_fit", { group }),
   itemImpact: () => call<{ items: ItemImpact[] }>("item_impact"),
   setSkills: (groups: SkillGroup[], main_group: number) => call<EditorResult>("set_skills", { groups, main_group }),
-  equipItem: (args: { text?: string; unique?: string; slot?: string }) => call<EditorResult>("equip_item", args),
+  equipItem: (args: EquipArgs) => call<EditorResult>("equip_item", { ...args }),
+  searchItems: (query: string, slot?: string, kind?: "unique" | "base") =>
+    call<{ items: ItemChoice[]; total: number }>("search_items", { query, slot, kind, limit: 300 }),
   unequipItem: (slot: string) => call<EditorResult>("unequip_item", { slot }),
   importBuildFile: (json: string, level?: number, steps?: number) =>
     call<ImportResult>("import_build_file", { json, level, steps }),

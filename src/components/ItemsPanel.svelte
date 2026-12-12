@@ -1,39 +1,27 @@
 <script lang="ts">
-  // Gear slots. Put an item in by pasting its text (in game: hover the item
-  // and press Ctrl+C, then paste here) or by picking a unique.
-  import type { EditorState, UniqueInfo } from "../lib/engine";
+  // Gear slots. Put an item in by choosing from every item that fits the
+  // slot (uniques and base types), or by pasting its text (in game: hover
+  // the item and press Ctrl+C, then paste here).
+  import type { EditorState, EquipArgs, ItemChoice } from "../lib/engine";
   import ItemArt from "./ItemArt.svelte";
+  import ItemPicker from "./ItemPicker.svelte";
 
   interface Props {
     slots: EditorState["items"]["slots"];
     busy: boolean;
-    onEquip: (args: { text?: string; unique?: string; slot?: string }) => Promise<boolean>;
+    onEquip: (args: EquipArgs) => Promise<boolean>;
     onUnequip: (slot: string) => void;
-    searchUniques: (query: string, slot?: string) => Promise<UniqueInfo[]>;
+    searchItems: (query: string, slot?: string, kind?: "unique" | "base") => Promise<{ items: ItemChoice[]; total: number }>;
   }
-  let { slots, busy, onEquip, onUnequip, searchUniques }: Props = $props();
+  let { slots, busy, onEquip, onUnequip, searchItems }: Props = $props();
 
   // The slot being edited, and how.
-  let editing = $state<{ slot: string; mode: "paste" | "unique" } | null>(null);
+  let editing = $state<{ slot: string; mode: "paste" | "pick" } | null>(null);
   let pasteText = $state("");
-  let query = $state("");
-  let results = $state<UniqueInfo[]>([]);
-  let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  function open(slot: string, mode: "paste" | "unique") {
+  function open(slot: string, mode: "paste" | "pick") {
     editing = { slot, mode };
     pasteText = "";
-    query = "";
-    results = [];
-    if (mode === "unique") runSearch();
-  }
-
-  function runSearch() {
-    clearTimeout(searchTimer);
-    const slot = editing?.slot;
-    searchTimer = setTimeout(async () => {
-      results = await searchUniques(query, slot);
-    }, 150);
   }
 
   async function equipPasted() {
@@ -41,18 +29,23 @@
     if (await onEquip({ text: pasteText, slot: editing.slot })) editing = null;
   }
 
-  async function equipUnique(name: string) {
+  async function equipChoice(choice: ItemChoice) {
     if (!editing) return;
-    if (await onEquip({ unique: name, slot: editing.slot })) editing = null;
+    const args: EquipArgs = choice.kind === "unique" ? { unique: choice.unique } : { base_id: choice.base_id };
+    if (await onEquip({ ...args, slot: editing.slot })) editing = null;
   }
 
   const rarityClass = (r?: string) => (r ? r.toLowerCase() : "");
 </script>
 
+{#if editing?.mode === "pick"}
+  <ItemPicker slot={editing.slot} {busy} search={searchItems} onPick={equipChoice} onClose={() => (editing = null)} />
+{/if}
+
 <div class="items">
   <p class="hint">
-    To add an item from the game, hover it in game and press Ctrl+C, then use <b>Paste item</b> on a slot.
-    You can also paste item text copied from Path of Building.
+    Use <b>Choose item…</b> to pick from every unique and base type that fits a slot. To add your own item from the game,
+    hover it in game and press Ctrl+C, then use <b>Paste item</b>. Item text copied from Path of Building works too.
   </p>
   <div class="grid">
     {#each slots as s (s.slot)}
@@ -61,7 +54,7 @@
           <span class="slot-name">{s.slot}</span>
           <span class="spacer"></span>
           <button class="small" onclick={() => open(s.slot, "paste")} disabled={busy}>Paste item</button>
-          <button class="small" onclick={() => open(s.slot, "unique")} disabled={busy}>Unique…</button>
+          <button class="small" onclick={() => open(s.slot, "pick")} disabled={busy}>Choose item…</button>
           {#if s.item}
             <button class="small" onclick={() => onUnequip(s.slot)} disabled={busy}>Remove</button>
           {/if}
@@ -83,7 +76,7 @@
           <div class="empty">Empty</div>
         {/if}
 
-        {#if editing?.slot === s.slot}
+        {#if editing?.slot === s.slot && editing.mode === "paste"}
           <div class="editor">
             {#if editing.mode === "paste"}
               <!-- svelte-ignore a11y_autofocus -->
@@ -92,17 +85,6 @@
                 <button class="primary small" onclick={equipPasted} disabled={busy || !pasteText.trim()}>Equip</button>
                 <button class="small" onclick={() => (editing = null)}>Cancel</button>
               </div>
-            {:else}
-              <!-- svelte-ignore a11y_autofocus -->
-              <input placeholder="Search uniques" bind:value={query} oninput={runSearch} autofocus />
-              <ul class="results">
-                {#each results as r (r.name)}
-                  <li><button class="link" onclick={() => equipUnique(r.name)} disabled={busy}>{r.name}</button></li>
-                {:else}
-                  <li class="empty">No uniques found for this slot.</li>
-                {/each}
-              </ul>
-              <button class="small" onclick={() => (editing = null)}>Close</button>
             {/if}
           </div>
         {/if}
@@ -130,14 +112,11 @@
   li.implicit, li.enchant, li.rune { color: #b9a3e0; }
   .empty { color: var(--muted); font-size: 0.85rem; }
   .editor { margin-top: 0.6rem; border-top: 1px solid var(--line); padding-top: 0.6rem; }
-  textarea, input {
+  textarea {
     width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line);
     border-radius: 6px; padding: 0.4rem 0.5rem; font: inherit; font-size: 0.8rem;
   }
   textarea { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
   .row { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
-  .results { max-height: 220px; overflow: auto; margin: 0.4rem 0; }
-  .results li { padding: 0.1rem 0; }
   button.small { padding: 0.15rem 0.5rem; font-size: 0.78rem; }
-  button.link { color: #c07a3c; text-decoration: none; text-align: left; }
 </style>
