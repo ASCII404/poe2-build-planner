@@ -31,7 +31,7 @@
   let gems = $state.raw<GemInfo[]>([]);
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let tab = $state<"tree" | "skills" | "items" | "guide">("tree");
+  let tab = $state<"tree" | "atlas" | "skills" | "items" | "overview" | "guide">("tree");
   // A guide loaded from a .build file, and the file's text to reload stages.
   let plan = $state.raw<BuildPlan | null>(null);
   let planJson = "";
@@ -336,6 +336,8 @@
         <button class:active={tab === "tree"} onclick={() => (tab = "tree")}>Passive tree</button>
         <button class:active={tab === "skills"} onclick={() => (tab = "skills")}>Skills</button>
         <button class:active={tab === "items"} onclick={() => (tab = "items")}>Items</button>
+        <button class:active={tab === "atlas"} onclick={() => (tab = "atlas")}>Atlas tree</button>
+        <button class:active={tab === "overview"} onclick={() => (tab = "overview")}>Build overview</button>
         {#if plan}<button class:active={tab === "guide"} onclick={() => (tab = "guide")}>Guide</button>{/if}
         {#if result}<span class="summary">{describeBuild(result.build)}</span>{/if}
       </nav>
@@ -380,6 +382,21 @@
         {#if ed}
           <ItemsPanel slots={ed.items.slots} {busy} onEquip={equip} onUnequip={unequip} {searchUniques} />
         {/if}
+      </div>
+
+      <div class="panel" class:hidden={tab !== "atlas"}>
+        <div class="placeholder">
+          <h2>Atlas tree</h2>
+          <p>GGG doesn't publish the PoE2 Atlas tree, so its data is copied from your own game install.</p>
+          <p>Run <code>npm run extract-atlas -- "&lt;your Path of Exile 2 folder&gt;"</code> in VS Code's terminal, then send the <code>atlas-export</code> folder as a zip. It only reads the game's files.</p>
+        </div>
+      </div>
+
+      <div class="panel" class:hidden={tab !== "overview"}>
+        <div class="placeholder">
+          <h2>Build overview</h2>
+          <p>This page will show the finished build in one place: passives, skills, gear and damage.</p>
+        </div>
       </div>
 
       {#if plan}
@@ -460,6 +477,9 @@
   .tree-area { flex: 1; position: relative; min-height: 0; }
   .legend { position: absolute; left: 0.8rem; bottom: 0.6rem; color: var(--muted); font-size: 0.75rem; pointer-events: none; }
   .muted { color: var(--muted); font-size: 0.85rem; }
+  .placeholder { margin: auto; max-width: 520px; text-align: center; color: var(--muted); }
+  .placeholder h2 { color: var(--text); }
+  .placeholder code { color: var(--accent); }
   .pad { padding: 1rem; }
   .tooltip {
     position: fixed; z-index: 10; width: 320px; pointer-events: none;

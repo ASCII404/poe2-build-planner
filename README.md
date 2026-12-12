@@ -69,6 +69,16 @@ npm test
 
 Or **Terminal › Run Task… › Test everything**. `npm run test:engine` starts the real PoB2 engine and checks the stats it returns, including a full edit session (class, passives, ascendancy, gems, items); `npm run test:ui` runs the UI unit tests.
 
+### Atlas tree data (one time, from your game install)
+
+GGG publishes the PoE2 passive tree but not the Atlas tree, so the Atlas data is copied from your own game install. With the game closed or open (it doesn't matter, nothing in the game is touched), run:
+
+```powershell
+npm run extract-atlas -- "C:\Program Files (x86)\Grinding Gear Games\Path of Exile 2"
+```
+
+Use your own install folder (the one with `Bundles2` in it; on Steam it's `...\steamapps\common\Path of Exile 2`). The script only reads the game's files and writes them to `atlas-export/` (git-ignored). It needs internet once to download the table layout from [dat-schema](https://github.com/poe-tool-dev/dat-schema). Zip that folder and share it so it can be turned into the Atlas tree.
+
 ### Troubleshooting
 
 - **"Path of Building 2 isn't downloaded yet"**: run `npm run fetch-pob2`.

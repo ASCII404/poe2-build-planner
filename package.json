@@ -16,7 +16,8 @@
     "test": "npm run test:engine && npm run test:ui",
     "test:engine": "cargo test -p pob-engine --features host",
     "test:ui": "vitest run",
-    "engine:fixture": "cargo run -q -p pob-engine --features host --bin pob-engine-host -- --bridge engine/tests/make_fixture.lua --pob engine/pob2 --lua-dir engine/lua"
+    "engine:fixture": "cargo run -q -p pob-engine --features host --bin pob-engine-host -- --bridge engine/tests/make_fixture.lua --pob engine/pob2 --lua-dir engine/lua",
+    "extract-atlas": "node scripts/extract-atlas.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
@@ -26,6 +27,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tauri-apps/cli": "^2.13.0",
     "@tsconfig/svelte": "^5.0.9",
+    "pathofexile-dat": "^16.1.0",
     "svelte": "^5.60.2",
     "svelte-check": "^4.8.0",
     "typescript": "~6.0.0",
