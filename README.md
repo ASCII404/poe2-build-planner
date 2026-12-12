@@ -17,7 +17,8 @@ The desktop app is a build editor with live stats, calculated locally by the rea
 - **Game art**: the passive tree uses GGG's official tree art (node icons, frames, the class or ascendancy picture in the centre), downloaded by `npm run setup` from [poe2-skilltree-export](https://github.com/grindinggear/poe2-skilltree-export). Without it the tree falls back to plain circles.
 - **Atlas tree**: plan your Atlas passives (core tree plus the Breach, Ritual, Delirium, Abyss, Expedition and Atziri's Temple trees), with points counted per tree. Kept between sessions.
 - **Build overview**: placeholder for showcasing the finished build.
-- **Build Planner files (`.build`)**: **Open .build** loads a guide in the game's Build Planner format (build sites offer these) and shows a **Guide** tab: switch between its level stages to load that stage's skills, click a step to take the passives up to it, and read its gear notes. **Export to game** saves your build as a `.build` file in `Documents/My Games/Path of Exile 2/BuildPlanner`, where the in-game Build Planner finds it. Nothing is written there unless you press it.
+- **Build Planner files (`.build`)**: **Open .build** loads a guide in the game's Build Planner format (build sites offer these) and shows a **Guide** tab: switch between its level stages to load that stage's skills, click a step to take the passives up to it, and see its gear (uniques equipped by name, other slots as "Guide Recommended" crafts from the gear notes). **Save to game** saves your build as a `.build` file in `Documents/My Games/Path of Exile 2/BuildPlanner`, which the game watches, so the in-game Build Planner picks it up on its own; **Open folder** shows the file. Nothing is written there unless you press it.
+- **Reset** (after a confirmation) returns the planner to how it starts: empty build, no guide, no Atlas passives, default configuration.
 
 The full design is in [docs/SPEC.md](docs/SPEC.md).
 

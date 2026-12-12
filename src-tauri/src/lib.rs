@@ -192,6 +192,8 @@ fn safe_build_file_name(name: &str) -> String {
 struct SavedBuildFile {
     path: String,
     file_name: String,
+    folder: String,
+    replaced: bool,
 }
 
 /// Exports the current build with PoB's .build exporter and writes it to the
@@ -215,11 +217,34 @@ async fn save_build_file(
     let dir = build_planner_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
     let path = dir.join(&file_name);
+    let replaced = path.exists();
     std::fs::write(&path, json).map_err(|e| format!("Couldn't write {}: {e}", path.display()))?;
     Ok(SavedBuildFile {
         path: path.display().to_string(),
         file_name,
+        folder: dir.display().to_string(),
+        replaced,
     })
+}
+
+/// Opens the game's BuildPlanner folder in the system file manager (made
+/// first if needed). Only runs when the user clicks "Open folder".
+#[tauri::command]
+fn open_build_folder(app: tauri::AppHandle) -> Result<(), String> {
+    let dir = build_planner_dir(&app)?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
+    let opener = if cfg!(target_os = "windows") {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(opener)
+        .arg(&dir)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Couldn't open {}: {e}", dir.display()))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -239,7 +264,8 @@ pub fn run() {
             load_pob_code,
             export_pob_code,
             engine_call,
-            save_build_file
+            save_build_file,
+            open_build_folder
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

@@ -7,8 +7,10 @@
     loadPobCode,
     onEngineStatus,
     restartEngine,
+    openBuildFolder,
     saveBuildFile,
     type BuildPlan,
+    type SavedBuildFile,
     type EditorResult,
     type EquipArgs,
     type EngineStatus,
@@ -17,6 +19,7 @@
     type SkillGroup,
     type TreeNode,
   } from "./lib/engine";
+  import { clearAtlas } from "./lib/atlasStore";
   import { prepareTree, searchNodes, type PreparedTree } from "./lib/tree";
   import { TreeArt } from "./lib/treeArt";
   import { describeBuild } from "./lib/stats";
@@ -43,7 +46,7 @@
   let plan = $state.raw<BuildPlan | null>(null);
   let planJson = "";
   let fileInput: HTMLInputElement | undefined = $state();
-  let saved = $state<string | null>(null);
+  let saved = $state.raw<SavedBuildFile | null>(null);
   let showAscendancy = $state(false);
   let search = $state("");
   let importOpen = $state(false);
@@ -262,23 +265,40 @@
   const planStage = (level: number) => loadBuildFile(planJson, level, plan?.steps_taken);
   const planSteps = (steps?: number) => loadBuildFile(planJson, plan?.level, steps);
 
-  async function exportToGame() {
+  async function saveToGame() {
     await run(async () => {
-      const file = await saveBuildFile(plan?.name);
-      saved = file.path;
-      setTimeout(() => (saved = null), 8000);
+      saved = await saveBuildFile(plan?.name);
     });
   }
 
-  function newBuild() {
-    if (!confirm("Start a new empty build? Unsaved changes to this one are lost.")) return;
+  async function openFolder() {
+    try {
+      await openBuildFolder();
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  // Reset: back to how the app starts, with an empty build, no guide, no
+  // Atlas passives and default configuration. Asks first in the page.
+  let confirmReset = $state(false);
+  let resetCount = $state(0);
+  function reset() {
+    confirmReset = false;
     run(async () => {
       const state = await editor.newBuild();
       await ensureTree(state);
       setResult(state, false);
+      clearAtlas();
       showAscendancy = false;
       plan = null;
-      if (tab === "guide") tab = "tree";
+      planJson = "";
+      importCode = "";
+      importOpen = false;
+      saved = null;
+      error = null;
+      tab = "tree";
+      resetCount += 1;
     });
   }
 
@@ -330,8 +350,8 @@
       <button onclick={() => fileInput?.click()} disabled={status.state !== "ready" || busy} title="Open a .build file from the game's Build Planner or a build site">Open .build</button>
       <input bind:this={fileInput} type="file" accept=".build,application/json" hidden onchange={openBuildFile} />
       <button onclick={copyCode} disabled={!result || busy}>{copied ? "Copied" : "Copy PoB code"}</button>
-      <button onclick={exportToGame} disabled={!result || busy} title="Save as a .build file in Documents/My Games/Path of Exile 2/BuildPlanner">Export to game</button>
-      <button onclick={newBuild} disabled={status.state !== "ready" || busy}>New build</button>
+      <button onclick={saveToGame} disabled={!result || busy} title="Save this build as a .build file in the game's Build Planner folder (Documents/My Games/Path of Exile 2/BuildPlanner). The game picks it up on its own.">Save to game</button>
+      <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset</button>
     </div>
     <div class="engine" data-state={status.state} title={status.state === "ready" ? `Path of Building 2 ${status.pob_version}` : ""}>
       <span class="dot"></span>
@@ -345,8 +365,25 @@
   {#if error}
     <div class="banner error">{error} <button class="link" onclick={() => (error = null)}>Dismiss</button></div>
   {/if}
+  {#if confirmReset}
+    <div class="banner warn">
+      Reset the planner? This clears the passives, skills, items, Atlas tree, configuration and any imported guide.
+      Save first if you want to keep this build.
+      <span class="banner-actions">
+        <button class="danger" onclick={reset}>Reset everything</button>
+        <button onclick={() => (confirmReset = false)}>Cancel</button>
+      </span>
+    </div>
+  {/if}
   {#if saved}
-    <div class="banner ok">Saved to {saved}. Open the Build Planner in game to load it. <button class="link" onclick={() => (saved = null)}>Dismiss</button></div>
+    <div class="banner ok">
+      {saved.replaced ? "Updated" : "Saved"} <b>{saved.file_name}</b> in {saved.folder}. The game's Build Planner picks it up on its own,
+      even while the game is running.
+      <span class="banner-actions">
+        <button onclick={openFolder}>Open folder</button>
+        <button class="link" onclick={() => (saved = null)}>Dismiss</button>
+      </span>
+    </div>
   {/if}
   {#if importOpen}
     <div class="banner import">
@@ -431,7 +468,7 @@
       {/if}
       {#if tab === "atlas"}
         <div class="panel">
-          <AtlasPanel />
+          {#key resetCount}<AtlasPanel />{/key}
         </div>
       {/if}
 
@@ -504,6 +541,9 @@
   .actions { display: flex; gap: 0.4rem; }
   .banner { margin: 0.6rem 1rem 0; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
   .banner.ok { border-color: var(--good); }
+  .banner.warn { border-color: var(--accent); }
+  .banner-actions { display: inline-flex; gap: 0.4rem; margin-left: 0.6rem; align-items: center; }
+  .danger { border-color: var(--bad); color: var(--bad); }
   .banner.error { border-color: var(--bad); color: var(--bad); white-space: pre-wrap; font-size: 0.85rem; }
   .banner.import { display: flex; gap: 0.6rem; align-items: flex-start; }
   .banner.import textarea { width: 100%; }
