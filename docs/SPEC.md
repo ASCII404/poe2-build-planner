@@ -13,7 +13,7 @@ A Path of Exile 2 build planner that runs beside the game, notices changes to th
 - **Track:** detect changes to the character (passives, gems, gear) with as little manual work as possible.
 - **Show in-game:** generate `.build` files so the game's own Build Planner shows the remaining steps on the passive tree, gem window and gear slots.
 - **Overlay:** a small always-on-top window on desktop with stat changes and upgrade checks.
-- **Multi-device:** Windows first. Android and iOS later as companion apps using the same UI.
+- **Multi-device:** Windows first. Android and iOS later as companion apps using the same UI. The phone plans the build; the PC does the calculations and writes the `.build` file.
 
 ## 2. Hard rules (GGG policy) — do not break these
 
@@ -45,28 +45,44 @@ Notes:
 ## 4. Architecture
 
 ```
-┌──────────────────────────────┐        ┌───────────────────────────────────┐
-│ Desktop app (Tauri 2)        │  HTTPS │ Cloud server                      │
-│ - overlay window             │◄──────►│ - REST/JSON API                   │
-│ - global hotkeys             │        │ - PoB2 engine (headless LuaJIT)   │
-│ - clipboard read on hotkey   │        │ - build storage (DB)              │
-│ - Client.txt tail (hints)    │        │ - diff + .build generation        │
-│ - writes .build files locally│        │ - LATER: OAuth confidential client│
-│ - local engine fallback (opt)│        │   + character polling             │
-└──────────────────────────────┘        └───────────────────────────────────┘
-                                                       ▲
-                                         ┌─────────────┴──────────┐
-                                         │ Phone app (Tauri 2,    │
-                                         │ same UI) — LATER       │
-                                         │ view/plan/diff only    │
-                                         └────────────────────────┘
+┌───────────────────────────────────┐          ┌──────────────────────────────┐
+│ Desktop app (Tauri 2) — PRIMARY   │  HTTPS + │ Sync server (thin relay)     │
+│ - PoB2 engine, local (bundled     │  WS/SSE  │ - accounts / guest devices   │
+│   LuaJIT + bridge.lua)            │◄────────►│ - QR device pairing          │
+│ - all calculations + diffs        │          │ - per-device tokens          │
+│ - writes .build files locally     │          │ - build storage (DB)         │
+│ - overlay window, global hotkeys  │          │ - live sync (WS/SSE)         │
+│ - clipboard read on hotkey        │          │ - LATER: OAuth confidential  │
+│ - Client.txt tail (hints)         │          │   client + character polling │
+│ - shows pairing QR code           │          │ - OPTIONAL LATER: engine for │
+└───────────────────────────────────┘          │   quick phone previews       │
+                                               └──────────────────────────────┘
+                                                              ▲
+                                                ┌─────────────┴──────────────┐
+                                                │ Phone app (Tauri 2,        │
+                                                │ same UI) — LATER           │
+                                                │ - edits plans only         │
+                                                │ - shows stats from the PC  │
+                                                │   ("stats pending" when    │
+                                                │   the PC is offline)       │
+                                                └────────────────────────────┘
 ```
 
+Flow: the phone edits the plan → the server stores it and pushes it to the paired PC → the PC recalculates with the local engine and writes the `.build` file → the PC uploads the computed stats → the server pushes them to the phone.
+
 Principles:
-- **Engine behind one interface:** `calculate(build) -> stats`. It can run on the server, or locally as a fallback, without the UI changing.
+- **The desktop app is the calculator.** It runs the PoB2 engine locally and is the only place that writes `.build` files. No engine hosting costs.
+- **Engine behind one interface:** `calculate(build) -> stats`. It runs on the desktop; a server-side engine can be added later behind the same interface (only for quick phone previews) without the UI changing.
+- **The phone only plans.** It edits builds and shows stats computed by the PC, with a "stats pending" state when the PC is offline.
 - **All character input goes through one module** (`CharacterSource`) with interchangeable implementations: `ManualSource`, `ClipboardSource`, `PobCodeSource`, and later `OAuthApiSource`.
 - **Portable build format:** store PoB XML or PoB codes plus our own JSON model. Nothing is tied to one device.
-- **The server is the single source of truth** for builds. The desktop and phone are clients.
+- **The server is a thin sync relay** and the single store for builds. It holds accounts, device pairing and build storage, and pushes changes between devices. It does no calculations.
+
+### Device pairing
+
+- Accounts: a normal account (email + password or magic link) **or** a guest device account, so pairing works without signing up.
+- The desktop shows a QR code holding a short-lived, one-time pairing code. The phone scans it and both devices are linked to the same account.
+- Each device gets its own token, which can be revoked on its own from either device.
 
 ## 5. Tech stack
 
@@ -78,10 +94,11 @@ Principles:
 | Hotkeys | `tauri-plugin-global-shortcut` | Desktop only (not supported on mobile, which is fine) |
 | Clipboard | Tauri clipboard plugin | Read only on a hotkey |
 | Overlay | Tauri window: transparent, always on top, click-through toggle | Works only with the game in windowed or borderless mode |
-| Server | Rust (axum) **or** Node/TypeScript (Fastify) | Pick one; TypeScript lets the server share types with the UI |
-| Engine | **PathOfBuilding-PoE2** (MIT) run headless with **LuaJIT** as a child process, JSON over stdin/stdout | See section 6 |
+| Server | Rust (axum) **or** Node/TypeScript (Fastify) | Pick one; TypeScript lets the server share types with the UI. Thin sync relay with WebSocket or SSE for live updates |
+| Engine | **PathOfBuilding-PoE2** (MIT) run headless with **LuaJIT** as a child process of the desktop app, JSON over stdin/stdout | Bundled with the desktop app. See section 6 |
+| Pairing | QR code shown on desktop, scanned by the phone | Short-lived one-time code; per-device revocable tokens |
 | DB | SQLite to start, Postgres later if needed | |
-| Hosting | A small cloud server (Linux) with Docker | Run LuaJIT and the PoB2 source inside the container |
+| Hosting | A cheap VPS or Oracle Cloud Always Free (Linux) with Docker | Enough for a thin sync server; no engine on the server |
 
 ## 6. PoB2 engine integration
 
@@ -97,7 +114,8 @@ Principles:
 - Reference projects to study (don't copy blindly):
   - `juddisjudd/pob-mcp` — headless PoB2 in a background process, JSON-RPC.
   - `poe2-agent` crate (`src/pob.rs`) — embedding PoB2 via `mlua` in Rust.
-- Use a pool of workers on the server; restart a worker if it crashes or times out.
+- The desktop app bundles LuaJIT, the pinned PoB2 source and `bridge.lua`, and runs the bridge as a child process. Restart it if it crashes or times out.
+- If a server-side engine is added later (optional, for quick phone previews only), use a pool of workers there with the same restart rules.
 
 ## 7. In-game Build Planner output (`.build` files)
 
@@ -118,7 +136,7 @@ Spec: https://www.pathofexile.com/developer/docs/game (schema version 1, **exper
   - `additional_text` markup: `<b>{..}`, `<i>`, `<u>`, sizes `<s>/<m>/<l>`, colours `<red>`, `<gold>`, `<rgb(r,g,b)>{..}`; tags can be nested
 - GGG's docs mention a file watcher on this folder. **Untested:** whether the game reloads edited files while it's running. Test this early (milestone 3).
 - GGG's own example has errors (`Gem/` vs `Gems/` paths; passive id `area_attacks25_`). **Validate all ids against the game's data tables** (via PoB2 data) before writing.
-- The desktop app writes this file locally. The server only generates its contents.
+- The desktop app generates this file's contents and writes it locally. The server never generates or writes `.build` files.
 
 ## 8. Core features
 
@@ -129,30 +147,54 @@ Spec: https://www.pathofexile.com/developer/docs/game (schema version 1, **exper
 5. **Export `.build`** with only the remaining steps, plus notes like "next: take X (+Y% DPS)".
 6. **Log hints:** on level-up or zone change, show "update your progress?" (never automatic game input).
 7. **Overlay mode:** compact always-on-top panel with a hotkey to show or hide it and to toggle click-through.
+8. **Plan on the phone:** edit the build on the phone; the paired PC recalculates, refreshes the `.build` file and sends the stats back. The phone shows "stats pending" until the PC answers.
+9. **Device pairing:** scan a QR code on the desktop to link the phone; manage and revoke devices.
 
 ## 9. Server API (first draft)
 
+The server is a thin sync relay. It stores builds and stats and pushes changes; it does no calculations.
+
 ```
-POST /builds                      create (from PoB code/XML)
-GET  /builds/:id
-PUT  /builds/:id/current          update current character state
-POST /builds/:id/calculate        -> stats
-POST /builds/:id/diff             -> diff between current and goal, with stat deltas
-POST /items/evaluate              { buildId, itemText } -> stat delta
-GET  /builds/:id/export/build     -> .build JSON
-GET  /builds/:id/export/pob       -> PoB code
+# Accounts and devices
+POST   /accounts                     create account (email + password or magic link)
+POST   /accounts/guest               create a guest device account -> device token
+POST   /pairing/codes                desktop: create a short-lived one-time code (shown as QR)
+POST   /pairing/claim                phone: { code } -> device token for the same account
+GET    /devices                      list paired devices
+DELETE /devices/:id                  revoke a device's token
+
+# Builds (plans)
+POST   /builds                       create (from PoB code/XML)
+GET    /builds                       list
+GET    /builds/:id                   build, plan and latest computed stats
+PUT    /builds/:id                   update the plan (phone or desktop)
+PUT    /builds/:id/current           update current character state
+
+# Stats computed by the desktop
+PUT    /builds/:id/stats             desktop uploads stats/diff for a plan revision
+                                     (phone shows "stats pending" until this arrives)
+
+# Live sync
+GET    /sync                         WebSocket (or SSE) stream: build changed,
+                                     stats updated, device paired/revoked
 ```
-Auth for our own app: simple accounts (email + password or magic link) or device tokens. Separate from GGG OAuth.
+
+Notes:
+- Each write carries a plan revision number, so stats are always matched to the revision they were computed for.
+- Item evaluation, diffing and `.build` / PoB code export run in the desktop app, not on the server.
+- Auth for our own app: accounts or guest device accounts, with one revocable token per device. Separate from GGG OAuth.
+- OPTIONAL LATER: `POST /builds/:id/preview` on a server-side engine, for quick phone previews when the PC is offline.
 
 ## 10. Milestones
 
-1. **Engine bridge:** LuaJIT + pinned PoB2 + `bridge.lua`. Load a PoB code, return stats. Write tests.
-2. **Server MVP:** wrap the bridge in the REST API, store builds in SQLite, Docker deploy to the cloud server.
-3. **`.build` export:** generate a valid file, test it in-game, and test reloading while the game runs.
-4. **Desktop app MVP (Tauri):** import a build, tree view, diff view, export `.build` to the local folder.
+1. **Engine bridge:** LuaJIT + pinned PoB2 + `bridge.lua`, packaged to run as a child process of the desktop app. Load a PoB code, return stats. Write tests.
+2. **Thin sync server:** accounts and guest device accounts, QR pairing with one-time codes, per-device revocable tokens, build storage in SQLite, live sync over WebSocket/SSE. Docker deploy to a cheap VPS or Oracle Always Free. No engine on the server.
+3. **`.build` export:** generate a valid file on the desktop, test it in-game, and test reloading while the game runs.
+4. **Desktop app MVP (Tauri):** bundles the engine; import a build, tree view, diff view, export `.build` to the local folder, pair with the server and upload computed stats.
 5. **Overlay + hotkeys:** clipboard item evaluation, Client.txt hints, compact overlay mode.
-6. **Phone app:** same UI built for Android first, then iOS; view, plan and diff only.
+6. **Phone app:** same UI built for Android first, then iOS; scan the pairing QR code, edit plans, show stats from the PC ("stats pending" when the PC is offline).
 7. **GGG OAuth (when registration reopens):** register the server as a **confidential client** (access tokens 28 days, refresh tokens 90 days, usually its own rate limit, HTTPS redirect on our domain). Add `OAuthApiSource` with gentle polling. Measure how quickly the API reflects changes.
+8. **Optional:** server-side engine for quick phone previews when the PC is offline.
 
 ## 11. OAuth notes (for milestone 7)
 
@@ -172,6 +214,8 @@ Auth for our own app: simple accounts (email + password or magic link) or device
 - PoB2 headless: which runtime Lua modules are needed (xml, utf8, curl?), and can network-dependent parts be stubbed?
 - Licensing of bundled third-party pieces in PoB2 (check LICENSE.md).
 - `.build` schema changes (it's marked experimental).
+- Bundle size and startup time of LuaJIT + PoB2 inside the desktop installer.
+- Conflict handling when the phone and the desktop edit the same plan at once (last write wins per field, or revision checks?).
 
 ## 13. References
 

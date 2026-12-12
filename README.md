@@ -10,10 +10,9 @@ Design stage. No code yet. The full design is in [docs/SPEC.md](docs/SPEC.md).
 
 ## Planned parts
 
-- **Engine:** Path of Building 2 run headless with LuaJIT, behind a JSON stdin/stdout bridge.
-- **Server:** REST API, build storage, diffing and `.build` generation.
-- **Desktop app (Tauri 2, Windows first):** tree and diff views, overlay, hotkeys, local `.build` export.
-- **Phone app (later):** view, plan and diff only.
+- **Desktop app (Tauri 2, Windows first):** the main app. Runs the Path of Building 2 engine locally (headless LuaJIT behind a JSON bridge), does all calculations, writes `.build` files, plus overlay and hotkeys.
+- **Sync server:** a thin relay for accounts, QR-code device pairing, build storage and live sync. No calculations.
+- **Phone app (later):** edits plans and shows stats computed by the PC.
 
 ## Ground rules
 
