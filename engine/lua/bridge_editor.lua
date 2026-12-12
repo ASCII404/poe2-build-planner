@@ -88,6 +88,7 @@ return function(ctx)
 					group = gid,
 					orbit = node.o,
 					attribute = node.isAttribute or nil,
+					icon = node.icon,
 					options = options,
 					links = links,
 				})
@@ -102,11 +103,25 @@ return function(ctx)
 			local ascs = { }
 			for aid, asc in pairs(class.classes or { }) do
 				if aid ~= 0 and asc.name then
-					t_insert(ascs, { id = aid, name = asc.name, start_node = asc.startNodeId })
+					local bg = asc.background
+					t_insert(ascs, {
+						id = aid,
+						name = asc.name,
+						start_node = asc.startNodeId,
+						art = bg and bg.image or nil,
+						art_x = bg and bg.x and bg.x * scale or nil,
+						art_y = bg and bg.y and bg.y * scale or nil,
+					})
 				end
 			end
 			table.sort(ascs, function(a, b) return a.id < b.id end)
-			t_insert(classes, { id = cid, name = class.name, start_node = class.startNodeId, ascendancies = ascs })
+			t_insert(classes, {
+				id = cid,
+				name = class.name,
+				start_node = class.startNodeId,
+				art = class.background and class.background.image or nil,
+				ascendancies = ascs,
+			})
 		end
 		table.sort(classes, function(a, b) return a.id < b.id end)
 		return {
@@ -620,6 +635,208 @@ return function(ctx)
 		build.itemsTab:AddUndoState()
 		recalc(build)
 		return changed(build)
+	end
+
+	---------------------------------------------------------------------------
+	-- In-game Build Planner files (.build)
+	-- https://www.pathofexile.com/developer/docs/game
+	---------------------------------------------------------------------------
+
+	-- "<b>{<m>{Step #1}}" -> "Step #1"
+	local function stripMarkup(text)
+		if type(text) ~= "string" then return nil end
+		local out = text:gsub("\r\n", "\n")
+		local prev
+		repeat
+			prev = out
+			out = out:gsub("<[%w%(%), ]*>{", "")
+		until out == prev
+		out = out:gsub("}", "")
+		return out
+	end
+
+	local function inInterval(interval, level)
+		if type(interval) == "number" then return level >= interval end
+		if type(interval) ~= "table" then return true end
+		local lo, hi = tonumber(interval[1]) or 0, tonumber(interval[2]) or 100
+		return level >= lo and level <= hi
+	end
+
+	local function findGem(build, id)
+		if type(id) ~= "string" then return nil end
+		local gem = build.data.gems[id] or build.data.gems[(id:gsub("/Gem/", "/Gems/"))]
+		if gem then return gem end
+		for _, g in pairs(build.data.gems) do
+			if g.gameId == id then return g end
+		end
+	end
+
+	-- Loads a .build file as the current build: class and ascendancy,
+	-- passives in the file's order, and the skills for one level stage.
+	-- `level` picks the stage (default: the last one). Items in .build files
+	-- are only notes, so they're returned as notes.
+	function commands.import_build_file(req)
+		local dkjson = require("dkjson")
+		local file = type(req.json) == "string" and dkjson.decode((req.json:gsub("^\239\187\191", ""))) or nil
+		if type(file) ~= "table" or type(file.name) ~= "string" then
+			fail("that isn't a .build file (no build name found)")
+		end
+		main:SetMode("BUILD", false, file.name)
+		runCallback("OnFrame")
+		local build = requireBuild()
+		local spec = build.spec
+		local unresolved = { }
+
+		-- Class and ascendancy, from the ascendancy's internal id ("Shadow1").
+		if type(file.ascendancy) == "string" then
+			local found = false
+			for classId, class in pairs(spec.tree.classes) do
+				for ascId, asc in pairs(class.classes or { }) do
+					if asc.internalId == file.ascendancy then
+						spec:SelectClass(classId)
+						spec:SelectAscendClass(ascId)
+						found = true
+					end
+				end
+			end
+			if not found then t_insert(unresolved, "ascendancy " .. file.ascendancy) end
+		end
+
+		-- Passives, allocated in the file's order (guides list them in the
+		-- order you take them, so each one connects to the ones before).
+		local byString = { }
+		for _, node in pairs(spec.nodes) do
+			if node.stringId then byString[node.stringId] = node end
+		end
+		-- `steps` limits allocation to the first N passives of the guide.
+		local maxSteps = tonumber(req.steps)
+		local steps, pending = { }, { }
+		for i, p in ipairs(file.passives or { }) do
+			local id = type(p) == "string" and p or p.id
+			local node = byString[id]
+			if not node then
+				t_insert(unresolved, "passive " .. tostring(id))
+			else
+				if not maxSteps or i <= maxSteps then
+					t_insert(pending, { node = node, weaponSet = type(p) == "table" and tonumber(p.weapon_set) or 0 })
+				end
+				local note = type(p) == "table" and stripMarkup(p.additional_text) or nil
+				t_insert(steps, { step = i, node = node.id, name = strip(node.dn), note = note })
+			end
+		end
+		-- Several passes, in case a node is listed before the one it hangs off.
+		for _ = 1, 3 do
+			local left = { }
+			for _, entry in ipairs(pending) do
+				if not entry.node.alloc then
+					if entry.node.path then
+						spec.allocMode = entry.weaponSet or 0
+						spec:AllocNode(entry.node)
+					else
+						t_insert(left, entry)
+					end
+				end
+			end
+			pending = left
+			if #pending == 0 then break end
+		end
+		spec.allocMode = 0
+		for _, entry in ipairs(pending) do
+			t_insert(unresolved, "passive " .. tostring(entry.node.stringId) .. " (not connected)")
+		end
+		spec:AddUndoState()
+
+		-- Level stages from the skills' level intervals.
+		local stageSet, stages = { }, { }
+		for _, sk in ipairs(file.skills or { }) do
+			local li = type(sk) == "table" and sk.level_interval
+			if type(li) == "table" then
+				local key = tostring(li[1]) .. "-" .. tostring(li[2])
+				if not stageSet[key] then
+					stageSet[key] = true
+					t_insert(stages, { from = tonumber(li[1]) or 0, to = tonumber(li[2]) or 100 })
+				end
+			end
+		end
+		table.sort(stages, function(a, b) return a.from < b.from end)
+		local level = tonumber(req.level) or (stages[#stages] and stages[#stages].from) or 100
+		level = math.max(1, math.min(100, level))
+
+		local groups = { }
+		for _, sk in ipairs(file.skills or { }) do
+			local entry = type(sk) == "string" and { id = sk } or sk
+			if inInterval(entry.level_interval, level) then
+				local active = findGem(build, entry.id)
+				if not active then
+					t_insert(unresolved, "gem " .. tostring(entry.id))
+				else
+					local gems = { { name = active.name, level = 20 } }
+					for _, sup in ipairs(entry.support_skills or { }) do
+						local supEntry = type(sup) == "string" and { id = sup } or sup
+						if inInterval(supEntry.level_interval, level) then
+							local g = findGem(build, supEntry.id)
+							if g then
+								t_insert(gems, { name = g.name, level = 20 })
+							else
+								t_insert(unresolved, "gem " .. tostring(supEntry.id))
+							end
+						end
+					end
+					t_insert(groups, { gems = gems })
+				end
+			end
+		end
+		if #groups > 0 then
+			commands.set_skills({ groups = groups, main_group = 1 })
+		end
+		build = requireBuild()
+		build.characterLevel = level
+		build.characterLevelAutoMode = false
+		build.configTab:BuildModList()
+		recalc(build)
+
+		local itemNotes = { }
+		for _, slot in ipairs(file.inventory_slots or { }) do
+			if type(slot) == "table" then
+				t_insert(itemNotes, {
+					slot = slot.inventory_id,
+					unique = slot.unique_name,
+					note = stripMarkup(slot.additional_text),
+				})
+			end
+		end
+
+		local result = changed(build)
+		result.plan = {
+			name = file.name,
+			author = file.author,
+			link = file.link,
+			description = stripMarkup(file.description),
+			level = level,
+			steps_taken = maxSteps and math.min(maxSteps, #steps) or #steps,
+			stages = stages,
+			steps = steps,
+			items = itemNotes,
+			unresolved = unresolved,
+		}
+		return result
+	end
+
+	-- The current build as a .build file's JSON, made by PoB's own exporter.
+	-- Exports the active tree, skill set and item set.
+	function commands.export_build_file(req)
+		local build = requireBuild()
+		local exporter = require("Modules.BuildExportPoE2")
+		local selection = {
+			specIndex = build.treeTab.activeSpec,
+			skillSetId = build.skillsTab.activeSkillSetId,
+			itemSetId = build.itemsTab.activeItemSetId,
+		}
+		local name = (type(req.name) == "string" and req.name ~= "") and req.name or build.buildName
+		local json, err = exporter.Export(build, { name = name, author = req.author, description = req.description }, selection)
+		if not json then fail(err or "export failed") end
+		local fileName = exporter.BuildPath(name, build.spec.treeVersion, "/"):match("([^/]+)$")
+		return { json = json, file_name = fileName }
 	end
 
 	-- Unique items whose name or base contains the query, for a picker.

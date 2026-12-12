@@ -14,6 +14,10 @@ The desktop app is a build editor with live stats, calculated locally by the rea
 - **Items**: paste an item's text (in game: hover it and press Ctrl+C) into a slot, or pick a unique.
 - **Stats** always on the right, with the change from your last edit next to each headline number.
 - **Import / export** PoB codes.
+- **Game art**: the passive tree uses GGG's official tree art (node icons, frames, the class or ascendancy picture in the centre), downloaded by `npm run setup` from [poe2-skilltree-export](https://github.com/grindinggear/poe2-skilltree-export). Without it the tree falls back to plain circles.
+- **Atlas tree**: plan your Atlas passives (core tree plus the Breach, Ritual, Delirium, Abyss, Expedition and Atziri's Temple trees), with points counted per tree. Kept between sessions.
+- **Build overview**: placeholder for showcasing the finished build.
+- **Build Planner files (`.build`)**: **Open .build** loads a guide in the game's Build Planner format (build sites offer these) and shows a **Guide** tab: switch between its level stages to load that stage's skills, click a step to take the passives up to it, and read its gear notes. **Export to game** saves your build as a `.build` file in `Documents/My Games/Path of Exile 2/BuildPlanner`, where the in-game Build Planner finds it. Nothing is written there unless you press it.
 
 The full design is in [docs/SPEC.md](docs/SPEC.md).
 
@@ -68,6 +72,22 @@ npm test
 
 Or **Terminal › Run Task… › Test everything**. `npm run test:engine` starts the real PoB2 engine and checks the stats it returns, including a full edit session (class, passives, ascendancy, gems, items); `npm run test:ui` runs the UI unit tests.
 
+### Atlas tree data (one time, from your game install)
+
+GGG publishes the PoE2 passive tree but not the Atlas tree, so the Atlas data is copied from your own game install. With the game closed or open (it doesn't matter, nothing in the game is touched), run:
+
+```powershell
+npm run extract-atlas -- "C:\Program Files (x86)\Grinding Gear Games\Path of Exile 2"
+```
+
+Use your own install folder (the one with `Bundles2` in it; on Steam it's `...\steamapps\common\Path of Exile 2`). The script only reads the game's files and writes them to `atlas-export/` (git-ignored). It needs internet once to download the table layout from [dat-schema](https://github.com/poe-tool-dev/dat-schema). Then turn it into the app's files (needs Python with Pillow) and commit `public/atlas`:
+
+```powershell
+python scripts/convert-atlas.py atlas-export
+```
+
+Only needed again when a patch changes the Atlas tree.
+
 ### Troubleshooting
 
 - **"Path of Building 2 isn't downloaded yet"**: run `npm run fetch-pob2`.
@@ -91,7 +111,7 @@ The app starts `pob-engine-host` as a child process. The host embeds LuaJIT, loa
 
 ### Updating Path of Building 2
 
-Change `tag` and `commit` in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine`. If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
+Change `tag`, `commit` and `version` (what PoB reports in its manifest) in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine`. If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
 
 ## Planned parts
 

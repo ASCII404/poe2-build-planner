@@ -7,6 +7,8 @@
     loadPobCode,
     onEngineStatus,
     restartEngine,
+    saveBuildFile,
+    type BuildPlan,
     type EditorResult,
     type EngineStatus,
     type GemInfo,
@@ -15,11 +17,14 @@
     type TreeNode,
   } from "./lib/engine";
   import { prepareTree, searchNodes, type PreparedTree } from "./lib/tree";
+  import { TreeArt } from "./lib/treeArt";
   import { describeBuild } from "./lib/stats";
   import TreeView from "./components/TreeView.svelte";
   import SkillsPanel from "./components/SkillsPanel.svelte";
   import ItemsPanel from "./components/ItemsPanel.svelte";
   import StatsPanel from "./components/StatsPanel.svelte";
+  import PlanPanel from "./components/PlanPanel.svelte";
+  import AtlasPanel from "./components/AtlasPanel.svelte";
 
   let status = $state<EngineStatus>({ state: "starting" });
   let tree = $state.raw<PreparedTree | null>(null);
@@ -28,7 +33,12 @@
   let gems = $state.raw<GemInfo[]>([]);
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let tab = $state<"tree" | "skills" | "items">("tree");
+  let tab = $state<"tree" | "atlas" | "skills" | "items" | "overview" | "guide">("tree");
+  // A guide loaded from a .build file, and the file's text to reload stages.
+  let plan = $state.raw<BuildPlan | null>(null);
+  let planJson = "";
+  let fileInput: HTMLInputElement | undefined = $state();
+  let saved = $state<string | null>(null);
   let showAscendancy = $state(false);
   let search = $state("");
   let importOpen = $state(false);
@@ -49,6 +59,11 @@
   const viewNodes = $derived(showAscendancy && ascView ? ascView.nodes : tree?.main ?? []);
   const viewEdges = $derived(showAscendancy && ascView ? ascView.edges : tree?.mainEdges ?? []);
   const highlight = $derived(searchNodes(viewNodes, search));
+  // GGG's tree art, if downloaded (npm run fetch-tree-art).
+  let treeArt = $state.raw<TreeArt | null>(null);
+  const ascArt = $derived(currentClass?.ascendancies.find((a) => a.name === ascName)?.art);
+  const centreArt = $derived(showAscendancy ? ascView?.art : (ascArt ?? currentClass?.art));
+  const startNode = $derived(tree && currentClass ? tree.byId.get(currentClass.start_node) : undefined);
   const pathSet = $derived(new Set(preview && !preview.allocated && hover && preview.id === hover.node.id ? preview.path : []));
   const attributeName = (id: number) => {
     const a = ed?.tree.attributes;
@@ -56,6 +71,10 @@
   };
 
   onMount(() => {
+    const art = new TreeArt();
+    art.init().then((ok) => {
+      if (ok) treeArt = art;
+    });
     let unlisten: (() => void) | undefined;
     onEngineStatus((s) => {
       status = s;
@@ -193,7 +212,45 @@
       setResult(state, false);
       importOpen = false;
       importCode = "";
+      plan = null;
+      if (tab === "guide") tab = "tree";
       showAscendancy = false;
+    });
+  }
+
+  // .build files: the game's Build Planner format (also what build sites offer).
+  async function loadBuildFile(json: string, level?: number, steps?: number) {
+    await run(async () => {
+      const next = await editor.importBuildFile(json, level, steps);
+      await ensureTree(next);
+      setResult(next, plan !== null && json === planJson);
+      plan = next.plan;
+      planJson = json;
+      showAscendancy = false;
+    });
+  }
+
+  async function openBuildFile(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (file.size > 5_000_000) {
+      error = "That file is too big to be a .build file.";
+      return;
+    }
+    await loadBuildFile(await file.text());
+    if (plan) tab = "guide";
+  }
+
+  const planStage = (level: number) => loadBuildFile(planJson, level, plan?.steps_taken);
+  const planSteps = (steps?: number) => loadBuildFile(planJson, plan?.level, steps);
+
+  async function exportToGame() {
+    await run(async () => {
+      const file = await saveBuildFile(plan?.name);
+      saved = file.path;
+      setTimeout(() => (saved = null), 8000);
     });
   }
 
@@ -204,6 +261,8 @@
       await ensureTree(state);
       setResult(state, false);
       showAscendancy = false;
+      plan = null;
+      if (tab === "guide") tab = "tree";
     });
   }
 
@@ -251,7 +310,10 @@
     <span class="spacer"></span>
     <div class="actions">
       <button onclick={() => (importOpen = !importOpen)} disabled={status.state !== "ready"}>Import code</button>
+      <button onclick={() => fileInput?.click()} disabled={status.state !== "ready" || busy} title="Open a .build file from the game's Build Planner or a build site">Open .build</button>
+      <input bind:this={fileInput} type="file" accept=".build,application/json" hidden onchange={openBuildFile} />
       <button onclick={copyCode} disabled={!result || busy}>{copied ? "Copied" : "Copy PoB code"}</button>
+      <button onclick={exportToGame} disabled={!result || busy} title="Save as a .build file in Documents/My Games/Path of Exile 2/BuildPlanner">Export to game</button>
       <button onclick={newBuild} disabled={status.state !== "ready" || busy}>New build</button>
     </div>
     <div class="engine" data-state={status.state} title={status.state === "ready" ? `Path of Building 2 ${status.pob_version}` : ""}>
@@ -265,6 +327,9 @@
   {/if}
   {#if error}
     <div class="banner error">{error} <button class="link" onclick={() => (error = null)}>Dismiss</button></div>
+  {/if}
+  {#if saved}
+    <div class="banner ok">Saved to {saved}. Open the Build Planner in game to load it. <button class="link" onclick={() => (saved = null)}>Dismiss</button></div>
   {/if}
   {#if importOpen}
     <div class="banner import">
@@ -282,6 +347,9 @@
         <button class:active={tab === "tree"} onclick={() => (tab = "tree")}>Passive tree</button>
         <button class:active={tab === "skills"} onclick={() => (tab = "skills")}>Skills</button>
         <button class:active={tab === "items"} onclick={() => (tab = "items")}>Items</button>
+        <button class:active={tab === "atlas"} onclick={() => (tab = "atlas")}>Atlas tree</button>
+        <button class:active={tab === "overview"} onclick={() => (tab = "overview")}>Build overview</button>
+        {#if plan}<button class:active={tab === "guide"} onclick={() => (tab = "guide")}>Guide</button>{/if}
         {#if result}<span class="summary">{describeBuild(result.build)}</span>{/if}
       </nav>
 
@@ -303,6 +371,10 @@
               {allocated}
               {highlight}
               path={pathSet}
+              art={treeArt}
+              {centreArt}
+              centreRing={!showAscendancy}
+              {startNode}
               fitKey={showAscendancy ? `asc:${ascName}` : "main"}
               onToggle={toggle}
               {onHover}
@@ -326,6 +398,25 @@
           <ItemsPanel slots={ed.items.slots} {busy} onEquip={equip} onUnequip={unequip} {searchUniques} />
         {/if}
       </div>
+
+      {#if tab === "atlas"}
+        <div class="panel">
+          <AtlasPanel />
+        </div>
+      {/if}
+
+      <div class="panel" class:hidden={tab !== "overview"}>
+        <div class="placeholder">
+          <h2>Build overview</h2>
+          <p>This page will show the finished build in one place: passives, skills, gear and damage.</p>
+        </div>
+      </div>
+
+      {#if plan}
+        <div class="panel" class:hidden={tab !== "guide"}>
+          <PlanPanel {plan} {busy} onStage={planStage} onSteps={planSteps} />
+        </div>
+      {/if}
     </section>
 
     <StatsPanel {result} {previous} />
@@ -380,6 +471,7 @@
   .spacer { flex: 1; }
   .actions { display: flex; gap: 0.4rem; }
   .banner { margin: 0.6rem 1rem 0; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+  .banner.ok { border-color: var(--good); }
   .banner.error { border-color: var(--bad); color: var(--bad); white-space: pre-wrap; font-size: 0.85rem; }
   .banner.import { display: flex; gap: 0.6rem; align-items: flex-start; }
   .banner.import textarea { flex: 1; }
@@ -398,6 +490,8 @@
   .tree-area { flex: 1; position: relative; min-height: 0; }
   .legend { position: absolute; left: 0.8rem; bottom: 0.6rem; color: var(--muted); font-size: 0.75rem; pointer-events: none; }
   .muted { color: var(--muted); font-size: 0.85rem; }
+  .placeholder { margin: auto; max-width: 520px; text-align: center; color: var(--muted); }
+  .placeholder h2 { color: var(--text); }
   .pad { padding: 1rem; }
   .tooltip {
     position: fixed; z-index: 10; width: 320px; pointer-events: none;

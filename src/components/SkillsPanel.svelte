@@ -15,8 +15,9 @@
   // Groups granted by items or passives are shown but can't be edited here.
   const editable = $derived(groups.filter((g) => !g.source));
   const granted = $derived(groups.filter((g) => g.source));
-  const activeNames = $derived(gems.filter((g) => !g.support).map((g) => g.name));
-  const supportNames = $derived(gems.filter((g) => g.support).map((g) => g.name));
+  // Some gems share a name (e.g. a skill and its granted version), so dedupe.
+  const activeNames = $derived([...new Set(gems.filter((g) => !g.support).map((g) => g.name))]);
+  const supportNames = $derived([...new Set(gems.filter((g) => g.support).map((g) => g.name))]);
 
   let newSkill = $state("");
 

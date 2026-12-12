@@ -16,8 +16,11 @@ export interface PreparedTree {
   /** Main-tree nodes (no ascendancy nodes). */
   main: TreeNode[];
   mainEdges: Edge[];
-  /** Ascendancy name -> its nodes and edges, recentred on (0, 0). */
-  ascendancies: Map<string, { nodes: TreeNode[]; edges: Edge[] }>;
+  /**
+   * Ascendancy name -> its nodes and edges, recentred on (0, 0): on the
+   * centre of its artwork when the tree has one, else on its nodes.
+   */
+  ascendancies: Map<string, { nodes: TreeNode[]; edges: Edge[]; art?: string }>;
   bounds: Bounds;
 }
 
@@ -28,15 +31,18 @@ export interface Bounds {
   maxY: number;
 }
 
+// Half the size of each node's frame in GGG's art, in tree units.
 const NODE_RADIUS: Record<string, number> = {
-  Keystone: 70,
-  Notable: 50,
-  Socket: 50,
+  Keystone: 110,
+  Notable: 76,
+  Socket: 76,
   ClassStart: 60,
-  AscendClassStart: 40,
+  AscendClassStart: 45,
+  AtlasStart: 60,
 };
 
-export const nodeRadius = (n: TreeNode) => NODE_RADIUS[n.type] ?? (n.attribute ? 36 : 30);
+export const nodeRadius = (n: TreeNode) =>
+  n.ascendancy && n.type === "Notable" ? 102 : n.ascendancy && n.type === "Normal" ? 80 : (NODE_RADIUS[n.type] ?? 51);
 
 /** Angle of a point around a centre, in the same convention as canvas arcs. */
 const angleOf = (cx: number, cy: number, x: number, y: number) => Math.atan2(y - cy, x - cx);
@@ -88,7 +94,9 @@ export function prepareTree(data: TreeData): PreparedTree {
   };
   const mainEdges = edgesFor(main, (m) => !m.ascendancy);
 
-  const ascendancies = new Map<string, { nodes: TreeNode[]; edges: Edge[] }>();
+  const ascendancies = new Map<string, { nodes: TreeNode[]; edges: Edge[]; art?: string }>();
+  const ascArt = new Map<string, { art?: string; x?: number; y?: number }>();
+  for (const c of data.classes) for (const a of c.ascendancies) ascArt.set(a.name, { art: a.art, x: a.art_x, y: a.art_y });
   const byAsc = new Map<string, TreeNode[]>();
   for (const n of data.nodes) {
     if (n.ascendancy) {
@@ -99,8 +107,10 @@ export function prepareTree(data: TreeData): PreparedTree {
   for (const [name, nodes] of byAsc) {
     // Recentre so the ascendancy view can be drawn on its own.
     const b = boundsOf(nodes);
-    const dx = (b.minX + b.maxX) / 2;
-    const dy = (b.minY + b.maxY) / 2;
+    const art = ascArt.get(name);
+    const onArt = art?.x !== undefined && art?.y !== undefined;
+    const dx = onArt ? art!.x! : (b.minX + b.maxX) / 2;
+    const dy = onArt ? art!.y! : (b.minY + b.maxY) / 2;
     const moved = nodes.map((n) => ({ ...n, x: n.x - dx, y: n.y - dy }));
     const movedById = new Map(moved.map((n) => [n.id, n]));
     const movedGroups: TreeData["groups"] = {};
@@ -116,7 +126,7 @@ export function prepareTree(data: TreeData): PreparedTree {
         if (m) edges.push(makeEdge(n, m, local));
       }
     }
-    ascendancies.set(name, { nodes: moved, edges });
+    ascendancies.set(name, { nodes: moved, edges, art: onArt ? art!.art : undefined });
   }
 
   return { data, byId, main, mainEdges, ascendancies, bounds: boundsOf(main) };

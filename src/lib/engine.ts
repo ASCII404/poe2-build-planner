@@ -51,6 +51,8 @@ export interface TreeNode {
   group?: number;
   orbit?: number;
   attribute?: boolean;
+  /** Game art path of the node's icon, e.g. "Art/2DArt/SkillIcons/passives/Harrier.png". */
+  icon?: string;
   options?: string[];
   links: number[];
 }
@@ -59,7 +61,9 @@ export interface TreeClass {
   id: number;
   name: string;
   start_node: number;
-  ascendancies: { id: number; name: string; start_node?: number }[];
+  /** Sprite name of the class artwork drawn in the tree's centre, e.g. "classWitch:Class0". */
+  art?: string;
+  ascendancies: { id: number; name: string; start_node?: number; art?: string; art_x?: number; art_y?: number }[];
 }
 
 export interface TreeData {
@@ -143,6 +147,31 @@ export interface UniqueInfo {
   slot?: string;
 }
 
+export interface BuildPlan {
+  name: string;
+  author?: string;
+  link?: string;
+  description?: string;
+  level: number;
+  steps_taken: number;
+  stages: { from: number; to: number }[];
+  steps: { step: number; node: number; name: string; note?: string }[];
+  items: { slot?: string; unique?: string; note?: string }[];
+  unresolved: string[];
+}
+
+export interface ImportResult extends EditorResult {
+  plan: BuildPlan;
+}
+
+export interface SavedBuildFile {
+  path: string;
+  file_name: string;
+}
+
+/** Writes the current build into Documents/My Games/Path of Exile 2/BuildPlanner. */
+export const saveBuildFile = (name?: string) => invoke<SavedBuildFile>("save_build_file", { name });
+
 const call = <T>(cmd: string, args: Record<string, unknown> = {}) => invoke<T>("engine_call", { cmd, args });
 
 export const editor = {
@@ -160,6 +189,8 @@ export const editor = {
   setSkills: (groups: SkillGroup[], main_group: number) => call<EditorResult>("set_skills", { groups, main_group }),
   equipItem: (args: { text?: string; unique?: string; slot?: string }) => call<EditorResult>("equip_item", args),
   unequipItem: (slot: string) => call<EditorResult>("unequip_item", { slot }),
+  importBuildFile: (json: string, level?: number, steps?: number) =>
+    call<ImportResult>("import_build_file", { json, level, steps }),
   searchUniques: (query: string, slot?: string) =>
     call<{ items: UniqueInfo[] }>("search_uniques", { query, slot, limit: 40 }),
 };
