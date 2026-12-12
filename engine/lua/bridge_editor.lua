@@ -141,6 +141,24 @@ return function(ctx)
 	-- Editor state
 	---------------------------------------------------------------------------
 
+	-- Passive and ascendancy points spent and available, as PoB's top bar
+	-- shows them, e.g. "12 / 123  0 / 24  0 / 24   2 / 8": passives,
+	-- weapon set 1 and 2, ascendancy.
+	local function pointsState(build)
+		local used, ascUsed = build.spec:CountAllocNodes()
+		local pointsText = build.controls.pointDisplay and strip(build.controls.pointDisplay.str) or ""
+		local pairs_ = { }
+		for a, b in pointsText:gmatch("(%d+)%s*/%s*(%d+)") do
+			t_insert(pairs_, { tonumber(a), tonumber(b) })
+		end
+		return {
+			used = pairs_[1] and pairs_[1][1] or used,
+			max = pairs_[1] and pairs_[1][2] or nil,
+			ascendancy_used = pairs_[#pairs_] and pairs_[#pairs_][1] or ascUsed,
+			ascendancy_max = pairs_[#pairs_] and pairs_[#pairs_][2] or 8,
+		}
+	end
+
 	local function treeState(build)
 		local spec = build.spec
 		local allocated = { }
@@ -155,20 +173,7 @@ return function(ctx)
 				attributes[tostring(id)] = strip(override.dn or override.name)
 			end
 		end
-		local used, ascUsed = spec:CountAllocNodes()
-		-- PoB's own top-bar text, e.g. "12 / 123  0 / 24  0 / 24   2 / 8":
-		-- passives, weapon set 1 and 2, ascendancy.
-		local pointsText = build.controls.pointDisplay and strip(build.controls.pointDisplay.str) or ""
-		local pairs_ = { }
-		for a, b in pointsText:gmatch("(%d+)%s*/%s*(%d+)") do
-			t_insert(pairs_, { tonumber(a), tonumber(b) })
-		end
-		local points = {
-			used = pairs_[1] and pairs_[1][1] or used,
-			max = pairs_[1] and pairs_[1][2] or nil,
-			ascendancy_used = pairs_[#pairs_] and pairs_[#pairs_][1] or ascUsed,
-			ascendancy_max = pairs_[#pairs_] and pairs_[#pairs_][2] or 8,
-		}
+		local points = pointsState(build)
 		return {
 			points = points,
 			class_id = spec.curClassId,
@@ -373,7 +378,34 @@ return function(ctx)
 			if node.isAttribute and req.attribute then
 				spec.attributeIndex = tonumber(req.attribute)
 			end
+			local before = pointsState(build)
+			local had = { }
+			for id in pairs(spec.allocNodes) do
+				had[id] = true
+			end
 			spec:AllocNode(node)
+			recalc(build)
+			-- Like the game, don't spend points you don't have: PoB itself
+			-- only warns, so undo the allocation when it goes over.
+			local after = pointsState(build)
+			local over
+			if after.max and after.used > after.max and after.used > before.used then
+				over = string.format("not enough passive points: this needs %d more and you have %d left",
+					after.used - before.used, math.max(0, after.max - before.used))
+			elseif after.ascendancy_used > after.ascendancy_max and after.ascendancy_used > before.ascendancy_used then
+				over = string.format("not enough ascendancy points: you have %d left",
+					math.max(0, after.ascendancy_max - before.ascendancy_used))
+			end
+			if over then
+				for id, n in pairs(spec.allocNodes) do
+					if not had[id] then
+						spec:DeallocSingleNode(n)
+					end
+				end
+				spec:BuildAllDependsAndPaths()
+				recalc(build)
+				fail(over)
+			end
 		end
 		spec:AddUndoState()
 		recalc(build)

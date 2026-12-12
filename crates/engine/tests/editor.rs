@@ -390,3 +390,72 @@ fn imports_and_exports_build_planner_files() {
     assert!(err.unwrap_err().to_string().contains("isn't a .build file"));
     e.quit();
 }
+
+/// The tree can't go over the passive or ascendancy point budget: PoB only
+/// warns about it, the bridge refuses the allocation and leaves the tree as it was.
+#[test]
+fn cannot_spend_more_points_than_available() {
+    let mut e = engine();
+    call(&mut e, "new_build", json!({}));
+    call(&mut e, "set_class", json!({ "class_id": 7 }));
+    let tree = call(&mut e, "get_tree", json!({}));
+    let nodes = tree["nodes"].as_array().unwrap();
+    let sorc = tree["classes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "Sorceress")
+        .unwrap();
+    let storm = sorc["ascendancies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["name"] == "Stormweaver")
+        .unwrap();
+    call(&mut e, "set_ascendancy", json!({ "ascendancy_id": storm["id"] }));
+
+    let try_nodes = |e: &mut Engine, ids: Vec<u64>, msg: &str| -> Value {
+        let mut refused = false;
+        for id in ids {
+            match e.request("toggle_node", json!({ "node": id }), REQUEST_TIMEOUT) {
+                Ok(_) => {}
+                Err(err) if err.to_string().contains(msg) => {
+                    refused = true;
+                    break;
+                }
+                Err(_) => {} // unreachable or start node: skip
+            }
+        }
+        assert!(refused, "never refused: {msg}");
+        call(e, "get_state", json!({}))
+    };
+
+    // Ascendancy: keep taking Stormweaver passives until it says no.
+    let asc_ids: Vec<u64> = nodes
+        .iter()
+        .filter(|n| n["ascendancy"] == "Stormweaver" && n["type"] != "AscendClassStart")
+        .map(|n| n["id"].as_u64().unwrap())
+        .collect();
+    let mut all = asc_ids.clone();
+    all.extend(asc_ids.iter()); // second pass reaches nodes behind the first ones
+    let r = try_nodes(&mut e, all, "not enough ascendancy points");
+    let p = &r["editor"]["tree"]["points"];
+    assert!(p["ascendancy_used"].as_u64() <= p["ascendancy_max"].as_u64(), "{p}");
+
+    // Main tree: far-away notables until the 123-ish points run out.
+    let mut far: Vec<&Value> = nodes
+        .iter()
+        .filter(|n| n["ascendancy"].is_null() && n["type"] == "Notable")
+        .collect();
+    far.sort_by(|a, b| {
+        let d = |n: &Value| n["x"].as_f64().unwrap().hypot(n["y"].as_f64().unwrap());
+        d(b).partial_cmp(&d(a)).unwrap()
+    });
+    let ids = far.iter().map(|n| n["id"].as_u64().unwrap()).collect();
+    let before = call(&mut e, "get_state", json!({}));
+    let r = try_nodes(&mut e, ids, "not enough passive points");
+    let p = &r["editor"]["tree"]["points"];
+    assert!(p["used"].as_u64() <= p["max"].as_u64(), "{p}");
+    assert!(p["used"].as_u64() > before["editor"]["tree"]["points"]["used"].as_u64());
+    e.quit();
+}
