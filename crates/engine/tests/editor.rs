@@ -48,6 +48,21 @@ fn edit_a_build_from_scratch() {
 
     // A new build: Sorceress (class 7) at level 1 with only the start node.
     call(&mut e, "new_build", json!({}));
+    // PoB fills its unique list over several frames after startup; a search
+    // right away must still see all of it.
+    let found = call(
+        &mut e,
+        "search_uniques",
+        json!({ "query": "quill", "slot": "Weapon 1" }),
+    );
+    assert!(
+        found["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["name"] == "Quill Rain, Shortbow"),
+        "{found}"
+    );
     let r = call(&mut e, "set_class", json!({ "class_id": 7 }));
     assert_eq!(r["editor"]["tree"]["class"], "Sorceress");
     assert_eq!(allocated(&r).len(), 1);
