@@ -255,6 +255,34 @@ fn edit_a_build_from_scratch() {
         .unwrap();
     assert!(!helmet["item"].is_null());
 
+    // The full item list for a slot has both uniques and plain base types,
+    // and a base type can be equipped as a normal item.
+    let all = call(
+        &mut e,
+        "search_items",
+        json!({ "query": "", "slot": "Helmet", "limit": 1000 }),
+    );
+    let items = all["items"].as_array().unwrap();
+    assert!(items.iter().any(|i| i["kind"] == "unique"), "{all}");
+    let twig = items
+        .iter()
+        .find(|i| i["kind"] == "base" && i["base"] == "Twig Circlet")
+        .unwrap_or_else(|| panic!("no Twig Circlet base in {} items", items.len()));
+    assert!(!items.iter().any(|i| i["type"] == "Ring"), "a ring fits a helmet slot");
+    let r = call(
+        &mut e,
+        "equip_item",
+        json!({ "base_id": twig["base_id"], "slot": "Helmet" }),
+    );
+    let helmet = r["editor"]["items"]["slots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["slot"] == "Helmet")
+        .unwrap();
+    assert_eq!(helmet["item"]["base"], "Twig Circlet");
+    assert_eq!(helmet["item"]["rarity"], "NORMAL");
+
     // Bad item text is a clear error, not a crash.
     let err = e
         .request("equip_item", json!({ "text": "hello" }), REQUEST_TIMEOUT)

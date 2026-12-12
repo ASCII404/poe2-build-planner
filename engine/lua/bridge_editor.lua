@@ -653,6 +653,74 @@ return function(ctx)
 		end
 	end
 
+	-- A plain (normal rarity) item of a base type, the way PoB's "Craft
+	-- item" makes one: the base's implicits, empty sockets, no explicit mods.
+	local function makeBaseItem(entry)
+		local base = entry.base
+		local item = new("Item"):Item()
+		item.name = entry.name
+		item.base = base
+		item.baseName = entry.name
+		item.charmLimit = base.charmLimit
+		item.spiritValue = base.spiritValue
+		item.buffModLines = { }
+		item.enchantModLines = { }
+		item.runeModLines = { }
+		item.classRequirementModLines = { }
+		item.implicitModLines = { }
+		item.explicitModLines = { }
+		item.sockets = { }
+		item.runes = { }
+		item.quality = base.quality and 0 or nil
+		if base.socketLimit and (base.weapon or base.armour or base.tags.wand or base.tags.staff or base.tags.sceptre) then
+			for i = 1, base.socketLimit do
+				t_insert(item.sockets, { group = 0 })
+			end
+			item.itemSocketCount = #item.sockets
+		end
+		item.rarity = "NORMAL"
+		if base.implicit then
+			local i = 1
+			for line in base.implicit:gmatch("[^\n]+") do
+				local modList, extra = modLib.parseMod(line)
+				t_insert(item.implicitModLines, { line = line, extra = extra, modList = modList or { },
+					modTags = base.implicitModTypes and base.implicitModTypes[i] or { } })
+				i = i + 1
+			end
+		end
+		if base.variantList then
+			item.variantList = copyTable(base.variantList, true)
+			item.variant = 1
+			item.baseLines = { }
+		end
+		if base.type == "Jewel" and base.subType == "Radius" then
+			item.jewelRadiusLabel = "Small"
+		end
+		item:NormaliseQuality()
+		item:BuildAndParseRaw()
+		return item
+	end
+
+	-- Every base type PoB knows, with a plain item of each for slot checks.
+	local baseCatalog
+	local function allBases(build)
+		if not baseCatalog then
+			baseCatalog = { list = { }, byId = { } }
+			for typeName, list in pairs(build.data.itemBaseLists) do
+				for _, entry in ipairs(list) do
+					local ok, item = pcall(makeBaseItem, entry)
+					if ok and item and item.base then
+						local rec = { entry = entry, item = item, typeName = typeName }
+						t_insert(baseCatalog.list, rec)
+						baseCatalog.byId[entry.id or entry.name] = rec
+					end
+				end
+			end
+			table.sort(baseCatalog.list, function(a, b) return a.entry.label < b.entry.label end)
+		end
+		return baseCatalog
+	end
+
 	function commands.equip_item(req)
 		local build = requireBuild()
 		local itemsTab = build.itemsTab
@@ -664,6 +732,12 @@ return function(ctx)
 				fail("unknown unique item: " .. tostring(req.unique))
 			end
 			text = u.raw
+		elseif req.base_id then
+			local rec = allBases(build).byId[req.base_id]
+			if not rec then
+				fail("unknown base type: " .. tostring(req.base_id))
+			end
+			text = makeBaseItem(rec.entry):BuildRaw()
 		end
 		if type(text) ~= "string" or not text:match("%S") then
 			fail("paste the item's text first")
@@ -1041,6 +1115,58 @@ return function(ctx)
 	end
 
 	-- Unique items whose name or base contains the query, for a picker.
+	-- Search every item PoB knows for a slot: uniques and base types.
+	-- {query?, slot?, kind? ("unique"|"base"), limit?} -> {items, total}
+	function commands.search_items(req)
+		local build = requireBuild()
+		waitForUniques()
+		local q = tostring(req.query or ""):lower()
+		local kind = req.kind
+		local slot = req.slot
+		if slot and not build.itemsTab.slots[slot] then
+			fail("unknown slot: " .. tostring(slot))
+		end
+		local function fits(item)
+			return not slot or build.itemsTab:IsItemValidForSlot(item, slot)
+		end
+		local function matches(...)
+			if q == "" then return true end
+			for _, text in ipairs({ ... }) do
+				if text and text:lower():find(q, 1, true) then return true end
+			end
+			return false
+		end
+		local results = { }
+		if kind ~= "base" then
+			for name, item in pairs(main.uniqueDB.list) do
+				if matches(name, item.baseName, item.type) and fits(item) then
+					t_insert(results, { kind = "unique", name = item.title or name, unique = name, base = item.baseName,
+						type = item.type, level = item.requirements and item.requirements.level or nil })
+				end
+			end
+		end
+		if kind ~= "unique" then
+			for _, rec in ipairs(allBases(build).list) do
+				local base = rec.entry.base
+				if not base.hidden and matches(rec.entry.label, rec.typeName) and fits(rec.item) then
+					t_insert(results, { kind = "base", name = rec.entry.label, base = rec.entry.name, base_id = rec.entry.id or rec.entry.name,
+						type = rec.typeName, level = base.req and base.req.level or nil,
+						implicit = base.implicit and strip(base.implicit) or nil })
+				end
+			end
+		end
+		table.sort(results, function(a, b)
+			if a.kind ~= b.kind then return a.kind == "unique" end
+			return a.name < b.name
+		end)
+		local total = #results
+		local limit = tonumber(req.limit) or 200
+		while #results > limit do
+			table.remove(results)
+		end
+		return { items = results, total = total }
+	end
+
 	function commands.search_uniques(req)
 		local build = requireBuild()
 		waitForUniques()

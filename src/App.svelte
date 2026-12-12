@@ -10,6 +10,7 @@
     saveBuildFile,
     type BuildPlan,
     type EditorResult,
+    type EquipArgs,
     type EngineStatus,
     type GemInfo,
     type NodePreview,
@@ -278,13 +279,13 @@
   // --- Skills and items ------------------------------------------------------------
 
   const setSkills = (groups: SkillGroup[], main: number) => apply(() => editor.setSkills(groups, main));
-  const equip = async (args: { text?: string; unique?: string; slot?: string }) => (await apply(() => editor.equipItem(args))) === true;
+  const equip = async (args: EquipArgs) => (await apply(() => editor.equipItem(args))) === true;
   const unequip = (slot: string) => apply(() => editor.unequipItem(slot));
-  const searchUniques = async (q: string, slot?: string) => {
+  const searchItems = async (q: string, slot?: string, kind?: "unique" | "base") => {
     try {
-      return (await editor.searchUniques(q, slot)).items;
+      return await editor.searchItems(q, slot, kind);
     } catch {
-      return [];
+      return { items: [], total: 0 };
     }
   };
 </script>
@@ -396,7 +397,7 @@
 
       <div class="panel" class:hidden={tab !== "items"}>
         {#if ed}
-          <ItemsPanel slots={ed.items.slots} {busy} onEquip={equip} onUnequip={unequip} {searchUniques} />
+          <ItemsPanel slots={ed.items.slots} {busy} onEquip={equip} onUnequip={unequip} {searchItems} />
         {/if}
       </div>
 
