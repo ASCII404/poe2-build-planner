@@ -524,6 +524,12 @@ fn gem_details_crafting_and_quests() {
     let arc = call(&mut e, "gem_details", json!({ "name": "Arc" }));
     assert!(arc["lines"].as_array().unwrap().len() > 3, "{arc}");
     assert!(arc.get("deltas").is_none() || arc["deltas"].is_null());
+    // Stats PoB's calculations leave out are flagged, without PoB's own label.
+    let cry = call(&mut e, "gem_details", json!({ "name": "Ancestral Cry" }));
+    let cry_lines = cry["lines"].as_array().unwrap();
+    assert!(cry_lines.iter().any(|l| l["kind"] == "unsupported"
+        && l["text"].as_str().unwrap().contains("Glory")), "{cry}");
+    assert!(!cry.to_string().contains("Not supported in PoB"), "{cry}");
 
     // Every gear type that rolls mods has a mod pool: rings, flasks, charms, belts.
     for (q, slot) in [("Ruby Ring", "Ring 1"), ("Life Flask", "Flask 1"), ("", "Charm 1"), ("", "Belt"), ("", "Amulet")] {

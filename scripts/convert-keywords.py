@@ -18,6 +18,9 @@ OUT = ROOT / "public" / "keywords.json"
 
 # Game text markup: [Id|Shown text] or [Id], <tag>{text}
 LINK = re.compile(r"\[([^\]|]+)\|([^\]]+)\]|\[([^\]]+)\]")
+# Ordinary words that would underline most lines.
+SKIP = {"test", "damage", "skill", "skills", "item", "items", "level", "enemy", "enemies", "you"}
+
 TAG = re.compile(r"<[^>{}]*>\{([^{}]*)\}")
 
 
@@ -40,8 +43,10 @@ def main() -> None:
         sys.exit("tables.json has no KeywordPopups: run npm run extract-art again with the latest script")
     terms = {}
     for row in rows:
-        name = clean(row.get("Name") or "")
-        desc = clean(row.get("Description") or "")
+        name = clean(row.get("Term") or row.get("Name") or "")
+        desc = clean(row.get("Definition") or row.get("Description") or "")
+        if row.get("Id") == "Test" or name.lower() in SKIP:
+            continue
         if name and desc and name.lower() not in {k.lower() for k in terms}:
             terms[name] = desc
     OUT.write_text(json.dumps({"terms": dict(sorted(terms.items()))}, ensure_ascii=False, indent=0), encoding="utf-8")

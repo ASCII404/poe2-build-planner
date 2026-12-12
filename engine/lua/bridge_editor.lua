@@ -220,7 +220,9 @@ return function(ctx)
 				-- Skip lines of other variants, and show rolled values, not ranges.
 				if ml.line and item:CheckModLineVariant(ml) then
 					local text = itemLib.applyRange(ml.line, ml.range or main.defaultItemAffixQuality, ml.valueScalar or 1)
-					t_insert(lines, { text = strip(text), kind = (key:gsub("ModLines", "")) })
+					-- PoB couldn't read the line, so it doesn't count in the stats.
+					t_insert(lines, { text = strip(text), kind = (key:gsub("ModLines", "")),
+						unsupported = ml.extra and true or nil })
 				end
 			end
 		end
@@ -1266,7 +1268,12 @@ return function(ctx)
 				for part in (text .. "\n"):gmatch("([^\n]*)\n") do
 					local clean = strip(part)
 					if clean and clean:match("%S") then
-						t_insert(lines, { text = clean:gsub("^%s+", ""), kind = lineKind(part) })
+						-- PoB appends "(Not supported in PoB yet)" to stats its
+						-- calculations leave out; the app shows its own badge.
+						local kind = lineKind(part)
+						local unsupported = clean:find("%(Not supported in PoB yet%)") ~= nil
+						clean = clean:gsub("%s*%(Not supported in PoB yet%)", "")
+						t_insert(lines, { text = clean:gsub("^%s+", ""), kind = unsupported and "unsupported" or kind })
 					end
 				end
 			end,
