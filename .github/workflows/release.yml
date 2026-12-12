@@ -1,7 +1,16 @@
 name: Release
 # Builds the Windows and Linux downloads and publishes them as a GitHub release.
 # Runs when a version tag (v0.1.0, ...) is pushed, or by hand for an existing tag.
+# Pull requests that change the release setup build and test the packages
+# without publishing anything.
 on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/stage-release.mjs
+      - scripts/collect-release.mjs
+      - scripts/smoke-release.mjs
+      - src-tauri/tauri.release.conf.json
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -29,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ github.event_name == 'pull_request' && github.sha || env.TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -76,6 +85,7 @@ jobs:
 
   publish:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
