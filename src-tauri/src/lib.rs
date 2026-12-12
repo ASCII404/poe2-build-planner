@@ -4,6 +4,7 @@
 //! the background when the app opens, so the first calculation is quick.
 
 mod build_links;
+mod game_data;
 mod game_folder;
 
 use std::path::PathBuf;
@@ -308,10 +309,38 @@ fn open_build_folder(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| format!("Couldn't open {}: {e}", dir.display()))
 }
 
+/// Whether game data (item pictures, Atlas tree, keywords) was imported, and
+/// the install it comes from or would come from.
+#[tauri::command]
+async fn game_data_status(app: tauri::AppHandle) -> game_data::GameDataStatus {
+    let saved = read_settings(&app)["game_install"].as_str().map(String::from);
+    tauri::async_runtime::spawn_blocking(move || game_data::status(&app, saved))
+        .await
+        .unwrap_or(game_data::GameDataStatus { imported: false, game_dir: None, summary: None, imported_at: None })
+}
+
+/// Reads item pictures, the Atlas tree and keyword texts from the player's
+/// Path of Exile 2 install (read-only). Only runs when the player asks.
+#[tauri::command]
+async fn import_game_data(app: tauri::AppHandle, game_dir: String) -> Result<poe2_gamedata::Summary, String> {
+    let dir = PathBuf::from(game_dir.trim());
+    let app2 = app.clone();
+    let summary = tauri::async_runtime::spawn_blocking(move || game_data::import(&app2, &dir))
+        .await
+        .map_err(|e| e.to_string())??;
+    let mut settings = read_settings(&app);
+    if let Some(dir) = poe2_gamedata::detect::normalize(std::path::Path::new(game_dir.trim())) {
+        settings["game_install"] = serde_json::json!(dir.display().to_string());
+    }
+    let _ = write_settings(&app, &settings);
+    Ok(summary)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .register_uri_scheme_protocol("gamedata", |ctx, request| game_data::serve(ctx.app_handle(), &request))
         .manage(AppState {
             engine: Arc::new(Mutex::new(None)),
             status: Arc::new(Mutex::new(EngineStatus::Starting)),
@@ -329,7 +358,9 @@ pub fn run() {
             save_build_file,
             open_build_folder,
             build_folder_info,
-            set_build_folder
+            set_build_folder,
+            game_data_status,
+            import_game_data
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

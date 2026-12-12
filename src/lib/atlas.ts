@@ -1,3 +1,4 @@
+import { gameDataUrl } from "./gameData";
 // The Atlas passive tree (public/atlas, built by scripts/convert-atlas.py from
 // data copied out of the player's own game install). Allocation rules are the
 // game's: a passive needs a path to a start point; removing one also removes
@@ -109,7 +110,7 @@ export function describeStat(id: string, value: number | null): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export async function loadAtlas(base = "/atlas/"): Promise<AtlasData | null> {
+export async function loadAtlas(base = gameDataUrl("atlas/")): Promise<AtlasData | null> {
   try {
     const res = await fetch(`${base}atlas.json`);
     if (!res.ok) return null;

@@ -1,0 +1,22 @@
+[package]
+name = "poe2-gamedata"
+description = "Reads pictures, the Atlas tree and keyword texts from the player's own Path of Exile 2 install (read-only) and turns them into the planner's files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "poe2_gamedata"
+path = "src/lib.rs"
+
+[[bin]]
+name = "poe2-gamedata"
+path = "src/bin/poe2-gamedata.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+oozextract = "0.5"
+texture2ddecoder = "0.1"
+image = { version = "0.25", default-features = false, features = ["webp"] }

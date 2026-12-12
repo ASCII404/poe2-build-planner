@@ -4,7 +4,7 @@
 
 **A Path of Exile 2 build planner with live stats from Path of Building 2's own engine, running on your PC.**
 
-[![Release](https://img.shields.io/badge/release-v0.1.1-c8a85b)](https://github.com/ASCII404/poe2-build-planner/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.1.2-c8a85b)](https://github.com/ASCII404/poe2-build-planner/releases/latest)
 [![CI](https://github.com/ASCII404/poe2-build-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/ASCII404/poe2-build-planner/actions/workflows/ci.yml)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-4a6f8a)
 ![Engine](https://img.shields.io/badge/engine-Path%20of%20Building%202-6b4f2a)
@@ -51,7 +51,7 @@ Everything is included: the app, the engine and Path of Building 2. Nothing else
 Notes for this first version:
 
 - The downloads aren't code-signed yet, so Windows SmartScreen may say it "protected your PC". Choose **More info › Run anyway**. Check the file against `SHA256SUMS.txt` on the release page if you like.
-- The **Atlas tree**, **support gem and item pictures** and **keyword tooltips** are made from the game's own files, so the downloads don't include them; the app works without them (items and support gems just show no picture). Building from source, you can add them from your own install (see below).
+- The **Atlas tree**, **support gem and item pictures** and **keyword tooltips** are made from the game's own files, so the downloads don't include them. On first start the app offers to **import them from your own Path of Exile 2 install**: it finds the game (Steam on any drive, the standalone client, or Steam's folder on Linux), or you pick the folder, and it takes under a minute. The app only reads the game's files, never changes them, and keeps the result in its own data folder. **Game data** in the toolbar runs it again after a game patch.
 - The app makes no network requests on its own. It only goes online when you import a build from a link.
 
 ## Ground rules
@@ -127,6 +127,8 @@ Only needed again when a patch changes the Atlas tree.
 
 Support gem and item pictures and the keyword glossary come from the game install the same way: `npm run extract-art -- "<your Path of Exile 2 folder>"`, then `python scripts/convert-item-art.py art-export` and `python scripts/convert-keywords.py art-export`.
 
+The app's own **Game data** import (crates/gamedata, in Rust) produces the same files without Node or Python; from the command line: `cargo run --release -p poe2-gamedata -- "<your Path of Exile 2 folder>" <output folder>`, or `--find <output folder>` to locate the game first.
+
 ### Troubleshooting
 
 - **"Path of Building 2 isn't downloaded yet"**: run `npm run fetch-pob2`.
@@ -175,7 +177,7 @@ The full design is in [docs/SPEC.md](docs/SPEC.md).
 - **[Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)** does every calculation. MIT licence, Copyright (c) 2016 David Gowor. Release builds include a trimmed copy with its full licence and third-party notices (`engine/pob2/LICENSE.md`); source checkouts download it at setup.
 - **Grinding Gear Games** for Path of Exile 2 and the [official passive tree export](https://github.com/grindinggear/poe2-skilltree-export), used for the tree's art.
 - **[LuaJIT](https://luajit.org)** (MIT) runs the engine; **[Tauri](https://tauri.app)**, **[Svelte](https://svelte.dev)** and **[PixiJS](https://pixijs.com)** run the app.
-- **[pathofexile-dat](https://github.com/SnosMe/poe-dat-viewer)** and **[dat-schema](https://github.com/poe-tool-dev/dat-schema)** power the optional extractor scripts.
+- **[pathofexile-dat](https://github.com/SnosMe/poe-dat-viewer)** and **[dat-schema](https://github.com/poe-tool-dev/dat-schema)** power the extractor scripts; dat-schema's table layouts (MIT) and the **oozextract** and **texture2ddecoder** crates also power the in-app Game data import.
 
 See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); release builds also list every bundled Rust crate and npm package with its licence.
 
