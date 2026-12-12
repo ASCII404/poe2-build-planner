@@ -44,6 +44,8 @@
   let tab = $state<"tree" | "atlas" | "skills" | "items" | "config" | "overview" | "guide">("tree");
   // A guide loaded from a .build file, and the file's text to reload stages.
   let plan = $state.raw<BuildPlan | null>(null);
+  // The name the build is saved under (file name in the game's folder).
+  let buildName = $state("");
   let planJson = "";
   let fileInput: HTMLInputElement | undefined = $state();
   let saved = $state.raw<SavedBuildFile | null>(null);
@@ -243,6 +245,7 @@
       const next = await editor.importBuildFile(json, level, steps);
       await ensureTree(next);
       setResult(next, plan !== null && json === planJson);
+      if (next.plan && next.plan.name !== plan?.name) buildName = next.plan.name;
       plan = next.plan;
       planJson = json;
       showAscendancy = false;
@@ -267,7 +270,7 @@
 
   async function saveToGame() {
     await run(async () => {
-      saved = await saveBuildFile(plan?.name);
+      saved = await saveBuildFile(buildName.trim() || plan?.name);
     });
   }
 
@@ -293,6 +296,7 @@
       showAscendancy = false;
       plan = null;
       planJson = "";
+      buildName = "";
       importCode = "";
       importOpen = false;
       saved = null;
@@ -350,6 +354,7 @@
       <button onclick={() => fileInput?.click()} disabled={status.state !== "ready" || busy} title="Open a .build file from the game's Build Planner or a build site">Open .build</button>
       <input bind:this={fileInput} type="file" accept=".build,application/json" hidden onchange={openBuildFile} />
       <button onclick={copyCode} disabled={!result || busy}>{copied ? "Copied" : "Copy PoB code"}</button>
+      <input class="build-name" bind:value={buildName} placeholder="Build name" maxlength="80" spellcheck="false" title="The name the build is saved under in the game's Build Planner" onkeydown={(e) => e.key === "Enter" && result && !busy && saveToGame()} />
       <button onclick={saveToGame} disabled={!result || busy} title="Save this build as a .build file in the game's Build Planner folder (Documents/My Games/Path of Exile 2/BuildPlanner). The game picks it up on its own.">Save to game</button>
       <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset</button>
     </div>
@@ -541,6 +546,7 @@
   .actions { display: flex; gap: 0.4rem; }
   .banner { margin: 0.6rem 1rem 0; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
   .banner.ok { border-color: var(--good); }
+  .build-name { width: 12rem; }
   .banner.warn { border-color: var(--accent); }
   .banner-actions { display: inline-flex; gap: 0.4rem; margin-left: 0.6rem; align-items: center; }
   .danger { border-color: var(--bad); color: var(--bad); }
