@@ -214,8 +214,16 @@ end
 local function buildSummary()
 	local player = build.calcsTab.mainEnv and build.calcsTab.mainEnv.player
 	local mainSkill
-	if player and player.mainSkill and player.mainSkill.activeEffect and player.mainSkill.activeEffect.grantedEffect then
-		mainSkill = player.mainSkill.activeEffect.grantedEffect.name
+	local skill = player and player.mainSkill
+	if skill and skill.activeEffect and skill.activeEffect.grantedEffect then
+		local effect = skill.activeEffect.grantedEffect
+		local group = skill.socketGroup
+		-- PoB falls back to a default attack (Punch, weapon swings) when no skill
+		-- is picked; that isn't a choice the player made, so leave it out.
+		local isDefault = effect.id == "MeleeUnarmedPlayer" or (group and group.source == "Default Attack")
+		if not isDefault then
+			mainSkill = effect.name
+		end
 	end
 	return {
 		name = build.buildName,
@@ -303,6 +311,7 @@ require("bridge_editor")({
 	commands = commands,
 	build = function() return main.modes["BUILD"] or build end,
 	calcResult = calcResult,
+	stat_keys = STAT_KEYS,
 })
 
 ---------------------------------------------------------------------------

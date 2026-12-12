@@ -1,0 +1,79 @@
+// Helpers for the Build overview's inventory view.
+
+/** Where each gear slot sits in the inventory grid (CSS grid-area names). */
+export const DOLL_SLOTS: { slot: string; area: string; label: string }[] = [
+  { slot: "Weapon 1", area: "w1", label: "Weapon" },
+  { slot: "Helmet", area: "helm", label: "Helmet" },
+  { slot: "Weapon 2", area: "w2", label: "Off hand" },
+  { slot: "Amulet", area: "amu", label: "Amulet" },
+  { slot: "Ring 1", area: "r1", label: "Ring" },
+  { slot: "Body Armour", area: "body", label: "Body armour" },
+  { slot: "Ring 2", area: "r2", label: "Ring" },
+  { slot: "Gloves", area: "glo", label: "Gloves" },
+  { slot: "Belt", area: "belt", label: "Belt" },
+  { slot: "Boots", area: "boo", label: "Boots" },
+];
+
+export const BELT_SLOTS = ["Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3"];
+
+const LABELS: Record<string, string> = {
+  CombinedDPS: "DPS", TotalDPS: "DPS", Life: "Life", EnergyShield: "Energy Shield", Mana: "Mana",
+  Spirit: "Spirit", Armour: "Armour", Evasion: "Evasion", TotalEHP: "Effective HP",
+  FireResist: "Fire Res", ColdResist: "Cold Res", LightningResist: "Lightning Res", ChaosResist: "Chaos Res",
+  Str: "Strength", Dex: "Dexterity", Int: "Intelligence", MovementSpeedMod: "Move speed",
+  BlockChance: "Block", Ward: "Ward",
+};
+
+// Shown on the slot, most telling first.
+const HEADLINE_ORDER = [
+  "CombinedDPS", "TotalDPS", "Life", "EnergyShield", "Spirit", "TotalEHP", "Armour", "Evasion",
+  "FireResist", "ColdResist", "LightningResist", "ChaosResist", "Mana", "Str", "Dex", "Int",
+];
+
+export interface Impact {
+  key: string;
+  label: string;
+  text: string;
+  good: boolean;
+}
+
+const fmt = (n: number) => {
+  const a = Math.abs(n);
+  return a >= 1e6 ? `${(a / 1e6).toFixed(2)}M` : a >= 1e4 ? `${(a / 1e3).toFixed(1)}k` : a >= 10 ? Math.round(a).toLocaleString("en-US") : a.toFixed(1).replace(/\.0$/, "");
+};
+
+/**
+ * Readable stat changes an item makes, in display order. DPS is shown as a
+ * percentage of the build's DPS without the item, which reads better than raw
+ * numbers; resistances get a % sign.
+ */
+export function impactList(deltas: Record<string, number>, stats: Record<string, number>): Impact[] {
+  const out: Impact[] = [];
+  const dpsKey = deltas.CombinedDPS !== undefined && (stats.CombinedDPS ?? 0) > 0 ? "CombinedDPS" : "TotalDPS";
+  for (const key of Object.keys(LABELS)) {
+    if ((key === "CombinedDPS" || key === "TotalDPS") && key !== dpsKey) continue;
+    const d = deltas[key];
+    if (d === undefined || !Number.isFinite(d) || Math.abs(d) < 0.05) continue;
+    const sign = d > 0 ? "+" : "−";
+    let text: string;
+    if (key === dpsKey) {
+      const without = (stats[key] ?? 0) - d;
+      text = without > 0 ? `${sign}${fmt((d / without) * 100)}%` : `${sign}${fmt(d)}`;
+    } else if (key.endsWith("Resist") || key === "BlockChance" || key === "MovementSpeedMod") {
+      text = `${sign}${fmt(d)}%`;
+    } else {
+      text = `${sign}${fmt(d)}`;
+    }
+    out.push({ key, label: LABELS[key], text, good: d > 0 });
+  }
+  out.sort((a, b) => rank(a.key) - rank(b.key));
+  return out;
+}
+
+const rank = (k: string) => {
+  const i = HEADLINE_ORDER.indexOf(k);
+  return i < 0 ? HEADLINE_ORDER.length : i;
+};
+
+/** CSS class for an item rarity, matching the game's name colours. */
+export const rarityClass = (r?: string) => (r ? r.toLowerCase() : "normal");

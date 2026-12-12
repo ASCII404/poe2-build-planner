@@ -1,7 +1,10 @@
 <script lang="ts">
-  // Skill groups: one active skill plus its supports per group, like PoB's
-  // Skills tab. Every change is sent to the engine, which recalculates.
-  import type { GemInfo, SkillGroup } from "../lib/engine";
+  // Skill groups laid out like Path of Building's Skills tab: the list of
+  // groups on the left, the selected group's gems on the right. Every change
+  // is sent to the engine, which recalculates.
+  import { editor, type GemInfo, type SkillGroup } from "../lib/engine";
+  import { gemColor } from "../lib/gems";
+  import GemPicker from "./GemPicker.svelte";
 
   interface Props {
     groups: SkillGroup[];
@@ -15,49 +18,73 @@
   // Groups granted by items or passives are shown but can't be edited here.
   const editable = $derived(groups.filter((g) => !g.source));
   const granted = $derived(groups.filter((g) => g.source));
-  // Some gems share a name (e.g. a skill and its granted version), so dedupe.
-  const activeNames = $derived([...new Set(gems.filter((g) => !g.support).map((g) => g.name))]);
-  const supportNames = $derived([...new Set(gems.filter((g) => g.support).map((g) => g.name))]);
+  const activeGems = $derived(gems.filter((g) => !g.support));
+  const supportGems = $derived(gems.filter((g) => g.support));
+  const colorOf = $derived(new Map(gems.map((g) => [g.name, g.color])));
 
-  let newSkill = $state("");
+  // Selected editable group (index into `editable`).
+  let sel = $state(0);
+  const group = $derived(editable[Math.min(sel, editable.length - 1)]);
+  const selIndex = $derived(Math.min(sel, editable.length - 1));
+
+  // Supports that work with the selected group's skill, from the engine.
+  let fits = $state<Set<string> | null>(null);
+  const fitKey = $derived(group ? `${group.index}:${group.gems.map((g) => g.name).join("|")}` : "");
+  $effect(() => {
+    const key = fitKey;
+    const index = group?.index;
+    if (!key || !index) {
+      fits = null;
+      return;
+    }
+    let stale = false;
+    editor
+      .supportFit(index)
+      .then((r) => { if (!stale) fits = r.names.length ? new Set(r.names) : null; })
+      .catch(() => { if (!stale) fits = null; });
+    return () => { stale = true; };
+  });
 
   const clone = (): SkillGroup[] =>
     editable.map((g) => ({ label: g.label, enabled: g.enabled, gems: g.gems.map((x) => ({ ...x })) }));
 
   // Index among all groups (what PoB calls the main socket group).
   const pobIndex = (g: SkillGroup) => g.index ?? 0;
+  const isMain = (g: SkillGroup) => pobIndex(g) === mainGroup;
 
   function commit(next: SkillGroup[], main = mainGroup) {
     // Editable groups come first in the engine's list; keep main in range.
     onChange(next, Math.min(Math.max(1, main), Math.max(1, next.length + granted.length)));
   }
 
-  function addGroup() {
-    const name = newSkill.trim();
-    if (!name) return;
+  function addGroup(name: string) {
     const next = clone();
     next.push({ enabled: true, gems: [{ name, level: 20, quality: 0, enabled: true }] });
-    newSkill = "";
-    commit(next, next.length);
+    sel = next.length - 1;
+    // The first skill becomes the main skill; later ones keep the current main.
+    commit(next, editable.length === 0 ? 1 : mainGroup);
   }
 
   function removeGroup(i: number) {
     const next = clone();
     next.splice(i, 1);
+    sel = Math.max(0, Math.min(sel, next.length - 1));
     commit(next, mainGroup > i + 1 ? mainGroup - 1 : mainGroup);
   }
 
   function addSupport(i: number, name: string) {
-    if (!name.trim()) return;
     const next = clone();
-    next[i].gems.push({ name: name.trim(), level: 20, quality: 0, enabled: true });
+    next[i].gems.push({ name, level: 20, quality: 0, enabled: true });
     commit(next);
   }
 
   function removeGem(i: number, j: number) {
     const next = clone();
     next[i].gems.splice(j, 1);
-    if (next[i].gems.length === 0) next.splice(i, 1);
+    if (next[i].gems.length === 0) {
+      removeGroup(i);
+      return;
+    }
     commit(next);
   }
 
@@ -73,111 +100,174 @@
     commit(next);
   }
 
-  const num = (e: Event, fallback: number) => {
+  const num = (e: Event, fallback: number, min: number, max: number) => {
     const v = parseInt((e.currentTarget as HTMLInputElement).value, 10);
-    return Number.isFinite(v) ? v : fallback;
+    return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
   };
+  const title = (g: SkillGroup) => g.label || g.display || g.gems[0]?.name || "Empty group";
+  const supportCount = (g: SkillGroup) => g.gems.filter((x) => x.support).length;
 </script>
 
-<datalist id="active-gems">
-  {#each activeNames as n (n)}<option value={n}></option>{/each}
-</datalist>
-<datalist id="support-gems">
-  {#each supportNames as n (n)}<option value={n}></option>{/each}
-</datalist>
-
 <div class="skills">
-  <form class="add" onsubmit={(e) => { e.preventDefault(); addGroup(); }}>
-    <input list="active-gems" placeholder="Add a skill gem, e.g. Fireball" bind:value={newSkill} disabled={busy} />
-    <button class="primary" disabled={busy || !newSkill.trim()}>Add skill</button>
-  </form>
-
-  {#if editable.length === 0}
-    <p class="empty">No skills yet. Add your main skill above, then its support gems.</p>
-  {/if}
-
-  {#each editable as group, i (i)}
-    <div class="group" class:off={!group.enabled}>
-      <div class="group-head">
-        <label class="main" title="The skill whose damage the stats show">
-          <input type="radio" name="main-skill" checked={pobIndex(group) === mainGroup} onchange={() => commit(clone(), pobIndex(group))} disabled={busy} />
-          Main skill
-        </label>
-        <strong>{group.display || group.gems[0]?.name}</strong>
-        <span class="spacer"></span>
-        <button class="small" onclick={() => toggleGroup(i)} disabled={busy}>{group.enabled ? "Disable" : "Enable"}</button>
-        <button class="small" onclick={() => removeGroup(i)} disabled={busy}>Remove</button>
-      </div>
-      <table>
-        <thead><tr><th>Gem</th><th>Level</th><th>Quality</th><th>On</th><th></th></tr></thead>
-        <tbody>
-          {#each group.gems as gem, j (j)}
-            <tr class:support={gem.support} class:bad={gem.error}>
-              <td>
-                {gem.name}
-                {#if gem.error}<div class="err">{gem.error}</div>{/if}
-              </td>
-              <td><input type="number" min="1" max="40" value={gem.level} onchange={(e) => setGem(i, j, "level", num(e, gem.level))} disabled={busy} /></td>
-              <td><input type="number" min="0" max="23" value={gem.quality} onchange={(e) => setGem(i, j, "quality", num(e, gem.quality))} disabled={busy} /></td>
-              <td><input type="checkbox" checked={gem.enabled} onchange={(e) => setGem(i, j, "enabled", (e.currentTarget as HTMLInputElement).checked)} disabled={busy} /></td>
-              <td><button class="small" onclick={() => removeGem(i, j)} disabled={busy} aria-label="Remove gem">✕</button></td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-      <form class="add-support" onsubmit={(e) => {
-        e.preventDefault();
-        const input = (e.currentTarget as HTMLFormElement).elements.namedItem("support") as HTMLInputElement;
-        addSupport(i, input.value);
-        input.value = "";
-      }}>
-        <input name="support" list="support-gems" placeholder="Add a support gem" disabled={busy} />
-        <button class="small" disabled={busy}>Add</button>
-      </form>
+  <div class="new">
+    <span class="new-label">Add a skill</span>
+    <div class="new-picker">
+      <GemPicker gems={activeGems} placeholder="Search skill gems: Fireball, ctf, :minion…" disabled={busy} onPick={addGroup} />
     </div>
-  {/each}
+  </div>
+  <aside class="groups">
 
-  {#if granted.length}
-    <h3>Granted by items and passives</h3>
-    {#each granted as group (group.index)}
-      <div class="group granted">
-        <label class="main">
-          <input type="radio" name="main-skill" checked={pobIndex(group) === mainGroup} onchange={() => commit(clone(), pobIndex(group))} disabled={busy} />
-          Main skill
-        </label>
-        <strong>{group.display || group.gems.map((g) => g.name).join(", ")}</strong>
-      </div>
+    {#if editable.length === 0}
+      <p class="empty">No skills yet. Search for your main skill above, then add its supports.</p>
+    {/if}
+
+    {#each editable as g, i (i)}
+      {@const first = g.gems[0]}
+      <button class="group-row" class:selected={i === selIndex} class:off={!g.enabled} onclick={() => (sel = i)}>
+        <span class="gem" style="--c: {gemColor(first?.color ?? colorOf.get(first?.name ?? ''))}"></span>
+        <span class="gname">{title(g)}</span>
+        <span class="links" title="Support gems">{#each { length: supportCount(g) } as _}<i></i>{/each}</span>
+        {#if isMain(g)}<span class="star" title="Main skill: the stats show its damage">★</span>{/if}
+      </button>
     {/each}
-  {/if}
+
+    {#if granted.length}
+      <div class="section">From items and passives</div>
+      {#each granted as g (g.index)}
+        <div class="group-row granted">
+          <span class="gem" style="--c: {gemColor(g.gems[0]?.color)}"></span>
+          <span class="gname">{g.display || g.gems.map((x) => x.name).join(", ")}</span>
+          <button
+            class="star-btn"
+            class:on={isMain(g)}
+            title="Make this the main skill"
+            onclick={() => commit(clone(), pobIndex(g))}
+            disabled={busy}>★</button>
+        </div>
+      {/each}
+    {/if}
+  </aside>
+
+  <section class="detail">
+    {#if group}
+      <header class="head">
+        <span class="gem big" style="--c: {gemColor(group.gems[0]?.color)}"></span>
+        <h2>{title(group)}</h2>
+        <span class="spacer"></span>
+        <button class="main-btn" class:on={isMain(group)} onclick={() => commit(clone(), pobIndex(group))} disabled={busy || isMain(group)}>
+          {isMain(group) ? "★ Main skill" : "☆ Make main skill"}
+        </button>
+        <button onclick={() => toggleGroup(selIndex)} disabled={busy}>{group.enabled ? "Disable" : "Enable"}</button>
+        <button class="danger" onclick={() => removeGroup(selIndex)} disabled={busy}>Remove</button>
+      </header>
+      <p class="sub">
+        {isMain(group) ? "The stats panel shows this skill's damage." : "Make it the main skill to see its damage in the stats panel."}
+      </p>
+
+      <div class="gem-list">
+        <div class="gem-head"><span></span><span>Gem</span><span>Level</span><span>Quality</span><span>On</span><span></span></div>
+        {#each group.gems as gem, j (j)}
+          <div class="gem-row" class:support={gem.support} class:disabled={!gem.enabled} class:bad={gem.error}>
+            <span class="gem" class:round={gem.support} style="--c: {gemColor(gem.color ?? colorOf.get(gem.name))}"></span>
+            <span class="gem-name">
+              <span style="color: {gemColor(gem.color ?? colorOf.get(gem.name))}">{gem.name}</span>
+              {#if gem.error}<span class="err">{gem.error}</span>{/if}
+            </span>
+            <input type="number" min="1" max="40" value={gem.level} aria-label="Gem level"
+              onchange={(e) => setGem(selIndex, j, "level", num(e, gem.level, 1, 40))} disabled={busy} />
+            <input type="number" min="0" max="23" value={gem.quality} aria-label="Gem quality"
+              onchange={(e) => setGem(selIndex, j, "quality", num(e, gem.quality, 0, 23))} disabled={busy} />
+            <label class="switch" title={gem.enabled ? "Turn this gem off" : "Turn this gem on"}>
+              <input type="checkbox" checked={gem.enabled}
+                onchange={(e) => setGem(selIndex, j, "enabled", (e.currentTarget as HTMLInputElement).checked)} disabled={busy} />
+              <span></span>
+            </label>
+            <button class="x" onclick={() => removeGem(selIndex, j)} disabled={busy} aria-label="Remove gem">✕</button>
+          </div>
+        {/each}
+      </div>
+
+      <div class="add-support">
+        <GemPicker gems={supportGems} {fits} placeholder="Add a support gem" disabled={busy} onPick={(n) => addSupport(selIndex, n)} />
+      </div>
+    {:else}
+      <div class="blank">
+        <p>Pick a skill on the left to see and edit its gems.</p>
+        <p class="tip">Search tips: type initials like <b>ctf</b> for Cold to Fire, or filter by tag with <b>:fire</b>, <b>:minion</b>, <b>:-attack</b>.</p>
+      </div>
+    {/if}
+  </section>
 </div>
 
 <style>
-  .skills { padding: 1rem; overflow: auto; height: 100%; }
-  .add, .add-support { display: flex; gap: 0.5rem; }
-  .add { margin-bottom: 1rem; }
-  .add input { flex: 1; }
-  .add-support { margin-top: 0.5rem; }
-  .add-support input { flex: 1; }
-  input:not([type]), input[list], input[name] {
-    background: var(--bg); color: var(--text); border: 1px solid var(--line);
-    border-radius: 6px; padding: 0.4rem 0.6rem; font: inherit;
+  .skills { flex: 1; display: grid; grid-template-columns: 19rem minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; }
+  .new {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 0.8rem;
+    padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); background: var(--panel); position: relative; z-index: 5;
   }
-  input[type="number"] {
-    width: 4rem; background: var(--bg); color: var(--text);
-    border: 1px solid var(--line); border-radius: 4px; padding: 0.2rem 0.3rem; font: inherit;
+  .new-label { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+  .new-picker { flex: 1; max-width: 46rem; }
+  .groups { border-right: 1px solid var(--line); padding: 0.9rem; overflow: auto; background: var(--panel); }
+  .empty { color: var(--muted); font-size: 0.85rem; }
+  .section { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 1rem 0 0.35rem; }
+  .group-row {
+    display: flex; align-items: center; gap: 0.55rem; width: 100%; text-align: left;
+    background: none; border: 1px solid transparent; border-radius: 6px; color: var(--text);
+    padding: 0.45rem 0.55rem; font: inherit; cursor: pointer; margin-bottom: 0.15rem;
   }
-  .group { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 0.9rem; margin-bottom: 0.75rem; }
-  .group.off { opacity: 0.55; }
-  .group-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.4rem; }
+  .group-row:hover { background: var(--panel-2); }
+  .group-row.selected { background: var(--panel-2); border-color: var(--accent); }
+  .group-row.off { opacity: 0.5; }
+  .group-row.granted { cursor: default; }
+  .gname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .links { display: flex; gap: 2px; }
+  .links i { width: 5px; height: 5px; border-radius: 50%; background: #8fb3d9; display: block; }
+  .star { color: var(--accent); }
+  .star-btn { background: none; border: 0; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 0 0.2rem; }
+  .star-btn.on { color: var(--accent); }
+  .gem {
+    flex: none; width: 0.7rem; height: 0.7rem; transform: rotate(45deg); border-radius: 2px;
+    background: var(--c); box-shadow: 0 0 6px var(--c);
+  }
+  .gem.round { transform: none; border-radius: 50%; width: 0.6rem; height: 0.6rem; }
+  .gem.big { width: 1rem; height: 1rem; }
+
+  .detail { padding: 1.1rem 1.4rem; overflow: auto; }
+  .head { display: flex; align-items: center; gap: 0.6rem; }
+  .head h2 { margin: 0; font-size: 1.2rem; font-weight: 600; }
   .spacer { flex: 1; }
-  .main { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 0.3rem; text-transform: none; letter-spacing: 0; margin: 0; font-weight: 400; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 0.75rem; padding: 0.2rem 0.3rem; }
-  td { padding: 0.2rem 0.3rem; border-top: 1px solid var(--line); }
-  tr.support td:first-child { color: #8fb3d9; padding-left: 1rem; }
-  tr.bad td:first-child { color: var(--bad); }
-  .err { font-size: 0.75rem; }
-  button.small { padding: 0.15rem 0.5rem; font-size: 0.8rem; }
-  .empty { color: var(--muted); }
-  .granted { display: flex; gap: 0.75rem; align-items: center; }
+  .main-btn.on { color: var(--accent); border-color: var(--accent); opacity: 1; }
+  .danger:hover { color: var(--bad); border-color: var(--bad); }
+  .sub { color: var(--muted); font-size: 0.85rem; margin: 0.35rem 0 1rem; }
+
+  .gem-list { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .gem-head, .gem-row {
+    display: grid; grid-template-columns: 1.2rem minmax(0, 1fr) 4.2rem 4.2rem 3rem 2rem;
+    align-items: center; gap: 0.6rem; padding: 0.45rem 0.8rem;
+  }
+  .gem-head { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: var(--panel); }
+  .gem-row { border-top: 1px solid var(--line); }
+  .gem-row:first-of-type { background: rgba(200, 164, 93, 0.06); }
+  .gem-row.support .gem-name { padding-left: 0.6rem; }
+  .gem-row.disabled { opacity: 0.45; }
+  .gem-name { display: flex; flex-direction: column; min-width: 0; }
+  .err { color: var(--bad); font-size: 0.75rem; }
+  .gem-row input[type="number"] {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 4px; padding: 0.2rem 0.3rem; font: inherit; text-align: center;
+  }
+  .x { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 0.9rem; }
+  .x:hover { color: var(--bad); }
+  .switch { position: relative; display: inline-block; width: 2rem; height: 1.1rem; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 1rem; cursor: pointer; transition: background 0.15s; }
+  .switch span::before {
+    content: ""; position: absolute; width: 0.8rem; height: 0.8rem; left: 0.15rem; top: 0.15rem;
+    background: var(--text); border-radius: 50%; transition: transform 0.15s;
+  }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::before { transform: translateX(0.9rem); }
+  .add-support { margin-top: 0.8rem; max-width: 46rem; }
+  .blank { color: var(--muted); padding-top: 2rem; }
+  .tip b { color: var(--text); }
 </style>

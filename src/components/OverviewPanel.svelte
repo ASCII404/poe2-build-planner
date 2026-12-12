@@ -1,0 +1,273 @@
+<script lang="ts">
+  // Build overview: the gear laid out like the in-game inventory. Each slot
+  // shows what its item does for the build (PoB's calculation of the build
+  // with and without it); picking one shows its mods, those changes, and the
+  // allocated passives that boost it. The skills are listed underneath.
+  import { editor, type EditorResult, type ItemImpact } from "../lib/engine";
+  import { gemColor } from "../lib/gems";
+  import { BELT_SLOTS, DOLL_SLOTS, impactList, rarityClass } from "../lib/overview";
+  import { describeBuild } from "../lib/stats";
+
+  interface Props {
+    result: EditorResult;
+    /** Only fetch while the tab is visible. */
+    active: boolean;
+    onGoToItems: () => void;
+  }
+  let { result, active, onGoToItems }: Props = $props();
+
+  const slots = $derived(new Map(result.editor.items.slots.map((s) => [s.slot, s.item])));
+  let impacts = $state.raw<Map<string, ItemImpact>>(new Map());
+  let loading = $state(false);
+  let failed = $state("");
+  let selected = $state("Body Armour");
+
+  // Recalculate when the build changes while the tab is open.
+  $effect(() => {
+    if (!active) return;
+    void result;
+    let stale = false;
+    loading = true;
+    editor
+      .itemImpact()
+      .then((r) => {
+        if (stale) return;
+        impacts = new Map(r.items.map((i) => [i.slot, i]));
+        failed = "";
+      })
+      .catch((e) => { if (!stale) failed = String(e); })
+      .finally(() => { if (!stale) loading = false; });
+    return () => { stale = true; };
+  });
+
+  const item = $derived(slots.get(selected));
+  const impact = $derived(impacts.get(selected));
+  const changes = $derived(impact ? impactList(impact.deltas, result.stats) : []);
+  const equippedCount = $derived([...slots.values()].filter(Boolean).length);
+  const skillGroups = $derived(result.editor.skills.groups.filter((g) => g.gems.length));
+  const defenceText = (d?: ItemImpact["defences"]) =>
+    [
+      d?.armour ? `${d.armour} Armour` : "",
+      d?.evasion ? `${d.evasion} Evasion` : "",
+      d?.energy_shield ? `${d.energy_shield} Energy Shield` : "",
+      d?.ward ? `${d.ward} Ward` : "",
+    ].filter(Boolean).join(" · ");
+  const shortName = (slot: string) => slot.replace(/ (\d)$/, " $1");
+</script>
+
+<div class="overview">
+  <div class="left">
+    <div class="title">
+      <h2>{describeBuild(result.build)}</h2>
+      <p>{equippedCount ? `${equippedCount} items equipped. Pick one to see what it does for the build.` : "No gear yet."}
+        {#if loading}<span class="muted"> Calculating…</span>{/if}</p>
+    </div>
+
+    <div class="doll">
+      {#each DOLL_SLOTS as s (s.slot)}
+        {@const it = slots.get(s.slot)}
+        {@const top = impacts.get(s.slot) ? impactList(impacts.get(s.slot)!.deltas, result.stats)[0] : undefined}
+        <button
+          class="slot {rarityClass(it?.rarity)}"
+          class:empty={!it}
+          class:selected={selected === s.slot}
+          style="grid-area: {s.area}"
+          onclick={() => (selected = s.slot)}
+          title={it ? `${it.name}\n${it.base}` : `${s.label}: empty`}
+        >
+          {#if it}
+            <span class="iname">{it.name}</span>
+            {#if it.name !== it.base}<span class="ibase">{it.base}</span>{/if}
+            {#if top}<span class="badge" class:bad={!top.good}>{top.label} {top.text}</span>{/if}
+          {:else}
+            <span class="slabel">{s.label}</span>
+          {/if}
+        </button>
+      {/each}
+    </div>
+
+    <div class="belt">
+      {#each BELT_SLOTS as slot (slot)}
+        {@const it = slots.get(slot)}
+        <button class="mini {rarityClass(it?.rarity)}" class:empty={!it} class:selected={selected === slot} onclick={() => (selected = slot)} title={it?.name ?? `${slot}: empty`}>
+          <span>{it ? it.name : shortName(slot)}</span>
+        </button>
+      {/each}
+    </div>
+
+    <h3>Skills</h3>
+    {#if skillGroups.length === 0}
+      <p class="muted">No skills yet.</p>
+    {/if}
+    <div class="skills">
+      {#each skillGroups as g (g.index)}
+        <div class="skill" class:main={g.index === result.editor.skills.main_group} class:off={!g.enabled}>
+          <div class="sname" style="color: {gemColor(g.gems[0]?.color)}">
+            {#if g.index === result.editor.skills.main_group}<span class="star">★</span>{/if}
+            {g.gems[0]?.name}
+            <span class="lvl">{g.gems[0]?.level}/{g.gems[0]?.quality}</span>
+          </div>
+          <div class="supports">
+            {#each g.gems.slice(1) as s, i (i)}
+              <span class="chip" class:off={!s.enabled} style="--c: {gemColor(s.color)}">{s.name}</span>
+            {/each}
+          </div>
+        </div>
+      {/each}
+    </div>
+  </div>
+
+  <aside class="right">
+    <div class="slot-title">{selected}</div>
+    {#if item}
+      <div class="card {rarityClass(item.rarity)}">
+        <div class="card-head">
+          <div class="cname">{item.name}</div>
+          {#if item.name !== item.base}<div class="cbase">{item.base}</div>{/if}
+        </div>
+        {#if defenceText(impact?.defences)}<div class="def">{defenceText(impact?.defences)}</div>{/if}
+        <div class="mods">
+          {#each item.lines as l, i (i)}
+            <div class="mod {l.kind}">{l.text}</div>
+          {/each}
+        </div>
+      </div>
+
+      <h3>What it does for your build</h3>
+      {#if selected.startsWith("Weapon") && selected.endsWith("Swap")}
+        <p class="muted">Swap weapons aren't counted in the stats.</p>
+      {:else if changes.length}
+        <div class="changes">
+          {#each changes as c (c.key)}
+            <div class="change" class:bad={!c.good}><span>{c.label}</span><b>{c.text}</b></div>
+          {/each}
+        </div>
+        {#if impact && impact.changes.length > 1}
+          <details>
+            <summary>All changes Path of Building reports</summary>
+            {#each impact.changes.slice(1) as line, i (i)}<div class="pobline">{line}</div>{/each}
+          </details>
+        {/if}
+      {:else if loading}
+        <p class="muted">Calculating…</p>
+      {:else}
+        <p class="muted">Taking it off wouldn't change any of the main stats.</p>
+      {/if}
+
+      <h3>Passives that boost it</h3>
+      {#if impact?.tree.length}
+        <p class="hint">Allocated passives that name this kind of item or scale its defences.</p>
+        <div class="nodes">
+          {#each impact.tree as n (n.id)}
+            <div class="node {n.type.toLowerCase()}">
+              <div class="nname">{n.name}</div>
+              {#each n.lines as line, i (i)}<div class="nline">{line}</div>{/each}
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <p class="muted">None of your passives target this item.</p>
+      {/if}
+    {:else}
+      <p class="muted">Nothing equipped here.</p>
+      <button onclick={onGoToItems}>Add an item</button>
+    {/if}
+    {#if failed}<p class="error">{failed}</p>{/if}
+  </aside>
+</div>
+
+<style>
+  .overview { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 24rem; height: 100%; min-height: 0; }
+  .left { padding: 1.1rem 1.4rem; overflow: auto; }
+  .right { border-left: 1px solid var(--line); background: var(--panel); padding: 1.1rem; overflow: auto; }
+  .title h2 { margin: 0; font-size: 1.15rem; }
+  .title p { margin: 0.3rem 0 1rem; color: var(--muted); font-size: 0.85rem; }
+  .muted { color: var(--muted); }
+  h3 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 1.3rem 0 0.5rem; font-weight: 600; }
+
+  /* In-game inventory layout: weapons either side, armour in the middle. */
+  .doll {
+    --u: 3.3rem;
+    display: grid; gap: 0.4rem; width: max-content;
+    grid-template-columns: repeat(2, var(--u)) calc(var(--u) * 0.9) repeat(2, var(--u)) calc(var(--u) * 0.9) repeat(2, var(--u));
+    grid-template-rows: repeat(6, var(--u));
+    grid-template-areas:
+      "w1 w1 . helm helm . w2 w2"
+      "w1 w1 . helm helm amu w2 w2"
+      "w1 w1 r1 body body r2 w2 w2"
+      "w1 w1 . body body . w2 w2"
+      "glo glo . body body . boo boo"
+      "glo glo . belt belt . boo boo";
+    padding: 1rem; border-radius: 10px;
+    background: radial-gradient(ellipse at center, #241f18 0%, #14110d 100%);
+    border: 1px solid #4a3f2e; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
+  }
+  .slot {
+    position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.15rem;
+    padding: 0.3rem; min-width: 0; overflow: hidden; text-align: center; cursor: pointer;
+    background: linear-gradient(180deg, rgba(30, 40, 60, 0.55), rgba(12, 14, 20, 0.85));
+    border: 1px solid #3d4a5c; border-radius: 4px; color: var(--text); font: inherit;
+  }
+  .slot:hover { border-color: #7a8aa0; }
+  .slot.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(200, 164, 93, 0.35); }
+  .slot.empty { background: rgba(0, 0, 0, 0.35); border-style: dashed; border-color: #3a342a; }
+  .slot.unique { background: linear-gradient(180deg, rgba(120, 60, 20, 0.35), rgba(20, 12, 6, 0.9)); border-color: #7a4a22; }
+  .slot.rare { background: linear-gradient(180deg, rgba(110, 100, 30, 0.3), rgba(18, 16, 6, 0.9)); border-color: #6d6228; }
+  .slot.magic { background: linear-gradient(180deg, rgba(50, 50, 130, 0.35), rgba(10, 10, 24, 0.9)); border-color: #3f3f88; }
+  .iname { font-size: 0.72rem; font-weight: 600; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
+  .ibase { font-size: 0.62rem; color: var(--muted); line-height: 1.1; }
+  .slabel { font-size: 0.68rem; color: #6c6455; }
+  .badge {
+    margin-top: 0.15rem; font-size: 0.62rem; padding: 0.05rem 0.3rem; border-radius: 3px;
+    background: rgba(127, 191, 106, 0.18); color: var(--good); white-space: nowrap;
+  }
+  .badge.bad { background: rgba(224, 108, 90, 0.18); color: var(--bad); }
+  .unique .iname, .card.unique .cname { color: #c07a3c; }
+  .rare .iname, .card.rare .cname { color: #d9c55a; }
+  .magic .iname, .card.magic .cname { color: #8888ff; }
+
+  .belt { display: flex; gap: 0.4rem; margin-top: 0.5rem; }
+  .mini {
+    width: 5.4rem; height: 2.6rem; font: inherit; font-size: 0.66rem; color: var(--text); cursor: pointer;
+    background: rgba(0, 0, 0, 0.35); border: 1px solid #3d4a5c; border-radius: 4px; padding: 0.2rem; overflow: hidden;
+  }
+  .mini.empty { border-style: dashed; border-color: #3a342a; color: #6c6455; }
+  .mini.selected { border-color: var(--accent); }
+
+  .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.5rem; }
+  .skill { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.7rem; }
+  .skill.main { border-color: var(--accent); }
+  .skill.off { opacity: 0.5; }
+  .sname { font-weight: 600; display: flex; gap: 0.35rem; align-items: baseline; }
+  .star { color: var(--accent); }
+  .lvl { margin-left: auto; color: var(--muted); font-size: 0.72rem; font-weight: 400; }
+  .supports { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.35rem; }
+  .chip { font-size: 0.7rem; padding: 0.08rem 0.4rem; border-radius: 10px; border: 1px solid var(--c); color: var(--c); }
+  .chip.off { opacity: 0.4; }
+
+  .slot-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 0.5rem; }
+  .card { background: #0d0b09; border: 1px solid #4a3f2e; border-radius: 6px; overflow: hidden; text-align: center; }
+  .card-head { padding: 0.5rem; background: linear-gradient(180deg, #2a2419, #17140f); border-bottom: 1px solid #4a3f2e; }
+  .cname { font-weight: 600; }
+  .cbase { color: var(--text); font-size: 0.85rem; }
+  .def { padding: 0.4rem; color: #c9c2b4; font-size: 0.82rem; border-bottom: 1px solid #2a2419; }
+  .mods { padding: 0.5rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod { color: #8888ff; font-size: 0.82rem; }
+  .mod.implicit, .mod.enchant, .mod.rune { color: #b4b4ff; }
+  .changes { display: flex; flex-direction: column; gap: 0.2rem; }
+  .change { display: flex; justify-content: space-between; padding: 0.3rem 0.55rem; border-radius: 5px; background: rgba(127, 191, 106, 0.08); }
+  .change b { color: var(--good); }
+  .change.bad { background: rgba(224, 108, 90, 0.08); }
+  .change.bad b { color: var(--bad); }
+  details { margin-top: 0.5rem; font-size: 0.8rem; color: var(--muted); }
+  summary { cursor: pointer; }
+  .pobline { padding: 0.1rem 0 0.1rem 0.6rem; }
+  .hint { color: var(--muted); font-size: 0.78rem; margin: 0 0 0.4rem; }
+  .nodes { display: flex; flex-direction: column; gap: 0.35rem; }
+  .node { border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.55rem; background: var(--bg); }
+  .node.notable { border-color: #6d5a35; }
+  .node.keystone { border-color: var(--accent); }
+  .nname { font-weight: 600; font-size: 0.85rem; }
+  .nline { color: #8fb3d9; font-size: 0.78rem; }
+  .error { color: var(--bad); font-size: 0.8rem; }
+</style>

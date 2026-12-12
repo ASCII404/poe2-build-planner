@@ -80,6 +80,8 @@ export interface Gem {
   quality: number;
   enabled: boolean;
   support?: boolean;
+  /** 1 strength (red), 2 dexterity (green), 3 intelligence (blue). */
+  color?: number;
   error?: string;
 }
 
@@ -138,6 +140,22 @@ export interface GemInfo {
   tags?: string;
   type?: string;
   max_level?: number;
+  color?: number;
+  level_req?: number;
+  description?: string;
+}
+
+/** What one equipped item does for the build (Build overview). */
+export interface ItemImpact {
+  slot: string;
+  name: string;
+  defences?: { armour?: number; evasion?: number; energy_shield?: number; ward?: number };
+  /** PoB's comparison lines: the build with the item against without it. */
+  changes: string[];
+  /** Raw stat changes the item makes (with minus without). */
+  deltas: Record<string, number>;
+  /** Allocated passives that boost this item. */
+  tree: { id: number; name: string; type: string; lines: string[] }[];
 }
 
 export interface UniqueInfo {
@@ -186,6 +204,8 @@ export const editor = {
   resetTree: () => call<EditorResult>("reset_tree"),
   previewNode: (node: number) => call<NodePreview>("preview_node", { node }),
   listGems: () => call<{ gems: GemInfo[] }>("list_gems"),
+  supportFit: (group: number) => call<{ names: string[] }>("support_fit", { group }),
+  itemImpact: () => call<{ items: ItemImpact[] }>("item_impact"),
   setSkills: (groups: SkillGroup[], main_group: number) => call<EditorResult>("set_skills", { groups, main_group }),
   equipItem: (args: { text?: string; unique?: string; slot?: string }) => call<EditorResult>("equip_item", args),
   unequipItem: (slot: string) => call<EditorResult>("unequip_item", { slot }),

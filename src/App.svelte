@@ -23,6 +23,7 @@
   import SkillsPanel from "./components/SkillsPanel.svelte";
   import ItemsPanel from "./components/ItemsPanel.svelte";
   import StatsPanel from "./components/StatsPanel.svelte";
+  import OverviewPanel from "./components/OverviewPanel.svelte";
   import PlanPanel from "./components/PlanPanel.svelte";
   import AtlasPanel from "./components/AtlasPanel.svelte";
 
@@ -406,10 +407,9 @@
       {/if}
 
       <div class="panel" class:hidden={tab !== "overview"}>
-        <div class="placeholder">
-          <h2>Build overview</h2>
-          <p>This page will show the finished build in one place: passives, skills, gear and damage.</p>
-        </div>
+        {#if result}
+          <OverviewPanel {result} active={tab === "overview"} onGoToItems={() => (tab = "items")} />
+        {/if}
       </div>
 
       {#if plan}
@@ -490,8 +490,6 @@
   .tree-area { flex: 1; position: relative; min-height: 0; }
   .legend { position: absolute; left: 0.8rem; bottom: 0.6rem; color: var(--muted); font-size: 0.75rem; pointer-events: none; }
   .muted { color: var(--muted); font-size: 0.85rem; }
-  .placeholder { margin: auto; max-width: 520px; text-align: center; color: var(--muted); }
-  .placeholder h2 { color: var(--text); }
   .pad { padding: 1rem; }
   .tooltip {
     position: fixed; z-index: 10; width: 320px; pointer-events: none;
