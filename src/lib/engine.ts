@@ -276,6 +276,22 @@ export interface UniqueInfo {
   slot?: string;
 }
 
+/** One gear slot of a .build file: its note, and what the import equipped. */
+export interface PlanItem {
+  slot?: string;
+  unique?: string;
+  note?: string;
+  /** "unique": the named unique; "recommended": a craft from the note's base and stat priorities. */
+  kind?: "unique" | "recommended";
+  /** The planner slot it went into. */
+  equipped?: string;
+  base?: string;
+  /** Stat priorities added as mods, and ones the base can't roll (or trade filters). */
+  matched?: string[];
+  missed?: string[];
+  problem?: string;
+}
+
 export interface BuildPlan {
   name: string;
   author?: string;
@@ -285,7 +301,7 @@ export interface BuildPlan {
   steps_taken: number;
   stages: { from: number; to: number }[];
   steps: { step: number; node: number; name: string; note?: string }[];
-  items: { slot?: string; unique?: string; note?: string }[];
+  items: PlanItem[];
   unresolved: string[];
 }
 

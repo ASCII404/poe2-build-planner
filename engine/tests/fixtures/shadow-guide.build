@@ -25,6 +25,9 @@
     { "id": "Metadata/Items/Gems/SkillGemGhostDance" }
   ],
   "inventory_slots": [
-    { "inventory_id": "Weapon1", "slot_x": 0, "slot_y": 0, "additional_text": "<b>{Stat Priority}\r\n1. Physical damage" }
+    { "inventory_id": "Weapon1", "slot_x": 0, "slot_y": 0, "additional_text": "<b>{Stat Priority}\r\n1. Physical damage" },
+    { "inventory_id": "Ring1", "slot_x": 0, "slot_y": 0, "level_interval": [0, 100], "additional_text": "Iron Ring\r\n\r\n<b>{<m>{Stat Priority}}\r\n-------------------\r\n<s>{1. Adds # to # Physical Damage to Attacks\r\n2. # to maximum Life\r\n3. #% to Fire Resistance\r\n4. Pseudo +# total to Strength}\r\n\r\n<b>{<m>{Notes}}\r\n-------------------\r\n<s>{1. Any ring works.}" },
+    { "inventory_id": "Amulet1", "slot_x": 0, "slot_y": 0, "unique_name": "The Anvil" },
+    { "inventory_id": "Flask1", "slot_x": 0, "slot_y": 0, "additional_text": "Greater Life Flask (Life)\r\n\r\n<b>{<m>{Stat Priority}}\r\n-------------------\r\n<s>{1. #% increased Amount Recovered (local)\r\n2. Gains # Charges per Second (local)}" }
   ]
 }

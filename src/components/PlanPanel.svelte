@@ -1,7 +1,7 @@
 <script lang="ts">
   // A guide loaded from an in-game .build file (for example one from a
   // build site): level stages for skills, passives in the order to take
-  // them, and the guide's notes for each gear slot.
+  // them, and the guide's gear, equipped from its uniques and gear notes.
   import type { BuildPlan } from "../lib/engine";
   import { noteLines, slotName, stageFor, stageLabel, stageLevel } from "../lib/plan";
 
@@ -71,9 +71,22 @@
       {/if}
       {#if plan.items.length}
         <h3>Gear</h3>
+        <p class="muted">
+          Uniques are equipped by name. For other slots the guide only names a base and its stat priorities, so a
+          "Guide Recommended" rare is made from them (best tier for item level 82, middle roll). Change it in Items with
+          "Edit mods".
+        </p>
         {#each plan.items as item, i (i)}
           <div class="item">
-            <div class="slot">{slotName(item.slot)}{item.unique ? ` · ${item.unique}` : ""}</div>
+            <div class="slot">
+              {item.equipped ?? slotName(item.slot)}{item.unique ? ` · ${item.unique}` : item.base ? ` · ${item.base}` : ""}
+              {#if item.kind === "unique"}<span class="tag ok">equipped</span>{/if}
+              {#if item.kind === "recommended"}<span class="tag ok">recommended craft equipped</span>{/if}
+            </div>
+            {#if item.problem}<div class="warn">Not equipped: {item.problem}</div>{/if}
+            {#if item.missed?.length}
+              <div class="muted small-text">Not added (trade filters or not on this base): {item.missed.join(" · ")}</div>
+            {/if}
             {#if item.note}<pre>{item.note}</pre>{/if}
           </div>
         {/each}
@@ -101,5 +114,8 @@
   .small { padding: 0.15rem 0.5rem; font-size: 0.8rem; }
   pre { white-space: pre-wrap; font: inherit; font-size: 0.82rem; color: var(--text); margin: 0 0 0.6rem; }
   .item { margin-bottom: 0.5rem; }
-  .slot { font-weight: 600; font-size: 0.85rem; }
+  .slot { font-weight: 600; font-size: 0.85rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .tag { font-size: 0.7rem; font-weight: 500; padding: 0.05rem 0.4rem; border-radius: 999px; border: 1px solid var(--border, #444); }
+  .tag.ok { color: var(--good, #7c6); border-color: currentColor; }
+  .small-text { font-size: 0.78rem; margin: 0.15rem 0; }
 </style>
