@@ -6,6 +6,9 @@
   import { clampPan, clampZoom, type Bounds } from "../lib/zoom";
   import { onMount } from "svelte";
   import { Application, Container, Graphics, Sprite, TilingSprite } from "pixi.js";
+  // The installed app runs under a CSP without 'unsafe-eval' (the dev server
+  // doesn't), so give PixiJS its eval-free shader and uniform code paths.
+  import "pixi.js/unsafe-eval";
   import type { TreeNode } from "../lib/engine";
   import { hitTest, nodeRadius, type Edge } from "../lib/tree";
   import { frameName, iconNames, type NodeState, type TreeArt } from "../lib/treeArt";

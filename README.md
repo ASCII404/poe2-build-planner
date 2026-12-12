@@ -1,27 +1,64 @@
-# PoE2 Live Build Planner
+<div align="center">
 
-A Path of Exile 2 build planner that runs beside the game, notices changes to your character, recalculates stats with Path of Building 2's engine, and shows the remaining plan in the game's own Build Planner (via `.build` files).
+# PoE2 Build Planner
 
-> This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+**A Path of Exile 2 build planner with live stats from Path of Building 2's own engine, running on your PC.**
 
-## Status
+[![Release](https://img.shields.io/badge/release-v0.1.0-c8a85b)](https://github.com/ASCII404/poe2-build-planner/releases/latest)
+[![CI](https://github.com/ASCII404/poe2-build-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/ASCII404/poe2-build-planner/actions/workflows/ci.yml)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-4a6f8a)
+![Engine](https://img.shields.io/badge/engine-Path%20of%20Building%202-6b4f2a)
+![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202%20%2B%20Svelte%205-24c8db)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-The desktop app is a build editor with live stats, calculated locally by the real Path of Building 2 engine:
+[Download](#download) · [Features](#features) · [Build from source](#build-from-source-windows-vs-code) · [Credits](#credits)
 
-- **Passive tree** (WebGL): click to allocate or remove passives (the shortest path is taken, like PoB), hover to see the path and what it would change, search, and a separate view for your ascendancy. Right-click "+5 to any Attribute" nodes to pick Strength, Dexterity or Intelligence.
-- **Class, ascendancy and level** in the top bar, with passive and ascendancy points used.
-- **Skills**: add skill gems and supports (with name suggestions), set level and quality, pick the main skill.
-- **Items**: paste an item's text (in game: hover it and press Ctrl+C) into a slot, or pick a unique.
-- **Stats** always on the right, with the change from your last edit next to each headline number.
-- **Import / export** PoB codes.
-- **Game art**: the passive tree uses GGG's official tree art (node icons, frames, the class or ascendancy picture in the centre), downloaded by `npm run setup` from [poe2-skilltree-export](https://github.com/grindinggear/poe2-skilltree-export). Without it the tree falls back to plain circles.
-- **Atlas tree**: plan your Atlas passives (core tree plus the Breach, Ritual, Delirium, Abyss, Expedition and Atziri's Temple trees), with points counted per tree. Kept between sessions.
-- **Build overview**: placeholder for showcasing the finished build.
-- **Build Planner files (`.build`)**: **Open .build** loads a guide in the game's Build Planner format (build sites offer these) and shows a **Guide** tab: switch between its level stages to load that stage's skills, click a step to take the passives up to it, and read its gear notes. **Export to game** saves your build as a `.build` file in `Documents/My Games/Path of Exile 2/BuildPlanner`, where the in-game Build Planner finds it. Nothing is written there unless you press it.
+<img src="docs/screenshots/guide.jpg" alt="A Maxroll leveling guide opened from a .build file, with its passives in order, gear notes and live stats" width="900">
 
-The full design is in [docs/SPEC.md](docs/SPEC.md).
+</div>
 
-## Run it on Windows (VS Code)
+> **This product isn't affiliated with or endorsed by Grinding Gear Games in any way.** Path of Exile is a trademark of Grinding Gear Games.
+
+## Features
+
+- **Live stats from the real engine.** Every click is recalculated by [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), running locally and headless. Each headline number shows how much your last change moved it.
+- **Passive tree in the game's own art**, from GGG's official export: click to allocate along the shortest path, hover to preview what a passive would change, search, ascendancy view, and attribute choice on "+5 to any Attribute" nodes.
+- **Skills like Path of Building**: skill groups, a gem picker with icons and tags, supports that fit the skill, gem details with their effect on your build, level and quality, main skill.
+- **Items**: pick any unique or base, paste an item from the game (Ctrl+C), or craft one with real mod tiers and rolls, and see what it changes before you equip it.
+- **Build overview**: your gear laid out like the in-game inventory, with what each item adds to the build and which passives boost it.
+- **Guides and the in-game Build Planner**: open a `.build` file from a build site and follow it stage by stage (skills, passives in order, gear notes with recommended crafts), or **Export to game** to use your plan in Path of Exile 2's own Build Planner.
+- **Import from links and codes**: pobb.in, poe.ninja, Maxroll PoB links and plain Path of Building codes. Copy your build back out as a PoB code.
+- **Configuration and quest rewards** as in Path of Building, an **Atlas tree** planner, and **keyword tooltips** for game terms.
+
+| | |
+|---|---|
+| <img src="docs/screenshots/passive-tree.jpg" alt="Passive tree in the game's art" width="440"> | <img src="docs/screenshots/build-overview.jpg" alt="Build overview with the in-game inventory layout" width="440"> |
+| Passive tree in the game's art | Build overview and what each item does |
+| <img src="docs/screenshots/item-crafter.jpg" alt="Item crafter with mod tiers and rolls" width="440"> | <img src="docs/screenshots/gem-details.jpg" alt="Gem details with their effect on the build" width="440"> |
+| Craft items with real mod tiers | Gem details and their impact |
+
+## Download
+
+Get the latest version from **[Releases](https://github.com/ASCII404/poe2-build-planner/releases/latest)**:
+
+| System | Installer | Portable (no install) |
+|---|---|---|
+| **Windows 10/11** (64-bit) | `PoE2-Build-Planner_<version>_x64-setup.exe` | `PoE2-Build-Planner_<version>_windows-x64-portable.zip`: unzip and run `PoE2 Build Planner.exe` |
+| **Linux** (x86-64) | `PoE2-Build-Planner_<version>_amd64.deb` (Debian, Ubuntu, Mint...) | `PoE2-Build-Planner_<version>_amd64.AppImage` (any distro: `chmod +x` and run), or `..._linux-x64-portable.tar.gz` |
+
+Everything is included: the app, the engine and Path of Building 2. Nothing else to install on Windows 10/11 (they already have WebView2). The `.deb` and the tarball use your system's WebKitGTK 4.1 (`sudo apt install libwebkit2gtk-4.1-0`); the AppImage brings what it needs.
+
+Notes for this first version:
+
+- The downloads aren't code-signed yet, so Windows SmartScreen may say it "protected your PC". Choose **More info › Run anyway**. Check the file against `SHA256SUMS.txt` on the release page if you like.
+- The **Atlas tree**, **support gem and item pictures** and **keyword tooltips** are made from the game's own files, so the downloads don't include them; the app works without them (items and support gems just show no picture). Building from source, you can add them from your own install (see below).
+- The app makes no network requests on its own. It only goes online when you import a build from a link.
+
+## Ground rules
+
+This project follows [GGG's developer policy](https://www.pathofexile.com/developer/docs): no game memory access, no client modification, no undocumented endpoints or scraping, no macros or game input, and clipboard or screen reads only on a manual key press. See section 2 of the [spec](docs/SPEC.md). The engine process makes no network requests at all: PoB's HTTP and updater modules are stubbed out in the bridge. **Export to game** only writes a `.build` file into `Documents/My Games/Path of Exile 2/BuildPlanner`, and only when you press it.
+
+## Build from source (Windows, VS Code)
 
 ### 1. Install the prerequisites (once)
 
@@ -88,6 +125,8 @@ python scripts/convert-atlas.py atlas-export
 
 Only needed again when a patch changes the Atlas tree.
 
+Support gem and item pictures and the keyword glossary come from the game install the same way: `npm run extract-art -- "<your Path of Exile 2 folder>"`, then `python scripts/convert-item-art.py art-export` and `python scripts/convert-keywords.py art-export`.
+
 ### Troubleshooting
 
 - **"Path of Building 2 isn't downloaded yet"**: run `npm run fetch-pob2`.
@@ -113,16 +152,33 @@ The app starts `pob-engine-host` as a child process. The host embeds LuaJIT, loa
 
 Change `tag`, `commit` and `version` (what PoB reports in its manifest) in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine`. If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
 
-## Planned parts
+### Making a release
 
-- **Desktop app (Tauri 2, Windows first):** the main app. Runs the Path of Building 2 engine locally (headless LuaJIT behind a JSON bridge), does all calculations, writes `.build` files, plus overlay and hotkeys.
+Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `Cargo.toml`, add `docs/release-notes/vX.Y.Z.md`, then push a tag:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The [Release workflow](.github/workflows/release.yml) builds on Windows and Ubuntu 22.04, bundles the engine host and a trimmed copy of the pinned PoB2 (Lua source, data and licence; about 55 MB instead of 800), leaves out anything extracted from game files, installs each package and checks that the app starts its engine, then publishes the installers, portable archives and `SHA256SUMS.txt`. To build the same locally: `npm run fetch-pob2`, `npm run fetch-tree-art`, `cargo build --release -p pob-engine --features host --bin pob-engine-host`, `node scripts/stage-release.mjs`, `npx tauri build --config src-tauri/tauri.release.conf.json`, `node scripts/collect-release.mjs`.
+
+## Roadmap
+
+- **Desktop app (Tauri 2):** the main app, above. Next: overlay and hotkeys, undo, jewels, rune and socket editing.
 - **Sync server:** a thin relay for accounts, QR-code device pairing, build storage and live sync. No calculations.
 - **Phone app (later):** edits plans and shows stats computed by the PC.
 
-## Ground rules
-
-This project follows GGG's developer policy (https://www.pathofexile.com/developer/docs): no game memory access, no client modification, no undocumented endpoints or scraping, no macros or game input, and clipboard or screen reads only on a manual key press. See section 2 of the spec. The engine process makes no network requests at all: PoB's HTTP and updater modules are stubbed out in the bridge.
+The full design is in [docs/SPEC.md](docs/SPEC.md).
 
 ## Credits
 
-Calculations by [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), MIT licence. It is downloaded at setup, not bundled in this repo; see its `LICENSE.md` for its third-party notices.
+- **[Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)** does every calculation. MIT licence, Copyright (c) 2016 David Gowor. Release builds include a trimmed copy with its full licence and third-party notices (`engine/pob2/LICENSE.md`); source checkouts download it at setup.
+- **Grinding Gear Games** for Path of Exile 2 and the [official passive tree export](https://github.com/grindinggear/poe2-skilltree-export), used for the tree's art.
+- **[LuaJIT](https://luajit.org)** (MIT) runs the engine; **[Tauri](https://tauri.app)**, **[Svelte](https://svelte.dev)** and **[PixiJS](https://pixijs.com)** run the app.
+- **[pathofexile-dat](https://github.com/SnosMe/poe-dat-viewer)** and **[dat-schema](https://github.com/poe-tool-dev/dat-schema)** power the optional extractor scripts.
+
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); release builds also list every bundled Rust crate and npm package with its licence.
+
+## License
+
+[MIT](LICENSE). Game data and art belong to Grinding Gear Games and aren't covered by this licence.

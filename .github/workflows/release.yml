@@ -1,0 +1,100 @@
+name: Release
+# Builds the Windows and Linux downloads and publishes them as a GitHub release.
+# Runs when a version tag (v0.1.0, ...) is pushed, or by hand for an existing tag.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (must exist, e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          # Oldest supported Ubuntu, so the AppImage and binaries run on older distros too.
+          - os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux packages for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf file xvfb
+      - name: Cache PoB2 checkout
+        uses: actions/cache@v4
+        with:
+          path: engine/pob2
+          key: pob2-${{ hashFiles('engine/pob2.json') }}
+      - run: npm ci
+      - run: npm run fetch-pob2
+      - run: npm run fetch-tree-art
+      - name: Leave out art and text copied from the game's own files
+        shell: bash
+        run: |
+          # GGG's official passive tree export (above) and PoB's skill icons ship.
+          # Atlas data, support gem art, item art and keyword texts were extracted
+          # from a local game install, so the public downloads don't redistribute them.
+          rm -rf public/atlas public/item-art public/keywords.json
+          rm -f public/gem-art/gem-items.json public/gem-art/gem-items.webp
+      - name: Build the engine host
+        run: cargo build --release --locked -p pob-engine --features host --bin pob-engine-host
+      - name: Stage the engine and trimmed PoB2
+        run: node scripts/stage-release.mjs
+      - name: Build the app and installers
+        run: npx tauri build --config src-tauri/tauri.release.conf.json
+      - name: Smoke test the bundled engine
+        shell: bash
+        run: node scripts/smoke-release.mjs
+      - name: Collect installers and the portable archive
+        run: node scripts/collect-release.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ runner.os }}
+          path: release-out/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist-release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/release-notes/${TAG}.md"
+          [ -f "$notes" ] || notes=/dev/null
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-release/* --clobber
+          else
+            gh release create "$TAG" dist-release/* --title "PoE2 Build Planner ${TAG}" --notes-file "$notes"
+          fi
