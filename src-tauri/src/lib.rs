@@ -148,6 +148,75 @@ async fn export_pob_code(state: State<'_, AppState>) -> Result<String, String> {
     .await
 }
 
+/// The folder the game reads planner files from:
+/// Documents/My Games/Path of Exile 2/BuildPlanner.
+fn build_planner_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let docs = app
+        .path()
+        .document_dir()
+        .map_err(|e| format!("Couldn't find your Documents folder: {e}"))?;
+    Ok(docs
+        .join("My Games")
+        .join("Path of Exile 2")
+        .join("BuildPlanner"))
+}
+
+/// Keeps a file name inside the target folder.
+fn safe_build_file_name(name: &str) -> String {
+    let mut clean: String = name
+        .chars()
+        .map(|c| {
+            if c.is_control() || "\\/:*?\"<>|".contains(c) {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect();
+    clean = clean.trim().trim_matches('.').to_string();
+    if clean.is_empty() {
+        clean = "Build".into();
+    }
+    if !clean.to_lowercase().ends_with(".build") {
+        clean.push_str(".build");
+    }
+    clean
+}
+
+#[derive(Serialize)]
+struct SavedBuildFile {
+    path: String,
+    file_name: String,
+}
+
+/// Exports the current build with PoB's .build exporter and writes it to the
+/// game's BuildPlanner folder. Only runs when the user clicks Export.
+#[tauri::command]
+async fn save_build_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    name: Option<String>,
+) -> Result<SavedBuildFile, String> {
+    let args = serde_json::json!({ "name": name });
+    let exported = with_engine(state, move |svc| {
+        svc.call("export_build_file", args)
+            .map_err(|e| e.to_string())
+    })
+    .await?;
+    let json = exported["json"]
+        .as_str()
+        .ok_or("The engine returned no .build data.")?;
+    let file_name = safe_build_file_name(exported["file_name"].as_str().unwrap_or("Build"));
+    let dir = build_planner_dir(&app)?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
+    let path = dir.join(&file_name);
+    std::fs::write(&path, json).map_err(|e| format!("Couldn't write {}: {e}", path.display()))?;
+    Ok(SavedBuildFile {
+        path: path.display().to_string(),
+        file_name,
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -164,7 +233,8 @@ pub fn run() {
             restart_engine,
             load_pob_code,
             export_pob_code,
-            engine_call
+            engine_call,
+            save_build_file
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")
@@ -175,4 +245,20 @@ pub fn run() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::safe_build_file_name;
+
+    #[test]
+    fn build_file_names_stay_in_the_folder() {
+        assert_eq!(
+            safe_build_file_name("My Build [1.0].build"),
+            "My Build [1.0].build"
+        );
+        assert_eq!(safe_build_file_name("../../evil"), "-..-evil.build");
+        assert_eq!(safe_build_file_name("a\\b:c"), "a-b-c.build");
+        assert_eq!(safe_build_file_name(""), "Build.build");
+    }
 }

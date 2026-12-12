@@ -12,7 +12,7 @@ The desktop app calculates builds with Path of Building 2 (PoB2), run headless.
 
 ### Why LuaJIT is compiled in, and pinned
 
-PoB2 v0.25 uses syntax that LuaJIT only gained in July 2026 (`x += 1`), so distro and older Windows LuaJIT builds can't run it. LuaJIT builds from October 2026 onward read a leading `#` as a line-number directive and reject the `#@` header line on PoB's files. We pin `luajit-src` to a September 2026 LuaJIT (`=210.7.4`), and `bridge.lua` also blanks those header lines, so newer LuaJIT versions keep working.
+PoB2 (v0.25 and later) uses syntax that LuaJIT only gained in July 2026 (`x += 1`), so distro and older Windows LuaJIT builds can't run it. LuaJIT builds from October 2026 onward read a leading `#` as a line-number directive and reject the `#@` header line on PoB's files. We pin `luajit-src` to a September 2026 LuaJIT (`=210.7.4`), and `bridge.lua` also blanks those header lines, so newer LuaJIT versions keep working.
 
 ## Protocol
 
@@ -62,6 +62,10 @@ Build-editor commands (`engine/lua/bridge_editor.lua`). Each editing command ret
 | `equip_item` | `text` (item text, as Ctrl+C in game copies it) or `unique` (name), optional `slot` | same |
 | `unequip_item` | `slot` | same |
 | `search_uniques` | `query`, optional `slot`, `limit` | matching unique items |
+| `import_build_file` | `json` (a `.build` file's text), optional `level`, `steps` | calc result + `editor` + `plan` (name, author, link, description, level stages, passive steps with notes, gear notes, anything PoB couldn't match) |
+| `export_build_file` | optional `name`, `author`, `description` | `{"json","file_name"}`, made by PoB's own `.build` exporter |
+
+`.build` files are the game's Build Planner format (see GGG's [developer docs](https://www.pathofexile.com/developer/docs/game)); build sites offer guides in it. Passives are allocated in the file's order (`steps` stops after the first N), skills come from the stage that contains `level` (default: the last stage), and gear slots are notes only, because the format has no item data. The app writes exported files to `Documents/My Games/Path of Exile 2/BuildPlanner` only when you press **Export to game**.
 
 A calc result has:
 

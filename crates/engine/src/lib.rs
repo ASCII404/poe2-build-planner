@@ -156,6 +156,7 @@ pub fn is_editing_command(cmd: &str) -> bool {
             | "set_main_skill"
             | "equip_item"
             | "unequip_item"
+            | "import_build_file"
     )
 }
 
@@ -170,6 +171,7 @@ pub fn is_reading_command(cmd: &str) -> bool {
             | "preview_node"
             | "list_gems"
             | "search_uniques"
+            | "export_build_file"
     )
 }
 

@@ -47,8 +47,10 @@ fn starts_and_reports_pinned_version() {
         &std::fs::read_to_string(repo_root().join("engine/pob2.json")).unwrap(),
     )
     .unwrap();
-    let tag = pin["tag"].as_str().unwrap().trim_start_matches('v');
-    assert_eq!(engine.ready().pob_version, tag);
+    // `version` is what PoB reports about itself (its manifest), which can
+    // differ from the tag when the pin is a commit past a release.
+    let version = pin["version"].as_str().unwrap();
+    assert_eq!(engine.ready().pob_version, version);
     assert_eq!(engine.ready().bridge_version, 1);
     engine.ping(REQUEST_TIMEOUT).expect("ping");
     engine.quit();

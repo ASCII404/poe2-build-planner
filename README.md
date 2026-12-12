@@ -14,6 +14,7 @@ The desktop app is a build editor with live stats, calculated locally by the rea
 - **Items**: paste an item's text (in game: hover it and press Ctrl+C) into a slot, or pick a unique.
 - **Stats** always on the right, with the change from your last edit next to each headline number.
 - **Import / export** PoB codes.
+- **Build Planner files (`.build`)**: **Open .build** loads a guide in the game's Build Planner format (build sites offer these) and shows a **Guide** tab: switch between its level stages to load that stage's skills, click a step to take the passives up to it, and read its gear notes. **Export to game** saves your build as a `.build` file in `Documents/My Games/Path of Exile 2/BuildPlanner`, where the in-game Build Planner finds it. Nothing is written there unless you press it.
 
 The full design is in [docs/SPEC.md](docs/SPEC.md).
 
@@ -91,7 +92,7 @@ The app starts `pob-engine-host` as a child process. The host embeds LuaJIT, loa
 
 ### Updating Path of Building 2
 
-Change `tag` and `commit` in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine`. If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
+Change `tag`, `commit` and `version` (what PoB reports in its manifest) in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine`. If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
 
 ## Planned parts
 

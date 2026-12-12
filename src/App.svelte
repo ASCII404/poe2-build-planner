@@ -7,6 +7,8 @@
     loadPobCode,
     onEngineStatus,
     restartEngine,
+    saveBuildFile,
+    type BuildPlan,
     type EditorResult,
     type EngineStatus,
     type GemInfo,
@@ -20,6 +22,7 @@
   import SkillsPanel from "./components/SkillsPanel.svelte";
   import ItemsPanel from "./components/ItemsPanel.svelte";
   import StatsPanel from "./components/StatsPanel.svelte";
+  import PlanPanel from "./components/PlanPanel.svelte";
 
   let status = $state<EngineStatus>({ state: "starting" });
   let tree = $state.raw<PreparedTree | null>(null);
@@ -28,7 +31,12 @@
   let gems = $state.raw<GemInfo[]>([]);
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let tab = $state<"tree" | "skills" | "items">("tree");
+  let tab = $state<"tree" | "skills" | "items" | "guide">("tree");
+  // A guide loaded from a .build file, and the file's text to reload stages.
+  let plan = $state.raw<BuildPlan | null>(null);
+  let planJson = "";
+  let fileInput: HTMLInputElement | undefined = $state();
+  let saved = $state<string | null>(null);
   let showAscendancy = $state(false);
   let search = $state("");
   let importOpen = $state(false);
@@ -193,7 +201,45 @@
       setResult(state, false);
       importOpen = false;
       importCode = "";
+      plan = null;
+      if (tab === "guide") tab = "tree";
       showAscendancy = false;
+    });
+  }
+
+  // .build files: the game's Build Planner format (also what build sites offer).
+  async function loadBuildFile(json: string, level?: number, steps?: number) {
+    await run(async () => {
+      const next = await editor.importBuildFile(json, level, steps);
+      await ensureTree(next);
+      setResult(next, plan !== null && json === planJson);
+      plan = next.plan;
+      planJson = json;
+      showAscendancy = false;
+    });
+  }
+
+  async function openBuildFile(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (file.size > 5_000_000) {
+      error = "That file is too big to be a .build file.";
+      return;
+    }
+    await loadBuildFile(await file.text());
+    if (plan) tab = "guide";
+  }
+
+  const planStage = (level: number) => loadBuildFile(planJson, level, plan?.steps_taken);
+  const planSteps = (steps?: number) => loadBuildFile(planJson, plan?.level, steps);
+
+  async function exportToGame() {
+    await run(async () => {
+      const file = await saveBuildFile(plan?.name);
+      saved = file.path;
+      setTimeout(() => (saved = null), 8000);
     });
   }
 
@@ -204,6 +250,8 @@
       await ensureTree(state);
       setResult(state, false);
       showAscendancy = false;
+      plan = null;
+      if (tab === "guide") tab = "tree";
     });
   }
 
@@ -251,7 +299,10 @@
     <span class="spacer"></span>
     <div class="actions">
       <button onclick={() => (importOpen = !importOpen)} disabled={status.state !== "ready"}>Import code</button>
+      <button onclick={() => fileInput?.click()} disabled={status.state !== "ready" || busy} title="Open a .build file from the game's Build Planner or a build site">Open .build</button>
+      <input bind:this={fileInput} type="file" accept=".build,application/json" hidden onchange={openBuildFile} />
       <button onclick={copyCode} disabled={!result || busy}>{copied ? "Copied" : "Copy PoB code"}</button>
+      <button onclick={exportToGame} disabled={!result || busy} title="Save as a .build file in Documents/My Games/Path of Exile 2/BuildPlanner">Export to game</button>
       <button onclick={newBuild} disabled={status.state !== "ready" || busy}>New build</button>
     </div>
     <div class="engine" data-state={status.state} title={status.state === "ready" ? `Path of Building 2 ${status.pob_version}` : ""}>
@@ -265,6 +316,9 @@
   {/if}
   {#if error}
     <div class="banner error">{error} <button class="link" onclick={() => (error = null)}>Dismiss</button></div>
+  {/if}
+  {#if saved}
+    <div class="banner ok">Saved to {saved}. Open the Build Planner in game to load it. <button class="link" onclick={() => (saved = null)}>Dismiss</button></div>
   {/if}
   {#if importOpen}
     <div class="banner import">
@@ -282,6 +336,7 @@
         <button class:active={tab === "tree"} onclick={() => (tab = "tree")}>Passive tree</button>
         <button class:active={tab === "skills"} onclick={() => (tab = "skills")}>Skills</button>
         <button class:active={tab === "items"} onclick={() => (tab = "items")}>Items</button>
+        {#if plan}<button class:active={tab === "guide"} onclick={() => (tab = "guide")}>Guide</button>{/if}
         {#if result}<span class="summary">{describeBuild(result.build)}</span>{/if}
       </nav>
 
@@ -326,6 +381,12 @@
           <ItemsPanel slots={ed.items.slots} {busy} onEquip={equip} onUnequip={unequip} {searchUniques} />
         {/if}
       </div>
+
+      {#if plan}
+        <div class="panel" class:hidden={tab !== "guide"}>
+          <PlanPanel {plan} {busy} onStage={planStage} onSteps={planSteps} />
+        </div>
+      {/if}
     </section>
 
     <StatsPanel {result} {previous} />
@@ -380,6 +441,7 @@
   .spacer { flex: 1; }
   .actions { display: flex; gap: 0.4rem; }
   .banner { margin: 0.6rem 1rem 0; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+  .banner.ok { border-color: var(--good); }
   .banner.error { border-color: var(--bad); color: var(--bad); white-space: pre-wrap; font-size: 0.85rem; }
   .banner.import { display: flex; gap: 0.6rem; align-items: flex-start; }
   .banner.import textarea { flex: 1; }

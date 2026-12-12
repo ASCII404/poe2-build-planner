@@ -1,0 +1,30 @@
+{
+  "name": "Test Guide - Shadow",
+  "author": "poe2-build-planner tests",
+  "description": "<b>{Two stages}}\r\nA tiny hand-written guide for the engine tests.",
+  "ascendancy": "Shadow1",
+  "passives": [
+    { "id": "attack_speed25", "level_interval": [0, 100], "additional_text": "<b>{<m>{Allocation Step #1}}\r\n- Next node: <i>{Attack Damage}" },
+    { "id": "attack_speed27", "level_interval": [0, 100] },
+    "attack_damage1",
+    { "id": "attack_damage3", "weapon_set": 1 },
+    { "id": "AscendancyShadow1Small8" },
+    { "id": "not_a_real_passive" }
+  ],
+  "skills": [
+    {
+      "id": "Metadata/Items/Gems/SkillGemViperStrike",
+      "level_interval": [0, 15],
+      "support_skills": [{ "id": "Metadata/Items/Gems/SupportGemVampirism", "level_interval": [0, 15] }]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemBladeOfNight",
+      "level_interval": [16, 100],
+      "support_skills": ["Metadata/Items/Gems/SupportGemVampirism"]
+    },
+    { "id": "Metadata/Items/Gems/SkillGemGhostDance" }
+  ],
+  "inventory_slots": [
+    { "inventory_id": "Weapon1", "slot_x": 0, "slot_y": 0, "additional_text": "<b>{Stat Priority}\r\n1. Physical damage" }
+  ]
+}

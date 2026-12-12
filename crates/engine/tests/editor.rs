@@ -47,7 +47,7 @@ fn edit_a_build_from_scratch() {
     let mut e = engine();
 
     // A new build: Sorceress (class 7) at level 1 with only the start node.
-    let r = call(&mut e, "new_build", json!({}));
+    call(&mut e, "new_build", json!({}));
     let r = call(&mut e, "set_class", json!({ "class_id": 7 }));
     assert_eq!(r["editor"]["tree"]["class"], "Sorceress");
     assert_eq!(allocated(&r).len(), 1);
@@ -201,5 +201,118 @@ fn edit_a_build_from_scratch() {
         before["editor"]["tree"]["allocated"],
         after["editor"]["tree"]["allocated"]
     );
+    e.quit();
+}
+
+fn gem_names(r: &Value) -> Vec<String> {
+    r["editor"]["skills"]["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|g| g["source"].is_null())
+        .map(|g| g["gems"][0]["name"].as_str().unwrap_or("").to_string())
+        .collect()
+}
+
+#[test]
+fn imports_and_exports_build_planner_files() {
+    let mut e = engine();
+    let file =
+        std::fs::read_to_string(repo_root().join("engine/tests/fixtures/shadow-guide.build"))
+            .unwrap();
+
+    // Default: the last stage.
+    let r = call(&mut e, "import_build_file", json!({ "json": file }));
+    assert_eq!(r["build"]["class"], "Shadow");
+    assert_eq!(r["build"]["ascendancy"], "Assassin");
+    assert_eq!(r["build"]["level"], 16);
+    let plan = &r["plan"];
+    assert_eq!(plan["name"], "Test Guide - Shadow");
+    assert_eq!(plan["stages"].as_array().unwrap().len(), 2, "{plan}");
+    assert_eq!(plan["steps"].as_array().unwrap().len(), 5);
+    assert_eq!(
+        plan["steps"][0]["note"],
+        "Allocation Step #1\n- Next node: Attack Damage"
+    );
+    assert_eq!(plan["unresolved"], json!(["passive not_a_real_passive"]));
+    assert_eq!(
+        plan["items"][0]["note"],
+        "Stat Priority\n1. Physical damage"
+    );
+    let full = allocated(&r);
+    assert_eq!(plan["steps_taken"], 5);
+    for step in plan["steps"].as_array().unwrap() {
+        assert!(
+            full.contains(&step["node"].as_u64().unwrap()),
+            "step not allocated: {step}"
+        );
+    }
+    let names = gem_names(&r);
+    assert!(names.contains(&"Blade of Night".to_string()), "{names:?}");
+    assert!(names.contains(&"Ghost Dance".to_string()), "{names:?}");
+    assert!(!names.contains(&"Viper Strike".to_string()), "{names:?}");
+
+    // An earlier stage, and only the first two passives.
+    let r = call(
+        &mut e,
+        "import_build_file",
+        json!({ "json": file, "level": 5, "steps": 2 }),
+    );
+    assert_eq!(r["build"]["level"], 5);
+    assert_eq!(r["plan"]["steps_taken"], 2);
+    let names = gem_names(&r);
+    assert!(names.contains(&"Viper Strike".to_string()), "{names:?}");
+    assert!(!names.contains(&"Blade of Night".to_string()), "{names:?}");
+    assert!(allocated(&r).len() < full.len());
+
+    // Export with PoB's exporter: internal passive ids and the ascendancy.
+    let r = call(&mut e, "import_build_file", json!({ "json": file }));
+    let x = call(&mut e, "export_build_file", json!({}));
+    assert!(x["file_name"].as_str().unwrap().ends_with(".build"));
+    let out: Value = serde_json::from_str(x["json"].as_str().unwrap()).unwrap();
+    assert_eq!(out["ascendancy"], "Shadow1");
+    let ids: Vec<&str> = out["passives"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    for id in [
+        "attack_speed25",
+        "attack_speed27",
+        "attack_damage1",
+        "attack_damage3",
+        "AscendancyShadow1Small8",
+    ] {
+        assert!(ids.contains(&id), "{id} missing from export: {ids:?}");
+    }
+    let weapon_set = out["passives"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "attack_damage3")
+        .unwrap();
+    assert_eq!(weapon_set["weapon_set"], 1);
+    assert!(out["skills"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s["id"] == "Metadata/Items/Gems/SkillGemBladeOfNight"));
+
+    // Exported file imports back to the same tree.
+    let back = call(&mut e, "import_build_file", json!({ "json": x["json"] }));
+    let mut a = allocated(&r);
+    let mut b = allocated(&back);
+    a.sort();
+    b.sort();
+    assert_eq!(a, b);
+
+    // Not a .build file.
+    let err = e.request(
+        "import_build_file",
+        json!({ "json": "{\"hello\":1}" }),
+        REQUEST_TIMEOUT,
+    );
+    assert!(err.unwrap_err().to_string().contains("isn't a .build file"));
     e.quit();
 }

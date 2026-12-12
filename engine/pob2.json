@@ -1,6 +1,8 @@
 {
   "repo": "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git",
-  "tag": "v0.25.0",
-  "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0",
+  "tag": "dev@dcfa74d (after v0.25.0)",
+  "commit": "dcfa74d121b8c4763270b2524bf000428176a774",
+  "version": "0.25.0",
+  "note": "Pinned past v0.25.0 for PoE2 1.0 gems and the fixed .build export (PoB2 PRs #2725, #2730). Move to the next v0.x tag once released.",
   "license": "MIT (see engine/pob2/LICENSE.md, including its third-party notices)"
 }

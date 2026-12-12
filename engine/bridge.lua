@@ -228,6 +228,8 @@ local function buildSummary()
 end
 
 local function calcResult()
+	-- Editing commands may open a new build (SetMode); always use the live one.
+	build = main.modes["BUILD"] or build
 	-- One frame lets PoB finish any pending recalculation and refresh the sidebar.
 	runCallback("OnFrame")
 	return {
@@ -299,7 +301,7 @@ end
 -- Build editor commands (tree, class, gems, items): engine/lua/bridge_editor.lua
 require("bridge_editor")({
 	commands = commands,
-	build = function() return build end,
+	build = function() return main.modes["BUILD"] or build end,
 	calcResult = calcResult,
 })
 
