@@ -115,6 +115,9 @@
   };
   const title = (g: SkillGroup) => g.label || g.display || g.gems[0]?.name || "Empty group";
   const supportCount = (g: SkillGroup) => g.gems.filter((x) => x.support).length;
+  // A skill gem has 2 support sockets when cut; Jeweller's Orbs raise it to
+  // 3, 4 and at most 5 (a corrupted gem can reach 6 with a Vaal Orb).
+  const MAX_SUPPORTS = 5;
 </script>
 
 <div class="skills">
@@ -197,7 +200,19 @@
       </div>
 
       <div class="add-support">
-        <GemPicker gems={supportGems} {fits} placeholder="Add a support gem" disabled={busy} onPick={(n) => addSupport(selIndex, n)} />
+        {#if supportCount(group) < MAX_SUPPORTS}
+          <GemPicker gems={supportGems} {fits} placeholder="Add a support gem" disabled={busy} onPick={(n) => addSupport(selIndex, n)} />
+        {/if}
+        <p class="sockets" class:full={supportCount(group) >= MAX_SUPPORTS} class:over={supportCount(group) > MAX_SUPPORTS}>
+          {supportCount(group)} / {MAX_SUPPORTS} support sockets.
+          {#if supportCount(group) > MAX_SUPPORTS}
+            That's more than a skill gem can have (only a corrupted gem can reach 6). Remove one.
+          {:else if supportCount(group) === MAX_SUPPORTS}
+            That's the most a skill gem can have.
+          {:else}
+            Skill gems start with 2; Jeweller's Orbs raise that to 3, 4 or 5.
+          {/if}
+        </p>
       </div>
 
       {#if shownGem && group.index}
@@ -287,6 +302,9 @@
   .switch input:checked + span { background: var(--accent); }
   .switch input:checked + span::before { transform: translateX(0.9rem); }
   .add-support { margin-top: 0.8rem; max-width: 46rem; }
+  .sockets { color: var(--muted); font-size: 0.8rem; margin: 0.4rem 0 0; }
+  .sockets.full { color: var(--accent); }
+  .sockets.over { color: var(--bad); }
   .blank { color: var(--muted); padding-top: 2rem; }
   .tip b { color: var(--text); }
 </style>
