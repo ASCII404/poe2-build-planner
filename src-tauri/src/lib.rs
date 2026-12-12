@@ -25,16 +25,25 @@ struct AppState {
     status: Arc<Mutex<EngineStatus>>,
 }
 
-/// Where the engine files are. For now the app runs from a source checkout
-/// (`npm run dev`); bundling the engine into an installer comes later.
-fn find_engine() -> Result<EnginePaths, String> {
+/// Where the engine files are. An installed or portable copy keeps them next
+/// to the app (`engine/` in Tauri's resource folder, or beside the executable);
+/// a source checkout (`npm run dev`) has them in the repository.
+fn find_engine(app: &tauri::AppHandle) -> Result<EnginePaths, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe_dir = exe.parent().map(PathBuf::from).unwrap_or_default();
     let cwd = std::env::current_dir().unwrap_or_default();
-    EnginePaths::discover(&cwd, &exe_dir)
+    let bundled = |dir: &std::path::Path| {
+        dir.join("engine").join("bridge.lua").is_file().then(|| EnginePaths::discover(dir, &exe_dir)).flatten()
+    };
+    app.path()
+        .resource_dir()
+        .ok()
+        .and_then(|dir| bundled(&dir))
+        .or_else(|| bundled(&exe_dir))
+        .or_else(|| EnginePaths::discover(&cwd, &exe_dir))
         .or_else(|| EnginePaths::discover(&exe_dir, &exe_dir))
         .ok_or_else(|| {
-            "Couldn't find the engine folder (engine/bridge.lua). Run the app from the repository with `npm run dev`."
+            "Couldn't find the engine folder (engine/bridge.lua). Reinstall the app, or run it from the repository with `npm run dev`."
                 .to_string()
         })
 }
@@ -51,7 +60,7 @@ fn start_engine(app: tauri::AppHandle) {
     let status = state.status.clone();
     set_status(&app, &status, EngineStatus::Starting);
     std::thread::spawn(move || {
-        let result = find_engine().and_then(|paths| {
+        let result = find_engine(&app).and_then(|paths| {
             let mut svc = EngineService::new(paths);
             let info = svc.ensure_started().map_err(|e| e.to_string())?;
             Ok((svc, info))

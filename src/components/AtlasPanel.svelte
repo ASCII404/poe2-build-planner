@@ -76,6 +76,10 @@
       <h2>Atlas tree</h2>
       <p>GGG doesn't publish the PoE2 Atlas tree, so its data is copied from your own game install.</p>
       <p>
+        The downloadable release doesn't include it, because it would mean sharing the game's own files. Building from
+        source, you can add it yourself:
+      </p>
+      <p>
         Run <code>npm run extract-atlas -- "&lt;your Path of Exile 2 folder&gt;"</code>, then
         <code>python3 scripts/convert-atlas.py atlas-export</code>. It only reads the game's files.
       </p>

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb", "appimage"],
+    "publisher": "PoE2 Build Planner contributors",
+    "copyright": "MIT licence. Not affiliated with or endorsed by Grinding Gear Games.",
+    "category": "Utility",
+    "shortDescription": "Path of Exile 2 build planner with Path of Building 2's engine",
+    "longDescription": "A Path of Exile 2 build planner that calculates stats locally with Path of Building 2's engine and exports builds to the game's Build Planner. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.",
+    "licenseFile": "../LICENSE",
+    "externalBin": ["binaries/pob-engine-host"],
+    "resources": {
+      "release/engine/": "engine/",
+      "release/THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": []
+      }
+    }
+  }
+}

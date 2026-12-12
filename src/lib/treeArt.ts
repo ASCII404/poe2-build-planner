@@ -1,7 +1,7 @@
 // GGG's passive tree art (public/tree-art, from `npm run fetch-tree-art`):
 // sprite sheets with JSON frame lists. Sheets are stored at half size
 // (meta.scale 0.5), so one sheet pixel is two tree units.
-import { Assets, Rectangle, Texture } from "pixi.js";
+import { ImageSource, Rectangle, Texture } from "pixi.js";
 import type { TreeNode } from "./engine";
 
 export interface Sprite {
@@ -61,7 +61,12 @@ export class TreeArt {
     if (!res.ok) return false;
     const json = (await res.json()) as SheetJson;
     const dir = sheet.slice(0, sheet.lastIndexOf("/") + 1);
-    const image = (await Assets.load(`${dir}${json.meta.image}`)) as Texture;
+    // Decoded here rather than with PixiJS's Assets.load, whose URL handling
+    // turns the installed app's tauri://localhost/... into tauri://... on Linux.
+    const imgRes = await fetch(`${dir}${json.meta.image}`);
+    if (!imgRes.ok) return false;
+    const bitmap = await createImageBitmap(await imgRes.blob());
+    const image = { source: new ImageSource({ resource: bitmap }) };
     const unit = 1 / (Number(json.meta.scale) || 1);
     for (const [name, { frame }] of Object.entries(json.frames)) {
       const texture = new Texture({ source: image.source, frame: new Rectangle(frame.x, frame.y, frame.w, frame.h) });

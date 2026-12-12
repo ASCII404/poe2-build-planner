@@ -22,3 +22,8 @@ Thumbs.db
 !.vscode/settings.json
 atlas-export/
 art-export/
+
+# Release staging (scripts/stage-release.mjs)
+src-tauri/release/
+src-tauri/binaries/
+release-out/
