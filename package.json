@@ -1,0 +1,35 @@
+{
+  "name": "poe2-build-planner",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "PoE2 Live Build Planner. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.",
+  "scripts": {
+    "setup": "npm install && npm run fetch-pob2 && npm run build:engine",
+    "fetch-pob2": "node scripts/fetch-pob2.mjs",
+    "build:engine": "cargo build -p pob-engine --features host --bin pob-engine-host",
+    "dev": "npm run build:engine && tauri dev",
+    "dev:ui": "vite",
+    "build:ui": "vite build",
+    "tauri": "tauri",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "npm run test:engine && npm run test:ui",
+    "test:engine": "cargo test -p pob-engine --features host",
+    "test:ui": "vitest run",
+    "engine:fixture": "cargo run -q -p pob-engine --features host --bin pob-engine-host -- --bridge engine/tests/make_fixture.lua --pob engine/pob2 --lua-dir engine/lua"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "pixi.js": "^8.23.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2.13.0",
+    "@tsconfig/svelte": "^5.0.9",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.8.0",
+    "typescript": "~6.0.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

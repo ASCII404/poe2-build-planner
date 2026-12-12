@@ -1,0 +1,30 @@
+{
+  // Build the engine host (which needs the "host" feature) in rust-analyzer too.
+  "rust-analyzer.cargo.features": "all",
+  "rust-analyzer.check.command": "clippy",
+
+  // engine/pob2 is a ~800 MB download of Path of Building 2: don't index or watch it.
+  "files.watcherExclude": {
+    "**/target/**": true,
+    "**/engine/pob2/**": true,
+    "**/node_modules/**": true
+  },
+  "search.exclude": {
+    "**/target": true,
+    "**/engine/pob2": true,
+    "**/dist": true
+  },
+
+  // bridge.lua runs on LuaJIT with PoB's globals.
+  "Lua.runtime.version": "LuaJIT",
+  "Lua.workspace.ignoreDir": ["engine/pob2", "target", "node_modules"],
+  "Lua.diagnostics.globals": [
+    "runCallback", "launch", "common", "StripEscapes", "Inflate", "Deflate",
+    "__mainObject__", "__callbackTable__", "__host_inflate", "__host_deflate",
+    "__host_script_dir", "__host_pob_dir", "__bridge_library"
+  ],
+
+  "editor.formatOnSave": false,
+  "[rust]": { "editor.defaultFormatter": "rust-lang.rust-analyzer" },
+  "[svelte]": { "editor.defaultFormatter": "svelte.svelte-vscode" }
+}
