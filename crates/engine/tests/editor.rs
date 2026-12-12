@@ -341,6 +341,30 @@ fn imports_and_exports_build_planner_files() {
         plan["items"][0]["note"],
         "Stat Priority\n1. Physical damage"
     );
+    // Gear: a recommended craft from the ring's base and stat priorities,
+    // the unique by name, a magic flask; the weapon note has no base.
+    let items = plan["items"].as_array().unwrap();
+    assert!(items[0]["equipped"].is_null(), "{}", items[0]);
+    let ring = &items[1];
+    assert_eq!(ring["kind"], "recommended", "{ring}");
+    assert_eq!(ring["equipped"], "Ring 1");
+    assert_eq!(ring["matched"].as_array().unwrap().len(), 3, "{ring}");
+    assert_eq!(ring["missed"], json!(["Pseudo +# total to Strength"]));
+    assert_eq!(items[2]["equipped"], "Amulet", "{}", items[2]);
+    assert_eq!(items[3]["equipped"], "Flask 1", "{}", items[3]);
+    let gear = &r["editor"]["items"]["slots"];
+    let slot = |name: &str| {
+        gear.as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["slot"] == name)
+            .unwrap()["item"]
+            .clone()
+    };
+    assert_eq!(slot("Ring 1")["rarity"], "RARE");
+    assert_eq!(slot("Ring 1")["name"], "Guide Recommended");
+    assert_eq!(slot("Amulet")["name"], "The Anvil");
+    assert_eq!(slot("Flask 1")["rarity"], "MAGIC");
     let full = allocated(&r);
     assert_eq!(plan["steps_taken"], 5);
     for step in plan["steps"].as_array().unwrap() {

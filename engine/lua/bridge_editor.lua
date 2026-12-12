@@ -232,6 +232,8 @@ return function(ctx)
 	-- Set in the Crafting section below: the crafter's settings for an item
 	-- made in the crafter (nil for other items).
 	local craftSpecOf
+	local craftItem
+	local equipGuideItems
 
 	local function itemsState(build)
 		local slots = { }
@@ -965,8 +967,8 @@ return function(ctx)
 
 	-- Loads a .build file as the current build: class and ascendancy,
 	-- passives in the file's order, and the skills for one level stage.
-	-- `level` picks the stage (default: the last one). Items in .build files
-	-- are only notes, so they're returned as notes.
+	-- `level` picks the stage (default: the last one). Gear is equipped from
+	-- the file's uniques and gear notes unless `items` is false.
 	function commands.import_build_file(req)
 		local dkjson = require("dkjson")
 		local file = type(req.json) == "string" and dkjson.decode((req.json:gsub("^\239\187\191", ""))) or nil
@@ -1087,16 +1089,8 @@ return function(ctx)
 		build.configTab:BuildModList()
 		recalc(build)
 
-		local itemNotes = { }
-		for _, slot in ipairs(file.inventory_slots or { }) do
-			if type(slot) == "table" then
-				t_insert(itemNotes, {
-					slot = slot.inventory_id,
-					unique = slot.unique_name,
-					note = stripMarkup(slot.additional_text),
-				})
-			end
-		end
+		local itemNotes = equipGuideItems(build, file.inventory_slots, level, req.items ~= false)
+		build = requireBuild()
 
 		local result = changed(build)
 		result.plan = {
@@ -1403,7 +1397,7 @@ return function(ctx)
 
 	-- A crafted item from {base_id, rarity, title?, item_level?, quality?,
 	-- prefixes: [{mod_id, range}], suffixes: [...]}.
-	local function craftItem(build, spec)
+	craftItem = function(build, spec)
 		if type(spec) ~= "table" then fail("craft needs the item's settings") end
 		local rec = craftRecord(build, spec.base_id)
 		local item = makeBaseItem(rec.entry)
@@ -1458,6 +1452,158 @@ return function(ctx)
 			end
 		end
 		return spec
+	end
+
+	-- Mod text as a template: "+(10-19) to maximum Life" and
+	-- "# to maximum Life" both become "# to maximum life".
+	local function modTemplate(text)
+		local out = text:lower():gsub("%(local%)", "")
+		out = out:gsub("%(%-?[%d%.]+%-%-?[%d%.]+%)", "#"):gsub("%-?%d+%.?%d*", "#"):gsub("[%+%-]#", "#")
+		return (out:gsub("%s+", " "):match("^%s*(.-)%s*$"))
+	end
+
+	-- A guide's gear note: the base type on its first line, then a
+	-- numbered "Stat Priority" list (the format Maxroll's planner writes).
+	local function parseGearNote(note)
+		if type(note) ~= "string" then return nil, { } end
+		local base, priorities, section = nil, { }, nil
+		for line in (note .. "\n"):gmatch("([^\n]*)\n") do
+			local text = line:match("^%s*(.-)%s*$")
+			if text:lower() == "stat priority" then
+				section = "priority"
+			elseif text ~= "" and not text:match("^%-+$") and not text:match("^%d+%.") then
+				-- The first other line names the base; any later one ends the list.
+				if not base and not section then
+					base = text:gsub("%s*%b()$", "")
+				end
+				section = nil
+			end
+			local entry = text:match("^%d+%.%s*(.+)$")
+			if section == "priority" and entry then t_insert(priorities, entry) end
+		end
+		return base, priorities
+	end
+
+	-- Picks mods for a guide's stat priorities from the base's mod pool:
+	-- the best tier an item level 82 item can roll, at a middle roll, up to
+	-- the prefix and suffix limits, one mod per mod group.
+	local GUIDE_ITEM_LEVEL = 82
+	local function guideCraft(rec, priorities)
+		local pool = { }
+		for modId, mod in pairs(rec.item.affixes or { }) do
+			if (mod.type == "Prefix" or mod.type == "Suffix") and rec.item:GetModSpawnWeight(mod) > 0 then
+				local templates = { }
+				for i = 1, #mod do templates[modTemplate(mod[i])] = true end
+				t_insert(pool, { id = modId, mod = mod, templates = templates })
+			end
+		end
+		local magic = magicOnly(rec.entry.base)
+		local limit = magic and 1 or 3
+		local spec = { base_id = rec.entry.id or rec.entry.name, rarity = magic and "MAGIC" or "RARE", title = "Guide Recommended",
+			item_level = GUIDE_ITEM_LEVEL, prefixes = { }, suffixes = { } }
+		local groups, matched, missed = { }, { }, { }
+		for _, line in ipairs(priorities) do
+			local want = modTemplate(line)
+			local best
+			for _, cand in ipairs(pool) do
+				local mod = cand.mod
+				local kind = mod.type == "Prefix" and "prefixes" or "suffixes"
+				if cand.templates[want] and not groups[mod.group or cand.id] and #spec[kind] < limit then
+					local level = mod.level or 1
+					local fits = level <= GUIDE_ITEM_LEVEL
+					-- Prefer single-line mods, then tiers the item can roll, then the highest of those.
+					local score = (#mod == 1 and 4 or 0) + (fits and 2 or 0)
+					if not best or score > best.score or (score == best.score and (fits and level > best.level or not fits and level < best.level)) then
+						best = { cand = cand, kind = kind, score = score, level = level }
+					end
+				end
+			end
+			if best then
+				groups[best.cand.mod.group or best.cand.id] = true
+				t_insert(spec[best.kind], { mod_id = best.cand.id, range = 0.5 })
+				t_insert(matched, line)
+			else
+				t_insert(missed, line)
+			end
+		end
+		return spec, matched, missed
+	end
+
+	-- Equips a .build file's gear: uniques by name, and for other slots a
+	-- "Guide Recommended" craft of the noted base with the noted stat
+	-- priorities. Returns the gear notes with what was equipped.
+	equipGuideItems = function(build, slots, level, equip)
+		local itemsTab = build.itemsTab
+		local bySlot = { }
+		for pobSlot, mapping in pairs((build.data and build.data.buildFileInventorySlotMap) or data.buildFileInventorySlotMap or { }) do
+			bySlot[mapping.id .. ":" .. tostring(mapping.slot_x or 0)] = pobSlot
+		end
+		local used, notes, any = { }, { }, false
+		for _, slot in ipairs(type(slots) == "table" and slots or { }) do
+			if type(slot) == "table" and inInterval(slot.level_interval, level) then
+				local note = stripMarkup(slot.additional_text)
+				local entry = { slot = slot.inventory_id, unique = slot.unique_name, note = note }
+				t_insert(notes, entry)
+				local item
+				if equip and type(slot.unique_name) == "string" then
+					waitForUniques()
+					-- PoB keys uniques as "Name, Base"; .build files give the name.
+					local u = main.uniqueDB.list[slot.unique_name]
+					if not u then
+						for _, cand in pairs(main.uniqueDB.list) do
+							if cand.title == slot.unique_name then u = cand break end
+						end
+					end
+					if u then
+						item = new("Item"):Item(u.raw)
+						entry.kind = "unique"
+					else
+						entry.problem = "PoB doesn't know this unique"
+					end
+				elseif equip then
+					local baseName, priorities = parseGearNote(note)
+					local rec = baseName and allBases(build).byName[baseName]
+					if rec then
+						local spec, matched, missed = guideCraft(rec, priorities)
+						item = craftItem(build, spec)
+						entry.kind = "recommended"
+						entry.base = rec.entry.name
+						entry.matched = matched
+						entry.missed = missed
+					elseif baseName then
+						entry.problem = "unknown base type: " .. baseName
+					end
+				end
+				if item and item.base then
+					local slotName = bySlot[tostring(slot.inventory_id) .. ":" .. tostring(slot.slot_x or 0)]
+					if not slotName or used[slotName] or not itemsTab.slots[slotName] or not itemsTab:IsItemValidForSlot(item, slotName) then
+						slotName = nil
+						for _, name in ipairs(GEAR_SLOTS) do
+							if not used[name] and itemsTab.slots[name] and itemsTab:IsItemValidForSlot(item, name) then
+								slotName = name
+								break
+							end
+						end
+					end
+					if slotName then
+						used[slotName] = true
+						removeFromSlot(build, slotName)
+						itemsTab:AddItem(item, true)
+						itemsTab.slots[slotName]:SetSelItemId(item.id)
+						entry.equipped = slotName
+						any = true
+					else
+						entry.problem = "no free slot for " .. tostring(item.baseName)
+					end
+				end
+			end
+		end
+		if any then
+			itemsTab:PopulateSlots()
+			itemsTab:AddUndoState()
+			recalc(build)
+		end
+		return notes
 	end
 
 	-- The crafted item's text and lines, what it changes compared to what
