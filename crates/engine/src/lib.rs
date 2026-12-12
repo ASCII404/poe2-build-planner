@@ -157,6 +157,7 @@ pub fn is_editing_command(cmd: &str) -> bool {
             | "equip_item"
             | "unequip_item"
             | "import_build_file"
+            | "set_config"
     )
 }
 
@@ -174,6 +175,10 @@ pub fn is_reading_command(cmd: &str) -> bool {
             | "search_items"
             | "support_fit"
             | "item_impact"
+            | "gem_details"
+            | "craft_options"
+            | "craft_preview"
+            | "config_options"
             | "export_build_file"
     )
 }

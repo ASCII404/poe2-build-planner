@@ -6,15 +6,18 @@
   import { gemColor } from "../lib/gems";
   import GemPicker from "./GemPicker.svelte";
   import GemIcon from "./GemIcon.svelte";
+  import GemDetails from "./GemDetails.svelte";
 
   interface Props {
     groups: SkillGroup[];
     mainGroup: number;
     gems: GemInfo[];
     busy: boolean;
+    /** The build's stats, to show gem impact as a share of DPS. */
+    stats: Record<string, number>;
     onChange: (groups: SkillGroup[], mainGroup: number) => void;
   }
-  let { groups, mainGroup, gems, busy, onChange }: Props = $props();
+  let { groups, mainGroup, gems, busy, stats, onChange }: Props = $props();
 
   // Groups granted by items or passives are shown but can't be edited here.
   const editable = $derived(groups.filter((g) => !g.source));
@@ -28,6 +31,10 @@
   let sel = $state(0);
   const group = $derived(editable[Math.min(sel, editable.length - 1)]);
   const selIndex = $derived(Math.min(sel, editable.length - 1));
+  // Selected gem of that group, shown in the details card.
+  let selGem = $state(0);
+  const gemIndex = $derived(group ? Math.min(selGem, group.gems.length - 1) : 0);
+  const shownGem = $derived(group?.gems[gemIndex]);
 
   // Supports that work with the selected group's skill, from the engine.
   let fits = $state<Set<string> | null>(null);
@@ -125,7 +132,7 @@
 
     {#each editable as g, i (i)}
       {@const first = g.gems[0]}
-      <button class="group-row" class:selected={i === selIndex} class:off={!g.enabled} onclick={() => (sel = i)}>
+      <button class="group-row" class:selected={i === selIndex} class:off={!g.enabled} onclick={() => { sel = i; selGem = 0; }}>
         <GemIcon icon={first?.icon ?? iconOf.get(first?.name ?? '')} name={first?.name} color={first?.color ?? colorOf.get(first?.name ?? '')} size={30} />
         <span class="gname">{title(g)}</span>
         <span class="links" title="Support gems">{#each { length: supportCount(g) } as _}<i></i>{/each}</span>
@@ -169,12 +176,12 @@
       <div class="gem-list">
         <div class="gem-head"><span></span><span>Gem</span><span>Level</span><span>Quality</span><span>On</span><span></span></div>
         {#each group.gems as gem, j (j)}
-          <div class="gem-row" class:support={gem.support} class:disabled={!gem.enabled} class:bad={gem.error}>
+          <div class="gem-row" class:support={gem.support} class:disabled={!gem.enabled} class:bad={gem.error} class:picked={j === gemIndex}>
             <GemIcon icon={gem.icon ?? iconOf.get(gem.name)} name={gem.name} color={gem.color ?? colorOf.get(gem.name)} support={gem.support} size={28} />
-            <span class="gem-name">
+            <button class="gem-name" onclick={() => (selGem = j)} title="Show what this gem does">
               <span style="color: {gemColor(gem.color ?? colorOf.get(gem.name))}">{gem.name}</span>
               {#if gem.error}<span class="err">{gem.error}</span>{/if}
-            </span>
+            </button>
             <input type="number" min="1" max="40" value={gem.level} aria-label="Gem level"
               onchange={(e) => setGem(selIndex, j, "level", num(e, gem.level, 1, 40))} disabled={busy} />
             <input type="number" min="0" max="23" value={gem.quality} aria-label="Gem quality"
@@ -192,6 +199,17 @@
       <div class="add-support">
         <GemPicker gems={supportGems} {fits} placeholder="Add a support gem" disabled={busy} onPick={(n) => addSupport(selIndex, n)} />
       </div>
+
+      {#if shownGem && group.index}
+        <GemDetails
+          group={group.index}
+          gem={gemIndex + 1}
+          icon={shownGem.icon ?? iconOf.get(shownGem.name)}
+          color={shownGem.color ?? colorOf.get(shownGem.name)}
+          stamp={[groups, mainGroup]}
+          isMainSkill={isMain(group) && gemIndex === 0 && !shownGem.support}
+          {stats} />
+      {/if}
     {:else}
       <div class="blank">
         <p>Pick a skill on the left to see and edit its gems.</p>
@@ -246,7 +264,12 @@
   .gem-row:first-of-type { background: rgba(200, 164, 93, 0.06); }
   .gem-row.support .gem-name { padding-left: 0.6rem; }
   .gem-row.disabled { opacity: 0.45; }
-  .gem-name { display: flex; flex-direction: column; min-width: 0; }
+  .gem-name {
+    display: flex; flex-direction: column; min-width: 0; align-items: flex-start; text-align: left;
+    background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer;
+  }
+  .gem-name:hover span:first-child { text-decoration: underline; }
+  .gem-row.picked { box-shadow: inset 3px 0 0 var(--accent); }
   .err { color: var(--bad); font-size: 0.75rem; }
   .gem-row input[type="number"] {
     width: 100%; background: var(--bg); color: var(--text);
