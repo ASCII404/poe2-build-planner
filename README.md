@@ -26,7 +26,7 @@
 - **Skills like Path of Building**: skill groups, a gem picker with icons and tags, supports that fit the skill, gem details with their effect on your build, level and quality, main skill.
 - **Items**: pick any unique or base, paste an item from the game (Ctrl+C), or craft one with real mod tiers and rolls, and see what it changes before you equip it.
 - **Build overview**: your gear laid out like the in-game inventory, with what each item adds to the build and which passives boost it.
-- **Guides and the in-game Build Planner**: open a `.build` file from a build site and follow it stage by stage (skills, passives in order, gear notes with recommended crafts), or **Export to game** to use your plan in Path of Exile 2's own Build Planner.
+- **Guides and the in-game Build Planner**: open a `.build` file from a build site and follow it stage by stage (skills, passives in order, gear notes with recommended crafts), or **Save to game** to use your plan in Path of Exile 2's own Build Planner (the game watches its BuildPlanner folder, so the build appears without a restart; **Open folder** shows the file). **Reset** returns the planner to a fresh start after asking.
 - **Import from links and codes**: pobb.in, poe.ninja, Maxroll PoB links and plain Path of Building codes. Copy your build back out as a PoB code.
 - **Configuration and quest rewards** as in Path of Building, an **Atlas tree** planner, and **keyword tooltips** for game terms.
 
@@ -56,7 +56,7 @@ Notes for this first version:
 
 ## Ground rules
 
-This project follows [GGG's developer policy](https://www.pathofexile.com/developer/docs): no game memory access, no client modification, no undocumented endpoints or scraping, no macros or game input, and clipboard or screen reads only on a manual key press. See section 2 of the [spec](docs/SPEC.md). The engine process makes no network requests at all: PoB's HTTP and updater modules are stubbed out in the bridge. **Export to game** only writes a `.build` file into `Documents/My Games/Path of Exile 2/BuildPlanner`, and only when you press it.
+This project follows [GGG's developer policy](https://www.pathofexile.com/developer/docs): no game memory access, no client modification, no undocumented endpoints or scraping, no macros or game input, and clipboard or screen reads only on a manual key press. See section 2 of the [spec](docs/SPEC.md). The engine process makes no network requests at all: PoB's HTTP and updater modules are stubbed out in the bridge. **Save to game** only writes a `.build` file into `Documents/My Games/Path of Exile 2/BuildPlanner`, and only when you press it.
 
 ## Build from source (Windows, VS Code)
 

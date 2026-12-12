@@ -312,10 +312,16 @@ export interface ImportResult extends EditorResult {
 export interface SavedBuildFile {
   path: string;
   file_name: string;
+  /** The game's BuildPlanner folder. */
+  folder: string;
+  /** A file with that name was already there and was replaced. */
+  replaced: boolean;
 }
 
 /** Writes the current build into Documents/My Games/Path of Exile 2/BuildPlanner. */
 export const saveBuildFile = (name?: string) => invoke<SavedBuildFile>("save_build_file", { name });
+/** Opens the game's BuildPlanner folder in the file manager. */
+export const openBuildFolder = () => invoke<void>("open_build_folder");
 
 const call = <T>(cmd: string, args: Record<string, unknown> = {}) => invoke<T>("engine_call", { cmd, args });
 

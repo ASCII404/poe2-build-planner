@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ATLAS_STORAGE_KEY } from "../lib/atlasStore";
   // The Atlas passive tree: plan which Atlas passives to take. The data is
   // copied from the player's own game install (npm run extract-atlas, then
   // scripts/convert-atlas.py). Allocation is kept in this browser's storage.
@@ -9,7 +10,7 @@
   import { ATLAS_SHEETS, TreeArt, atlasFrameName, atlasIconNames } from "../lib/treeArt";
   import TreeView from "./TreeView.svelte";
 
-  const STORAGE_KEY = "poe2-build-planner:atlas-allocated";
+  const STORAGE_KEY = ATLAS_STORAGE_KEY;
   // Points the core Atlas tree needs to be filled in 1.0 (patch notes).
   const CORE_POINTS = 75;
 
