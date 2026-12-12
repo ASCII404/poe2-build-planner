@@ -152,10 +152,10 @@
             <div class="change" class:bad={!c.good}><span>{c.label}</span><b>{c.text}</b></div>
           {/each}
         </div>
-        {#if impact && impact.changes.length > 1}
+        {#if impact && impact.changes.length}
           <details>
             <summary>All changes Path of Building reports</summary>
-            {#each impact.changes.slice(1) as line, i (i)}<div class="pobline">{line}</div>{/each}
+            {#each impact.changes as line, i (i)}<div class="pobline">{line}</div>{/each}
           </details>
         {/if}
       {:else if loading}

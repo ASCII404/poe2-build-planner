@@ -11,6 +11,9 @@
 // Usage (in VS Code's terminal, from the repo folder):
 //   npm run extract-art -- "S:\SteamLibrary\steamapps\common\Path of Exile 2"
 //
+// Add --tables-only to skip the textures (fast: only the tables, for the
+// keyword glossary).
+//
 // Output: art-export/ (the item tables as JSON and the gem and item textures
 // as the game stores them). Zip that folder and send it over.
 import { existsSync } from "node:fs";
@@ -37,6 +40,8 @@ const TABLES = [
   "GemEffects",
   "UniqueStashLayout",
   "Words",
+  // Keyword explanations the game shows on hover (Ignite, Critical Hit...).
+  "KeywordPopups",
 ];
 
 // Item classes the planner shows: gear, flasks, charms, jewels and gems.
@@ -45,7 +50,8 @@ const WANTED_CLASS = /amulet|ring|belt|glove|boot|body|armour|helmet|shield|buck
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, "art-export");
 
-const gameDir = process.argv[2];
+const tablesOnly = process.argv.includes("--tables-only");
+const gameDir = process.argv.slice(2).find((a) => !a.startsWith("--"));
 if (!gameDir) {
   console.error('Give the Path of Exile 2 folder, for example:\n  npm run extract-art -- "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile 2"');
   process.exit(1);
@@ -174,6 +180,12 @@ await fs.mkdir(outDir, { recursive: true });
 await fs.writeFile(join(outDir, "tables.json"), JSON.stringify(tables));
 
 // --- Textures -----------------------------------------------------------------
+
+if (tablesOnly) {
+  console.log(`\nDone: tables only, in ${outDir}`);
+  console.log("Zip the art-export folder (right-click > Compress to ZIP file) and send it to the project chat.");
+  process.exit(0);
+}
 
 const visuals = tables.ItemVisualIdentity ?? [];
 const classes = tables.ItemClasses ?? [];

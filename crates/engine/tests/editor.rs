@@ -487,3 +487,133 @@ fn cannot_spend_more_points_than_available() {
     assert!(p["used"].as_u64() > before["editor"]["tree"]["points"]["used"].as_u64());
     e.quit();
 }
+
+fn first_base(e: &mut Engine, query: &str, slot: &str) -> String {
+    let r = call(
+        e,
+        "search_items",
+        json!({ "query": query, "slot": slot, "kind": "base", "limit": 50 }),
+    );
+    r["items"][0]["base_id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no {query} base for {slot}: {r}"))
+        .to_string()
+}
+
+#[test]
+fn gem_details_crafting_and_quests() {
+    let mut e = engine();
+    call(&mut e, "new_build", json!({}));
+    call(&mut e, "set_level", json!({ "level": 70 }));
+    call(
+        &mut e,
+        "set_skills",
+        json!({ "groups": [{ "gems": [{ "name": "Fireball", "level": 15 }, { "name": "Fire Penetration I", "level": 1 }] }], "main_group": 1 }),
+    );
+
+    // Gem details: PoB's tooltip lines, and what the gem changes.
+    let fireball = call(&mut e, "gem_details", json!({ "group": 1, "gem": 1 }));
+    let lines = fireball["lines"].as_array().unwrap();
+    assert!(lines.iter().any(|l| l["kind"] == "description"
+        && l["text"].as_str().unwrap().contains("ball of Fire")), "{fireball}");
+    assert!(lines.iter().any(|l| l["kind"] == "stat"
+        && l["text"].as_str().unwrap().contains("Fire Damage")), "{fireball}");
+    let support = call(&mut e, "gem_details", json!({ "group": 1, "gem": 2 }));
+    assert_eq!(support["support"], true);
+    assert!(support["deltas"]["TotalDPS"].as_f64().unwrap() > 0.0, "{support}");
+    let arc = call(&mut e, "gem_details", json!({ "name": "Arc" }));
+    assert!(arc["lines"].as_array().unwrap().len() > 3, "{arc}");
+    assert!(arc.get("deltas").is_none() || arc["deltas"].is_null());
+
+    // Every gear type that rolls mods has a mod pool: rings, flasks, charms, belts.
+    for (q, slot) in [("Ruby Ring", "Ring 1"), ("Life Flask", "Flask 1"), ("", "Charm 1"), ("", "Belt"), ("", "Amulet")] {
+        let id = first_base(&mut e, q, slot);
+        let opts = call(&mut e, "craft_options", json!({ "base_id": id }));
+        assert!(!opts["prefixes"].as_array().unwrap().is_empty(), "{slot}: {opts}");
+        assert!(!opts["suffixes"].as_array().unwrap().is_empty(), "{slot}: {opts}");
+    }
+
+    // Flasks and charms can only be magic: one prefix and one suffix.
+    let flask = first_base(&mut e, "Life Flask", "Flask 1");
+    let fopts = call(&mut e, "craft_options", json!({ "base_id": flask }));
+    assert_eq!(fopts["magic_only"], true, "{fopts}");
+    let p = &fopts["prefixes"][0]["tiers"][0]["mod_id"];
+    let s = &fopts["suffixes"][0]["tiers"][0]["mod_id"];
+    let fp = call(
+        &mut e,
+        "craft_preview",
+        json!({ "slot": "Flask 1", "craft": { "base_id": flask, "rarity": "RARE", "prefixes": [{ "mod_id": p }], "suffixes": [{ "mod_id": s }] } }),
+    );
+    assert!(fp["text"].as_str().unwrap().starts_with("Rarity: MAGIC"), "{fp}");
+    assert_eq!(fp["lines"].as_array().unwrap().iter().filter(|l| l["kind"] == "explicit").count(), 2, "{fp}");
+
+    // A rare ring with the best life prefix (top roll) and fire resistance (bottom roll).
+    let ring = first_base(&mut e, "Ruby Ring", "Ring 1");
+    let opts = call(&mut e, "craft_options", json!({ "base_id": ring }));
+    let series = |kind: &str, label: &str| {
+        opts[kind]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["label"].as_str().unwrap() == label)
+            .unwrap_or_else(|| panic!("no {label}: {opts}"))
+            .clone()
+    };
+    let life = series("prefixes", "+# to maximum Life");
+    let fire = series("suffixes", "+#% to Fire Resistance");
+    assert_eq!(life["tiers"][0]["tier"], 1);
+    let craft = json!({
+        "base_id": ring, "rarity": "RARE", "title": "Test Band", "item_level": 82,
+        "prefixes": [{ "mod_id": life["tiers"][0]["mod_id"], "range": 1.0 }],
+        "suffixes": [{ "mod_id": fire["tiers"][0]["mod_id"], "range": 0.0 }],
+    });
+    let preview = call(&mut e, "craft_preview", json!({ "slot": "Ring 1", "craft": craft }));
+    assert!(preview["deltas"]["Life"].as_f64().unwrap() > 0.0, "{preview}");
+    let mods = preview["mods"].as_array().unwrap();
+    assert_eq!(mods.len(), 2, "{preview}");
+    assert!(mods[0]["deltas"]["Life"].as_f64().unwrap() > 0.0, "{preview}");
+    assert!(mods[1]["deltas"]["FireResist"].as_f64().unwrap() > 0.0, "{preview}");
+    assert!(mods[1]["deltas"].get("Life").is_none(), "{preview}");
+
+    // Equipping it keeps the crafter's settings, so it can be edited again.
+    let r = call(&mut e, "equip_item", json!({ "slot": "Ring 1", "text": preview["text"] }));
+    let slot = r["editor"]["items"]["slots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["slot"] == "Ring 1")
+        .unwrap()
+        .clone();
+    assert_eq!(slot["item"]["name"], "Test Band");
+    assert_eq!(slot["item"]["craft"]["base_id"], ring.as_str());
+    assert_eq!(slot["item"]["craft"]["prefixes"][0]["mod_id"], life["tiers"][0]["mod_id"]);
+
+    // Quest rewards: PoB's checkboxes and choices; unticking one changes the stats.
+    let q = call(&mut e, "config_options", json!({}));
+    let options = q["options"].as_array().unwrap();
+    assert!(options.iter().any(|o| o["type"] == "list"), "{q}");
+    let manor = options
+        .iter()
+        .find(|o| o["label"] == "Act 1: Ogham Manor")
+        .unwrap_or_else(|| panic!("{q}"));
+    assert_eq!(manor["value"], true);
+    let before = stat(&call(&mut e, "get_state", json!({})), "Life");
+    let r = call(&mut e, "set_config", json!({ "var": manor["var"], "value": false }));
+    assert!(stat(&r, "Life") < before);
+    let venom = options
+        .iter()
+        .find(|o| o["label"] == "Act 3: Venom Crypts")
+        .unwrap();
+    let choice = venom["list"][1]["value"].clone();
+    let mut values = serde_json::Map::new();
+    values.insert(venom["var"].as_str().unwrap().to_string(), choice.clone());
+    call(&mut e, "set_config", json!({ "values": values }));
+    let q = call(&mut e, "config_options", json!({}));
+    let venom = q["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["label"] == "Act 3: Venom Crypts")
+        .unwrap();
+    assert_eq!(venom["value"], choice);
+}

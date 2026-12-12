@@ -5,6 +5,8 @@
   import type { EditorState, EquipArgs, ItemChoice } from "../lib/engine";
   import ItemArt from "./ItemArt.svelte";
   import ItemPicker from "./ItemPicker.svelte";
+  import ItemCrafter from "./ItemCrafter.svelte";
+  import type { CraftSpec } from "../lib/engine";
 
   interface Props {
     slots: EditorState["items"]["slots"];
@@ -12,8 +14,12 @@
     onEquip: (args: EquipArgs) => Promise<boolean>;
     onUnequip: (slot: string) => void;
     searchItems: (query: string, slot?: string, kind?: "unique" | "base") => Promise<{ items: ItemChoice[]; total: number }>;
+    stats: Record<string, number>;
   }
-  let { slots, busy, onEquip, onUnequip, searchItems }: Props = $props();
+  let { slots, busy, onEquip, onUnequip, searchItems, stats }: Props = $props();
+
+  // The crafter, open on a base type (new item) or an item made there before.
+  let crafting = $state<{ slot: string; baseId: string; initial?: CraftSpec } | null>(null);
 
   // The slot being edited, and how.
   let editing = $state<{ slot: string; mode: "paste" | "pick" } | null>(null);
@@ -31,12 +37,29 @@
 
   async function equipChoice(choice: ItemChoice) {
     if (!editing) return;
-    const args: EquipArgs = choice.kind === "unique" ? { unique: choice.unique } : { base_id: choice.base_id };
+    if (choice.kind === "base" && choice.base_id) {
+      // Base types open the crafter to pick their modifiers.
+      crafting = { slot: editing.slot, baseId: choice.base_id };
+      editing = null;
+      return;
+    }
+    const args: EquipArgs = { unique: choice.unique };
     if (await onEquip({ ...args, slot: editing.slot })) editing = null;
   }
 
   const rarityClass = (r?: string) => (r ? r.toLowerCase() : "");
 </script>
+
+{#if crafting}
+  <ItemCrafter
+    slot={crafting.slot}
+    baseId={crafting.baseId}
+    initial={crafting.initial}
+    {busy}
+    {stats}
+    onEquip={(text) => onEquip({ text, slot: crafting!.slot })}
+    onClose={() => (crafting = null)} />
+{/if}
 
 {#if editing?.mode === "pick"}
   <ItemPicker slot={editing.slot} {busy} search={searchItems} onPick={equipChoice} onClose={() => (editing = null)} />
@@ -44,7 +67,8 @@
 
 <div class="items">
   <p class="hint">
-    Use <b>Choose item…</b> to pick from every unique and base type that fits a slot. To add your own item from the game,
+    Use <b>Choose item…</b> to pick from every unique and base type that fits a slot; a base type opens the crafter, where you
+    choose its modifiers and see what each one does for your build. To add your own item from the game,
     hover it in game and press Ctrl+C, then use <b>Paste item</b>. Item text copied from Path of Building works too.
   </p>
   <div class="grid">
@@ -55,6 +79,11 @@
           <span class="spacer"></span>
           <button class="small" onclick={() => open(s.slot, "paste")} disabled={busy}>Paste item</button>
           <button class="small" onclick={() => open(s.slot, "pick")} disabled={busy}>Choose item…</button>
+          {#if s.item?.craft}
+            <button class="small" onclick={() => (crafting = { slot: s.slot, baseId: s.item!.craft!.base_id, initial: s.item!.craft })} disabled={busy}>
+              {s.item.rarity === "NORMAL" ? "Add mods" : "Edit mods"}
+            </button>
+          {/if}
           {#if s.item}
             <button class="small" onclick={() => onUnequip(s.slot)} disabled={busy}>Remove</button>
           {/if}
@@ -98,8 +127,8 @@
   .hint { color: var(--muted); font-size: 0.85rem; margin: 0 0 1rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; }
   .slot { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.7rem 0.8rem; }
-  .slot-head { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.4rem; }
-  .slot-name { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+  .slot-head { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.4rem; flex-wrap: wrap; row-gap: 0.3rem; }
+  .slot-name { white-space: nowrap; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
   .spacer { flex: 1; }
   .item-name { font-weight: 600; }
   .item-body { display: flex; gap: 0.7rem; align-items: flex-start; }
@@ -118,5 +147,5 @@
   }
   textarea { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
   .row { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
-  button.small { padding: 0.15rem 0.5rem; font-size: 0.78rem; }
+  button.small { padding: 0.15rem 0.5rem; font-size: 0.78rem; white-space: nowrap; }
 </style>

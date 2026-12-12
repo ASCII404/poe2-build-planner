@@ -25,6 +25,7 @@
   import ItemsPanel from "./components/ItemsPanel.svelte";
   import StatsPanel from "./components/StatsPanel.svelte";
   import OverviewPanel from "./components/OverviewPanel.svelte";
+  import ConfigPanel from "./components/ConfigPanel.svelte";
   import PlanPanel from "./components/PlanPanel.svelte";
   import AtlasPanel from "./components/AtlasPanel.svelte";
 
@@ -35,7 +36,7 @@
   let gems = $state.raw<GemInfo[]>([]);
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let tab = $state<"tree" | "atlas" | "skills" | "items" | "overview" | "guide">("tree");
+  let tab = $state<"tree" | "atlas" | "skills" | "items" | "config" | "overview" | "guide">("tree");
   // A guide loaded from a .build file, and the file's text to reload stages.
   let plan = $state.raw<BuildPlan | null>(null);
   let planJson = "";
@@ -281,6 +282,7 @@
   const setSkills = (groups: SkillGroup[], main: number) => apply(() => editor.setSkills(groups, main));
   const equip = async (args: EquipArgs) => (await apply(() => editor.equipItem(args))) === true;
   const unequip = (slot: string) => apply(() => editor.unequipItem(slot));
+  const setConfig = (values: Record<string, boolean | string>) => apply(() => editor.setConfig(values));
   const searchItems = async (q: string, slot?: string, kind?: "unique" | "base") => {
     try {
       return await editor.searchItems(q, slot, kind);
@@ -349,6 +351,7 @@
         <button class:active={tab === "tree"} onclick={() => (tab = "tree")}>Passive tree</button>
         <button class:active={tab === "skills"} onclick={() => (tab = "skills")}>Skills</button>
         <button class:active={tab === "items"} onclick={() => (tab = "items")}>Items</button>
+        <button class:active={tab === "config"} onclick={() => (tab = "config")}>Configuration</button>
         <button class:active={tab === "atlas"} onclick={() => (tab = "atlas")}>Atlas tree</button>
         <button class:active={tab === "overview"} onclick={() => (tab = "overview")}>Build overview</button>
         {#if plan}<button class:active={tab === "guide"} onclick={() => (tab = "guide")}>Guide</button>{/if}
@@ -391,16 +394,21 @@
 
       <div class="panel" class:hidden={tab !== "skills"}>
         {#if ed}
-          <SkillsPanel groups={ed.skills.groups} mainGroup={ed.skills.main_group} {gems} {busy} onChange={setSkills} />
+          <SkillsPanel groups={ed.skills.groups} mainGroup={ed.skills.main_group} {gems} {busy} stats={result?.stats ?? {}} onChange={setSkills} />
         {/if}
       </div>
 
       <div class="panel" class:hidden={tab !== "items"}>
         {#if ed}
-          <ItemsPanel slots={ed.items.slots} {busy} onEquip={equip} onUnequip={unequip} {searchItems} />
+          <ItemsPanel slots={ed.items.slots} {busy} onEquip={equip} onUnequip={unequip} {searchItems} stats={result?.stats ?? {}} />
         {/if}
       </div>
 
+      {#if tab === "config" && result}
+        <div class="panel">
+          <ConfigPanel {busy} stamp={result} onSet={setConfig} />
+        </div>
+      {/if}
       {#if tab === "atlas"}
         <div class="panel">
           <AtlasPanel />

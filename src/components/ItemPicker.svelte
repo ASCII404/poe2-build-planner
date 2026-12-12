@@ -87,7 +87,7 @@
       </div>
     {/if}
     {#if bases.length}
-      <h4>Base types <span>(a plain item you can then paste over with your own)</span></h4>
+      <h4>Base types <span>(pick one to choose its modifiers)</span></h4>
       <div class="grid">
         {#each bases as it (it.base_id)}
           <button class="card" onclick={() => onPick(it)} disabled={busy}>

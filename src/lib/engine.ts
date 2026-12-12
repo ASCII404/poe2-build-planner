@@ -102,6 +102,94 @@ export interface ItemInfo {
   rarity: string;
   lines: { text: string; kind: string }[];
   raw: string;
+  /** Set for items made in the crafter, so they can be edited again. */
+  craft?: CraftSpec;
+}
+
+/** PoB's gem tooltip for one gem, and what it changes in the build. */
+export interface GemDetails {
+  name: string;
+  type?: string;
+  tags?: string;
+  support: boolean;
+  level: number;
+  max_level?: number;
+  /** kind: description, info, stat, title, muted, unsupported, warning, separator. */
+  lines: { text?: string; kind: string }[];
+  /** Gems in the build: the build with the gem compared to without it. */
+  changes?: string[];
+  deltas?: Record<string, number>;
+  enabled?: boolean;
+}
+
+/** One mod tier from PoB's mod pool (tier 1 is the best). */
+export interface ModTier {
+  mod_id: string;
+  tier: number;
+  affix: string;
+  level: number;
+  lines: string[];
+}
+
+/** A family of mods with the same stats, as one crafting choice. */
+export interface ModSeries {
+  key: string;
+  label: string;
+  group?: string;
+  tags?: string[];
+  tiers: ModTier[];
+}
+
+export interface CraftOptions {
+  base: string;
+  base_id: string;
+  type: string;
+  implicit?: string;
+  /** Flasks and charms: magic only (one prefix, one suffix). */
+  magic_only?: boolean;
+  max_prefixes: number;
+  max_suffixes: number;
+  prefixes: ModSeries[];
+  suffixes: ModSeries[];
+}
+
+export interface CraftAffix {
+  mod_id: string;
+  /** Where the roll sits in the tier's range, 0 (lowest) to 1 (highest). */
+  range: number;
+}
+
+export interface CraftSpec {
+  base_id: string;
+  rarity: "MAGIC" | "RARE";
+  title?: string;
+  item_level?: number;
+  quality?: number;
+  prefixes: CraftAffix[];
+  suffixes: CraftAffix[];
+}
+
+export interface CraftPreview {
+  name: string;
+  text: string;
+  lines: { text: string; kind: string }[];
+  level_req?: number;
+  invalid?: string;
+  /** The crafted item compared to what the slot holds now. */
+  changes?: string[];
+  deltas?: Record<string, number>;
+  /** What each mod adds on its own (the item with it against without it). */
+  mods: { kind: "prefixes" | "suffixes"; index: number; mod_id: string; changes?: string[]; deltas?: Record<string, number> }[];
+}
+
+/** One of PoB's config options (the Quest Rewards section for now). */
+export interface ConfigOption {
+  var: string;
+  label: string;
+  type: string;
+  tooltip?: string;
+  value: boolean | string | number;
+  list?: { label: string; value: string }[];
 }
 
 export interface EditorState {
@@ -233,6 +321,12 @@ export const editor = {
   equipItem: (args: EquipArgs) => call<EditorResult>("equip_item", { ...args }),
   searchItems: (query: string, slot?: string, kind?: "unique" | "base") =>
     call<{ items: ItemChoice[]; total: number }>("search_items", { query, slot, kind, limit: 300 }),
+  gemDetails: (args: { group: number; gem: number } | { name: string; level?: number }) =>
+    call<GemDetails>("gem_details", { ...args }),
+  craftOptions: (base_id: string) => call<CraftOptions>("craft_options", { base_id }),
+  craftPreview: (craft: CraftSpec, slot?: string) => call<CraftPreview>("craft_preview", { craft, slot }),
+  configOptions: (section?: string) => call<{ section: string; options: ConfigOption[] }>("config_options", { section }),
+  setConfig: (values: Record<string, boolean | string | number>) => call<EditorResult>("set_config", { values }),
   unequipItem: (slot: string) => call<EditorResult>("unequip_item", { slot }),
   importBuildFile: (json: string, level?: number, steps?: number) =>
     call<ImportResult>("import_build_file", { json, level, steps }),

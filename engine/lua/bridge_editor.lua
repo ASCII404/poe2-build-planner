@@ -227,6 +227,10 @@ return function(ctx)
 		return lines
 	end
 
+	-- Set in the Crafting section below: the crafter's settings for an item
+	-- made in the crafter (nil for other items).
+	local craftSpecOf
+
 	local function itemsState(build)
 		local slots = { }
 		local itemsTab = build.itemsTab
@@ -240,9 +244,10 @@ return function(ctx)
 						id = item.id,
 						name = strip(item.title or item.name),
 						base = item.baseName,
-						rarity = item.rarity,
+						rarity = plain and "RARE" or item.rarity,
 						lines = itemLines(item),
 						raw = item:BuildRaw(),
+						craft = craftSpecOf and craftSpecOf(build, item) or nil,
 					}
 				end
 				t_insert(slots, entry)
@@ -705,7 +710,7 @@ return function(ctx)
 	local baseCatalog
 	local function allBases(build)
 		if not baseCatalog then
-			baseCatalog = { list = { }, byId = { } }
+			baseCatalog = { list = { }, byId = { }, byName = { } }
 			for typeName, list in pairs(build.data.itemBaseLists) do
 				for _, entry in ipairs(list) do
 					local ok, item = pcall(makeBaseItem, entry)
@@ -713,6 +718,7 @@ return function(ctx)
 						local rec = { entry = entry, item = item, typeName = typeName }
 						t_insert(baseCatalog.list, rec)
 						baseCatalog.byId[entry.id or entry.name] = rec
+						baseCatalog.byName[entry.name] = baseCatalog.byName[entry.name] or rec
 					end
 				end
 			end
@@ -900,6 +906,29 @@ return function(ctx)
 	-- For every equipped item: its defences, what it changes in the build
 	-- (PoB's own comparison of the build with and without it, as stat lines
 	-- and raw numbers), and the allocated passives that boost it.
+	-- What changes from output `before` to output `after`: PoB's own
+	-- comparison lines (as in its tooltips) and the raw stat deltas.
+	local function compareOutputs(build, before, after, header)
+		local changes, deltas = { }, { }
+		local fakeTooltip = {
+			AddLine = function(_, _, text)
+				local line = strip(text)
+				if line and line ~= "" then t_insert(changes, line) end
+			end,
+			AddSeparator = function() end,
+		}
+		pcall(build.AddStatComparesToTooltip, build, fakeTooltip, before, after, header or "")
+		if changes[1] == (header and strip(header)) then table.remove(changes, 1) end
+		for _, key in ipairs(ctx.stat_keys or { }) do
+			local a, b = before[key], after[key]
+			if type(a) == "number" and type(b) == "number" and a == a and b == b
+				and math.abs(b - a) > 1e-6 and math.abs(b) ~= math.huge and math.abs(a) ~= math.huge then
+				deltas[key] = b - a
+			end
+		end
+		return changes, deltas
+	end
+
 	function commands.item_impact()
 		local build = requireBuild()
 		local itemsTab = build.itemsTab
@@ -921,22 +950,8 @@ return function(ctx)
 				if calcFunc and not slotName:match("Swap$") then
 					local ok, without = pcall(calcFunc, { repSlotName = slotName, repItem = nil })
 					if ok and without then
-						local fakeTooltip = {
-							AddLine = function(_, _, text)
-								local line = strip(text)
-								if line and line ~= "" then t_insert(entry.changes, line) end
-							end,
-							AddSeparator = function() end,
-						}
 						-- Base = build without the item, compare = build as it is.
-						pcall(build.AddStatComparesToTooltip, build, fakeTooltip, without, calcBase, "This item gives you:")
-						for _, key in ipairs(statKeys) do
-							local a, b = without[key], calcBase[key]
-							if type(a) == "number" and type(b) == "number" and a == a and b == b
-								and math.abs(b - a) > 1e-6 and math.abs(b) ~= math.huge and math.abs(a) ~= math.huge then
-								entry.deltas[key] = b - a
-							end
-						end
+						entry.changes, entry.deltas = compareOutputs(build, without, calcBase, "This item gives you:")
 					end
 				end
 				entry.tree = treeBonuses(build, slotName, item)
@@ -1187,5 +1202,394 @@ return function(ctx)
 			table.remove(results)
 		end
 		return { items = results }
+	end
+
+	---------------------------------------------------------------------------
+	-- Gem details: PoB's own gem tooltip as lines, and what the gem changes
+	---------------------------------------------------------------------------
+
+	local gemTooltip = LoadModule("Classes/GemTooltip")
+
+	local LINE_KINDS = {
+		{ colorCodes.GEMDESCRIPTION, "description" },
+		{ colorCodes.GEMINFO, "info" },
+		{ colorCodes.UNSUPPORTED, "unsupported" },
+		{ colorCodes.MAGIC, "stat" },
+		{ colorCodes.GEM, "title" },
+		{ colorCodes.NEGATIVE, "warning" },
+		{ colorCodes.WARNING, "warning" },
+		{ "^x7F7F7F", "muted" },
+	}
+	local function lineKind(text)
+		local head = text:match("^%s*(%^x%x%x%x%x%x%x)") or text:match("^%s*(%^%d)")
+		if head then
+			for _, k in ipairs(LINE_KINDS) do
+				if k[1] and head:upper() == k[1]:upper() then return k[2] end
+			end
+		end
+		return "text"
+	end
+
+	-- A gem of the build ({group, gem}, 1-based) or any gem by name.
+	local function gemInstanceFor(build, req)
+		if req.group then
+			local group = build.skillsTab.socketGroupList[tonumber(req.group) or 0]
+			local gem = group and group.gemList[tonumber(req.gem) or 0]
+			if not gem or not gem.gemData then
+				fail("no gem " .. tostring(req.gem) .. " in skill group " .. tostring(req.group))
+			end
+			return gem
+		end
+		local name = req.name
+		for _, gem in pairs(build.data.gems) do
+			local effect = gem.grantedEffect
+			if gem.name == name and not (effect and (effect.fromItem or effect.fromTree)) then
+				local level = tonumber(req.level) or (effect.support and 1) or 1
+				return { nameSpec = gem.name, level = level, quality = tonumber(req.quality) or 0,
+					count = 1, enabled = true, gemData = gem }
+			end
+		end
+		fail("unknown gem: " .. tostring(name))
+	end
+
+	-- {name, type, tags, support, level, lines:[{text, kind}], changes, deltas}
+	-- `changes`/`deltas` (gems in the build only) compare the build without
+	-- the gem to the build with it.
+	function commands.gem_details(req)
+		local build = requireBuild()
+		local gem = gemInstanceFor(build, req)
+		local effect = gem.gemData.grantedEffect
+		local lines = { }
+		local tooltip = {
+			AddLine = function(_, _, text)
+				if type(text) ~= "string" then return end
+				for part in (text .. "\n"):gmatch("([^\n]*)\n") do
+					local clean = strip(part)
+					if clean and clean:match("%S") then
+						t_insert(lines, { text = clean:gsub("^%s+", ""), kind = lineKind(part) })
+					end
+				end
+			end,
+			AddSeparator = function()
+				if lines[#lines] and lines[#lines].kind ~= "separator" then
+					t_insert(lines, { kind = "separator" })
+				end
+			end,
+			AddBuildPlannerNote = function() end,
+		}
+		local ok, err = pcall(gemTooltip.AddGemTooltip, tooltip, build, gem, { })
+		if not ok and #lines == 0 then
+			fail("PoB couldn't describe this gem: " .. tostring(err))
+		end
+		-- The first two lines are the name and gem type, shown separately.
+		if lines[1] and lines[1].kind == "title" then table.remove(lines, 1) end
+		if lines[1] and lines[1].kind == "info" and lines[1].text == gem.gemData.gemType then table.remove(lines, 1) end
+		while lines[1] and lines[1].kind == "separator" do table.remove(lines, 1) end
+		local result = {
+			name = gem.gemData.name,
+			type = gem.gemData.gemType,
+			tags = gem.gemData.tagString,
+			support = effect.support and true or false,
+			level = gem.level,
+			max_level = gem.gemData.naturalMaxLevel,
+			lines = lines,
+		}
+		if req.group then
+			local calcFunc, calcBase = build.calcsTab:GetMiscCalculator(build)
+			if calcFunc then
+				local wasEnabled = gem.enabled ~= false
+				gem.enabled = not wasEnabled
+				local okCalc, other = pcall(calcFunc, { })
+				gem.enabled = wasEnabled
+				if okCalc and other then
+					if wasEnabled then
+						result.changes, result.deltas = compareOutputs(build, other, calcBase, "")
+					else
+						result.changes, result.deltas = compareOutputs(build, calcBase, other, "")
+					end
+					result.enabled = wasEnabled
+				end
+			end
+		end
+		return result
+	end
+
+	---------------------------------------------------------------------------
+	-- Crafting: rare and magic items from a base, with mods from PoB's mod
+	-- pool for that base (the same list as PoB's crafting dropdowns)
+	---------------------------------------------------------------------------
+
+	local magicOnly
+
+	local function craftRecord(build, baseId)
+		local rec = allBases(build).byId[baseId or ""]
+		if not rec then
+			fail("unknown base type: " .. tostring(baseId))
+		end
+		return rec
+	end
+
+	-- PoB's dropdown label for a series of tiers: numbers become "#".
+	local function seriesLabel(text)
+		return (text:gsub("%(%-?[%d%.]+%-%-?[%d%.]+%)", "#"):gsub("%-?%d+%.?%d*", "#"))
+	end
+
+	-- {base, item_level_max, max_prefixes, max_suffixes, prefixes, suffixes}
+	-- Each list holds series of tiers: {key, label, group, tags, tiers:
+	-- [{mod_id, tier (1 = best), affix, level, lines}]}.
+	function commands.craft_options(req)
+		local build = requireBuild()
+		local rec = craftRecord(build, req.base_id)
+		local item = rec.item
+		if not item.affixes then
+			fail("PoB has no modifiers for " .. rec.entry.name)
+		end
+		local lists = { Prefix = { }, Suffix = { } }
+		local byKey = { }
+		for modId, mod in pairs(item.affixes) do
+			if lists[mod.type] and item:GetModSpawnWeight(mod) > 0 then
+				local key = mod.type .. ":" .. table.concat(mod.statOrder or { }, ",")
+				local series = byKey[key]
+				if not series then
+					series = { key = key, group = mod.group, tags = mod.modTags, order = (mod.statOrder or { })[1] or 0, tiers = { } }
+					byKey[key] = series
+					t_insert(lists[mod.type], series)
+				end
+				local modLines = { }
+				for i = 1, #mod do t_insert(modLines, mod[i]) end
+				t_insert(series.tiers, { mod_id = modId, affix = mod.affix, level = mod.level or 1, lines = modLines })
+			end
+		end
+		for _, list in pairs(lists) do
+			for _, series in ipairs(list) do
+				table.sort(series.tiers, function(a, b) return a.level > b.level end)
+				for i, tier in ipairs(series.tiers) do tier.tier = i end
+				series.label = seriesLabel(table.concat(series.tiers[1].lines, " / "))
+			end
+			table.sort(list, function(a, b)
+				if a.order ~= b.order then return a.order < b.order end
+				return a.label < b.label
+			end)
+			for _, series in ipairs(list) do series.order = nil end
+		end
+		return {
+			base = rec.entry.name,
+			base_id = rec.entry.id or rec.entry.name,
+			type = rec.typeName,
+			implicit = rec.entry.base.implicit and strip(rec.entry.base.implicit) or nil,
+			magic_only = magicOnly(rec.entry.base),
+			max_prefixes = magicOnly(rec.entry.base) and 1 or 3,
+			max_suffixes = magicOnly(rec.entry.base) and 1 or 3,
+			prefixes = lists.Prefix,
+			suffixes = lists.Suffix,
+		}
+	end
+
+	magicOnly = function(base)
+		return (base.flask or base.type == "Charm" or (base.type == "Jewel" and base.subType == "Charm")) and true or false
+	end
+
+	local function clampRange(v)
+		v = tonumber(v) or 0.5
+		return math.max(0, math.min(1, v))
+	end
+
+	-- A crafted item from {base_id, rarity, title?, item_level?, quality?,
+	-- prefixes: [{mod_id, range}], suffixes: [...]}.
+	local function craftItem(build, spec)
+		if type(spec) ~= "table" then fail("craft needs the item's settings") end
+		local rec = craftRecord(build, spec.base_id)
+		local item = makeBaseItem(rec.entry)
+		-- Flasks and charms can't be rare (as in game and PoB's crafter).
+		local magic = spec.rarity == "MAGIC" or magicOnly(rec.entry.base)
+		item.rarity = magic and "MAGIC" or "RARE"
+		item.crafted = true
+		if not magic then
+			local title = type(spec.title) == "string" and spec.title:match("^%s*(.-)%s*$") or ""
+			item.title = title ~= "" and title or "Planner Craft"
+		end
+		if tonumber(spec.item_level) then
+			item.itemLevel = math.max(1, math.min(100, math.floor(tonumber(spec.item_level))))
+		end
+		if item.quality and tonumber(spec.quality) then
+			item.quality = math.max(0, math.min(20, math.floor(tonumber(spec.quality))))
+		end
+		local limit = magic and 1 or 3
+		for _, kind in ipairs({ "prefixes", "suffixes" }) do
+			item[kind] = { }
+			for _, a in ipairs(spec[kind] or { }) do
+				local mod = rec.item.affixes and rec.item.affixes[a.mod_id or ""]
+				if mod and #item[kind] < limit then
+					t_insert(item[kind], { modId = a.mod_id, range = clampRange(a.range) })
+				end
+			end
+		end
+		local crafted = new("Item"):Item(item:BuildRaw())
+		crafted:Craft()
+		return crafted
+	end
+
+	craftSpecOf = function(build, item)
+		local plain = item.rarity == "NORMAL"
+		if not plain and (not item.crafted or not item.prefixes) then return nil end
+		local rec = allBases(build).byName[item.baseName or ""]
+		if not rec then return nil end
+		local spec = {
+			base_id = rec.entry.id or rec.entry.name,
+			rarity = plain and "RARE" or item.rarity,
+			title = item.rarity == "RARE" and item.title or nil,
+			item_level = item.itemLevel,
+			quality = item.quality,
+			prefixes = { },
+			suffixes = { },
+		}
+		for _, kind in ipairs({ "prefixes", "suffixes" }) do
+			for _, a in ipairs(item[kind] or { }) do
+				if a.modId and a.modId ~= "None" then
+					t_insert(spec[kind], { mod_id = a.modId, range = type(a.range) == "table" and a.range[1] or a.range or 0.5 })
+				end
+			end
+		end
+		return spec
+	end
+
+	-- The crafted item's text and lines, what it changes compared to what
+	-- the slot holds now, and what each of its mods adds on its own.
+	function commands.craft_preview(req)
+		local build = requireBuild()
+		local slotName = req.slot
+		if slotName and not build.itemsTab.slots[slotName] then
+			fail("unknown slot: " .. tostring(slotName))
+		end
+		local spec = req.craft
+		local item = craftItem(build, spec)
+		local result = {
+			name = strip(item.title or item.name),
+			text = item:BuildRaw(),
+			lines = itemLines(item),
+			level_req = item.requirements and item.requirements.level or nil,
+			mods = { },
+		}
+		local calcFunc, calcBase = build.calcsTab:GetMiscCalculator(build)
+		if not (calcFunc and slotName and not slotName:match("Swap$")) then
+			return result
+		end
+		if not build.itemsTab:IsItemValidForSlot(item, slotName) then
+			result.invalid = (item.baseName or "This item") .. " can't go in " .. slotName
+			return result
+		end
+		local ok, withItem = pcall(calcFunc, { repSlotName = slotName, repItem = item })
+		if not ok or not withItem then return result end
+		result.changes, result.deltas = compareOutputs(build, calcBase, withItem, "")
+		for _, kind in ipairs({ "prefixes", "suffixes" }) do
+			for i, a in ipairs(spec[kind] or { }) do
+				local without = copyTable(spec, true)
+				without[kind] = { }
+				for j, b in ipairs(spec[kind]) do
+					if j ~= i then t_insert(without[kind], b) end
+				end
+				local okItem, other = pcall(craftItem, build, without)
+				local okCalc, out = false, nil
+				if okItem then
+					okCalc, out = pcall(calcFunc, { repSlotName = slotName, repItem = other })
+				end
+				local entry = { kind = kind, index = i, mod_id = a.mod_id }
+				if okCalc and out then
+					entry.changes, entry.deltas = compareOutputs(build, out, withItem, "")
+				end
+				t_insert(result.mods, entry)
+			end
+		end
+		return result
+	end
+
+	---------------------------------------------------------------------------
+	-- Configuration: PoB's config options (quest rewards and so on)
+	---------------------------------------------------------------------------
+
+	local function configVars()
+		return require("Modules.ConfigOptions")
+	end
+
+	local function configValue(build, varData)
+		local input = build.configTab.input
+		local v = input[varData.var]
+		if v == nil then
+			v = build.configTab:GetDefaultState(varData.var, type(v))
+			if v == nil and varData.type == "list" then v = varData.list[varData.defaultIndex or 1].val end
+			if v == nil and varData.type == "check" then v = varData.defaultState or false end
+		end
+		return v
+	end
+
+	-- The options of one config section (default "Quest Rewards"):
+	-- [{var, label, type ("check"|"list"|...), tooltip, value, list?}]
+	function commands.config_options(req)
+		local build = requireBuild()
+		local want = req.section or "Quest Rewards"
+		local section
+		local options = { }
+		for _, varData in ipairs(configVars()) do
+			if varData.section then
+				section = varData.section
+			elseif section == want and varData.var then
+				local entry = {
+					var = varData.var,
+					label = strip(varData.label),
+					type = varData.type,
+					tooltip = varData.tooltip and type(varData.tooltip) == "string" and strip(varData.tooltip) or nil,
+					value = configValue(build, varData),
+				}
+				if varData.type == "list" then
+					entry.list = { }
+					for _, item in ipairs(varData.list or { }) do
+						t_insert(entry.list, { label = strip(item.label), value = item.val })
+					end
+				end
+				t_insert(options, entry)
+			end
+		end
+		return { section = want, options = options }
+	end
+
+	-- Sets config options ({var, value}, or {values: {var: value}}) and
+	-- recalculates once.
+	local function setConfigValue(build, name, value)
+		local varData
+		for _, v in ipairs(configVars()) do
+			if v.var and v.var == name then varData = v break end
+		end
+		if not varData then fail("unknown config option: " .. tostring(name)) end
+		if varData.type == "check" then
+			value = value == true
+		elseif varData.type == "list" then
+			local found = false
+			for _, item in ipairs(varData.list or { }) do
+				if item.val == value then found = true end
+			end
+			if not found then fail("not an option for " .. strip(varData.label) .. ": " .. tostring(value)) end
+		elseif varData.type == "count" or varData.type == "integer" or varData.type == "countAllowZero" or varData.type == "float" then
+			value = tonumber(value)
+		end
+		build.configTab.input[varData.var] = value
+		local control = build.configTab.varControls and build.configTab.varControls[varData.var]
+		if control then
+			if varData.type == "check" then control.state = value
+			elseif varData.type == "list" and control.SelByValue then pcall(control.SelByValue, control, value, "val") end
+		end
+	end
+
+	function commands.set_config(req)
+		local build = requireBuild()
+		if type(req.values) == "table" then
+			for name, value in pairs(req.values) do
+				setConfigValue(build, name, value)
+			end
+		else
+			setConfigValue(build, req.var, req.value)
+		end
+		build.configTab:BuildModList()
+		recalc(build)
+		return changed(build)
 	end
 end
