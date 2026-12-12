@@ -26,6 +26,8 @@
   import StatsPanel from "./components/StatsPanel.svelte";
   import OverviewPanel from "./components/OverviewPanel.svelte";
   import ConfigPanel from "./components/ConfigPanel.svelte";
+  import FloatingTip from "./components/FloatingTip.svelte";
+  import { hideTip } from "./lib/tooltip.svelte";
   import PlanPanel from "./components/PlanPanel.svelte";
   import AtlasPanel from "./components/AtlasPanel.svelte";
 
@@ -483,6 +485,9 @@
     <button onclick={() => (attrMenu = null)}>Cancel</button>
   </div>
 {/if}
+
+<FloatingTip />
+<svelte:window onscroll={hideTip} onwheel={hideTip} />
 
 <style>
   .shell { height: 100vh; display: flex; flex-direction: column; }

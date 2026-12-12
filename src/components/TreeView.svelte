@@ -3,7 +3,7 @@
   // click a node to allocate or remove it. With GGG's tree art downloaded
   // (npm run fetch-tree-art) nodes use the game's icons and frames and the
   // class artwork sits in the centre; without it, plain circles are drawn.
-  import { clampZoom } from "../lib/zoom";
+  import { clampPan, clampZoom, type Bounds } from "../lib/zoom";
   import { onMount } from "svelte";
   import { Application, Container, Graphics, Sprite, TilingSprite } from "pixi.js";
   import type { TreeNode } from "../lib/engine";
@@ -115,18 +115,40 @@
     sprite.height = h;
   }
 
+  // The background tile, kept in step with the tree's pan and zoom.
+  let bgTile: { sprite: TilingSprite; unit: number } | null = null;
+  function syncBackdrop() {
+    if (!bgTile || !app || !world) return;
+    const s = world.scale.x;
+    bgTile.sprite.width = app.renderer.width / app.renderer.resolution;
+    bgTile.sprite.height = app.renderer.height / app.renderer.resolution;
+    bgTile.sprite.tileScale.set(bgTile.unit * s);
+    bgTile.sprite.tilePosition.set(world.position.x, world.position.y);
+  }
+
+  // The tree's extent (with a margin), for keeping it in view while panning.
+  let treeBounds: Bounds | null = null;
+  function keepInView() {
+    if (!app || !world || !treeBounds) return;
+    const view = { width: app.renderer.width / app.renderer.resolution, height: app.renderer.height / app.renderer.resolution };
+    const p = clampPan({ x: world.position.x, y: world.position.y }, world.scale.x, treeBounds, view);
+    world.position.set(p.x, p.y);
+  }
+
   // The tiled background and the centre artwork.
   async function drawBackdrop() {
     if (!backdrop || !centre) return;
     backdrop.removeChildren().forEach((c) => c.destroy());
     centre.removeChildren().forEach((c) => c.destroy());
     const tile = art?.get("background:Background2");
+    bgTile = null;
     if (tile) {
-      const size = 80000;
-      const bg = new TilingSprite({ texture: tile.texture, width: size, height: size });
-      bg.position.set(-size / 2, -size / 2);
-      bg.tileScale.set(tile.w / tile.texture.width);
+      // Drawn in screen space and moved with the tree, so it fills the
+      // whole view at any zoom with no edge.
+      const bg = new TilingSprite({ texture: tile.texture, width: 1, height: 1 });
+      bgTile = { sprite: bg, unit: tile.w / tile.texture.width };
       backdrop.addChild(bg);
+      syncBackdrop();
     }
     if (!art || !centreArt) return;
     const wanted = centreArt;
@@ -262,6 +284,7 @@
     const h = app.renderer.height / app.renderer.resolution;
     const scale = Math.min(w / (maxX - minX + pad * 2), h / (maxY - minY + pad * 2));
     fitScale = scale;
+    treeBounds = { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
     world.scale.set(scale);
     world.position.set(w / 2 - ((minX + maxX) / 2) * scale, h / 2 - ((minY + maxY) / 2) * scale);
   }
@@ -285,6 +308,7 @@
     const wy = (sy - world.position.y) / old;
     world.scale.set(next);
     world.position.set(sx - wx * next, sy - wy * next);
+    keepInView();
   }
 
   function toWorld(sx: number, sy: number) {
@@ -320,6 +344,7 @@
         moved += Math.abs(dx) + Math.abs(dy);
         world.position.x += dx;
         world.position.y += dy;
+        keepInView();
         lastX = e.clientX;
         lastY = e.clientY;
       }
@@ -374,8 +399,10 @@
         live = new Graphics();
         nodeLayer = new Container();
         overlay = new Graphics();
-        world.addChild(backdrop, centre, base, live, nodeLayer, overlay);
-        pixi.stage.addChild(world);
+        world.addChild(centre, base, live, nodeLayer, overlay);
+        pixi.stage.addChild(backdrop, world);
+        pixi.ticker.add(syncBackdrop);
+        pixi.renderer.on("resize", () => keepInView());
         drawBackdrop();
         drawBase();
         fit();
