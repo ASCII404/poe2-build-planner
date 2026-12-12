@@ -2426,7 +2426,7 @@ dependencies = [
 
 [[package]]
 name = "pob-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flate2",
  "luajit-src",
@@ -2438,7 +2438,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-build-planner"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pob-engine",
  "serde",
