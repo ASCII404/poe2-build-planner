@@ -1,6 +1,8 @@
 name: Release
 # Builds the Windows and Linux downloads and publishes them as a GitHub release.
-# Runs when a version tag (v0.1.0, ...) is pushed, or by hand for an existing tag.
+# Runs when a version tag (v0.1.0, ...) is pushed, or by hand (Actions › Release ›
+# Run workflow): pick the branch and give the tag; a tag that doesn't exist yet
+# is created at that branch's commit when the release is published.
 # Pull requests that change the release setup build and test the packages
 # without publishing anything.
 on:
@@ -16,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to release (must exist, e.g. v0.1.0)"
+        description: "Tag to release, e.g. v0.1.0 (created on the chosen branch if it doesn't exist)"
         required: true
 
 permissions:
@@ -38,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.sha || env.TAG }}
+          ref: ${{ github.event_name == 'push' && env.TAG || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -90,7 +92,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ github.event_name == 'push' && env.TAG || github.sha }}
       - uses: actions/download-artifact@v4
         with:
           path: dist-release
@@ -106,5 +108,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist-release/* --clobber
           else
-            gh release create "$TAG" dist-release/* --title "PoE2 Build Planner ${TAG}" --notes-file "$notes"
+            gh release create "$TAG" dist-release/* --target "$GITHUB_SHA" --title "PoE2 Build Planner ${TAG}" --notes-file "$notes"
           fi
