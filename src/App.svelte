@@ -17,12 +17,14 @@
     type TreeNode,
   } from "./lib/engine";
   import { prepareTree, searchNodes, type PreparedTree } from "./lib/tree";
+  import { TreeArt } from "./lib/treeArt";
   import { describeBuild } from "./lib/stats";
   import TreeView from "./components/TreeView.svelte";
   import SkillsPanel from "./components/SkillsPanel.svelte";
   import ItemsPanel from "./components/ItemsPanel.svelte";
   import StatsPanel from "./components/StatsPanel.svelte";
   import PlanPanel from "./components/PlanPanel.svelte";
+  import AtlasPanel from "./components/AtlasPanel.svelte";
 
   let status = $state<EngineStatus>({ state: "starting" });
   let tree = $state.raw<PreparedTree | null>(null);
@@ -57,6 +59,11 @@
   const viewNodes = $derived(showAscendancy && ascView ? ascView.nodes : tree?.main ?? []);
   const viewEdges = $derived(showAscendancy && ascView ? ascView.edges : tree?.mainEdges ?? []);
   const highlight = $derived(searchNodes(viewNodes, search));
+  // GGG's tree art, if downloaded (npm run fetch-tree-art).
+  let treeArt = $state.raw<TreeArt | null>(null);
+  const ascArt = $derived(currentClass?.ascendancies.find((a) => a.name === ascName)?.art);
+  const centreArt = $derived(showAscendancy ? ascView?.art : (ascArt ?? currentClass?.art));
+  const startNode = $derived(tree && currentClass ? tree.byId.get(currentClass.start_node) : undefined);
   const pathSet = $derived(new Set(preview && !preview.allocated && hover && preview.id === hover.node.id ? preview.path : []));
   const attributeName = (id: number) => {
     const a = ed?.tree.attributes;
@@ -64,6 +71,10 @@
   };
 
   onMount(() => {
+    const art = new TreeArt();
+    art.init().then((ok) => {
+      if (ok) treeArt = art;
+    });
     let unlisten: (() => void) | undefined;
     onEngineStatus((s) => {
       status = s;
@@ -360,6 +371,10 @@
               {allocated}
               {highlight}
               path={pathSet}
+              art={treeArt}
+              {centreArt}
+              centreRing={!showAscendancy}
+              {startNode}
               fitKey={showAscendancy ? `asc:${ascName}` : "main"}
               onToggle={toggle}
               {onHover}
@@ -384,13 +399,11 @@
         {/if}
       </div>
 
-      <div class="panel" class:hidden={tab !== "atlas"}>
-        <div class="placeholder">
-          <h2>Atlas tree</h2>
-          <p>GGG doesn't publish the PoE2 Atlas tree, so its data is copied from your own game install.</p>
-          <p>Run <code>npm run extract-atlas -- "&lt;your Path of Exile 2 folder&gt;"</code> in VS Code's terminal, then send the <code>atlas-export</code> folder as a zip. It only reads the game's files.</p>
+      {#if tab === "atlas"}
+        <div class="panel">
+          <AtlasPanel />
         </div>
-      </div>
+      {/if}
 
       <div class="panel" class:hidden={tab !== "overview"}>
         <div class="placeholder">
@@ -479,7 +492,6 @@
   .muted { color: var(--muted); font-size: 0.85rem; }
   .placeholder { margin: auto; max-width: 520px; text-align: center; color: var(--muted); }
   .placeholder h2 { color: var(--text); }
-  .placeholder code { color: var(--accent); }
   .pad { padding: 1rem; }
   .tooltip {
     position: fixed; z-index: 10; width: 320px; pointer-events: none;

@@ -25,6 +25,7 @@ import {
   decompressSliceInBundle,
   decompressedBundleSize,
   getDirContent,
+  getRootDirs,
   readIndexBundle,
 } from "pathofexile-dat/bundles.js";
 import { getHeaderLength, readColumn, readDatFile } from "pathofexile-dat/dat.js";
@@ -275,14 +276,18 @@ for (const name of uiNames) {
   if (/\.(dds|png)$/i.test(name) && !(await copyFile(name))) missing.push(name);
 }
 
-// Stat texts for Atlas passives.
-for (const f of listDir("Metadata/StatDescriptions", true, (f) => /atlas|passive_skill|stat_descriptions\.(csd|txt)$/i.test(f))) {
-  await copyFile(f);
+// Stat texts for Atlas passives: the game's stat description files.
+// Searched across the whole index, since PoE2 moved these around.
+const statFiles = [];
+for (const dir of getRootDirs(pathReps, index.dirsInfo)) listDir(dir, true, (f) => /stat_?desc|\.csd$/i.test(f), statFiles);
+for (const f of statFiles) {
+  if (/atlas|map|endgame|passive|\/stat_descriptions\.(csd|txt)$/i.test(f)) await copyFile(f);
 }
+console.log(`Stat description files: ${statFiles.length} found`);
 
 await fs.writeFile(
   join(outDir, "summary.json"),
-  JSON.stringify({ gameDir: "(your install)", layouts, atlasPassives: atlasPassives.length, sprites, missing, files: written }, null, 1),
+  JSON.stringify({ gameDir: "(your install)", statFiles, layouts, atlasPassives: atlasPassives.length, sprites, missing, files: written }, null, 1),
 );
 console.log(`\nDone: ${written.length} files in ${outDir}`);
 if (missing.length) console.log(`(${missing.length} referenced files weren't found; listed in summary.json)`);

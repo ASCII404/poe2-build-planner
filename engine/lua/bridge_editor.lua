@@ -88,6 +88,7 @@ return function(ctx)
 					group = gid,
 					orbit = node.o,
 					attribute = node.isAttribute or nil,
+					icon = node.icon,
 					options = options,
 					links = links,
 				})
@@ -102,11 +103,25 @@ return function(ctx)
 			local ascs = { }
 			for aid, asc in pairs(class.classes or { }) do
 				if aid ~= 0 and asc.name then
-					t_insert(ascs, { id = aid, name = asc.name, start_node = asc.startNodeId })
+					local bg = asc.background
+					t_insert(ascs, {
+						id = aid,
+						name = asc.name,
+						start_node = asc.startNodeId,
+						art = bg and bg.image or nil,
+						art_x = bg and bg.x and bg.x * scale or nil,
+						art_y = bg and bg.y and bg.y * scale or nil,
+					})
 				end
 			end
 			table.sort(ascs, function(a, b) return a.id < b.id end)
-			t_insert(classes, { id = cid, name = class.name, start_node = class.startNodeId, ascendancies = ascs })
+			t_insert(classes, {
+				id = cid,
+				name = class.name,
+				start_node = class.startNodeId,
+				art = class.background and class.background.image or nil,
+				ascendancies = ascs,
+			})
 		end
 		table.sort(classes, function(a, b) return a.id < b.id end)
 		return {

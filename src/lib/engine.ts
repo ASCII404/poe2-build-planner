@@ -51,6 +51,8 @@ export interface TreeNode {
   group?: number;
   orbit?: number;
   attribute?: boolean;
+  /** Game art path of the node's icon, e.g. "Art/2DArt/SkillIcons/passives/Harrier.png". */
+  icon?: string;
   options?: string[];
   links: number[];
 }
@@ -59,7 +61,9 @@ export interface TreeClass {
   id: number;
   name: string;
   start_node: number;
-  ascendancies: { id: number; name: string; start_node?: number }[];
+  /** Sprite name of the class artwork drawn in the tree's centre, e.g. "classWitch:Class0". */
+  art?: string;
+  ascendancies: { id: number; name: string; start_node?: number; art?: string; art_x?: number; art_y?: number }[];
 }
 
 export interface TreeData {

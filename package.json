@@ -5,7 +5,7 @@
   "type": "module",
   "description": "PoE2 Live Build Planner. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.",
   "scripts": {
-    "setup": "npm install && npm run fetch-pob2 && npm run build:engine",
+    "setup": "npm install && npm run fetch-pob2 && npm run fetch-tree-art && npm run build:engine",
     "fetch-pob2": "node scripts/fetch-pob2.mjs",
     "build:engine": "cargo build -p pob-engine --features host --bin pob-engine-host",
     "dev": "npm run build:engine && tauri dev",
@@ -17,7 +17,8 @@
     "test:engine": "cargo test -p pob-engine --features host",
     "test:ui": "vitest run",
     "engine:fixture": "cargo run -q -p pob-engine --features host --bin pob-engine-host -- --bridge engine/tests/make_fixture.lua --pob engine/pob2 --lua-dir engine/lua",
-    "extract-atlas": "node scripts/extract-atlas.mjs"
+    "extract-atlas": "node scripts/extract-atlas.mjs",
+    "fetch-tree-art": "node scripts/fetch-tree-art.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

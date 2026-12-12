@@ -14,6 +14,9 @@ The desktop app is a build editor with live stats, calculated locally by the rea
 - **Items**: paste an item's text (in game: hover it and press Ctrl+C) into a slot, or pick a unique.
 - **Stats** always on the right, with the change from your last edit next to each headline number.
 - **Import / export** PoB codes.
+- **Game art**: the passive tree uses GGG's official tree art (node icons, frames, the class or ascendancy picture in the centre), downloaded by `npm run setup` from [poe2-skilltree-export](https://github.com/grindinggear/poe2-skilltree-export). Without it the tree falls back to plain circles.
+- **Atlas tree**: plan your Atlas passives (core tree plus the Breach, Ritual, Delirium, Abyss, Expedition and Atziri's Temple trees), with points counted per tree. Kept between sessions.
+- **Build overview**: placeholder for showcasing the finished build.
 - **Build Planner files (`.build`)**: **Open .build** loads a guide in the game's Build Planner format (build sites offer these) and shows a **Guide** tab: switch between its level stages to load that stage's skills, click a step to take the passives up to it, and read its gear notes. **Export to game** saves your build as a `.build` file in `Documents/My Games/Path of Exile 2/BuildPlanner`, where the in-game Build Planner finds it. Nothing is written there unless you press it.
 
 The full design is in [docs/SPEC.md](docs/SPEC.md).
@@ -77,7 +80,13 @@ GGG publishes the PoE2 passive tree but not the Atlas tree, so the Atlas data is
 npm run extract-atlas -- "C:\Program Files (x86)\Grinding Gear Games\Path of Exile 2"
 ```
 
-Use your own install folder (the one with `Bundles2` in it; on Steam it's `...\steamapps\common\Path of Exile 2`). The script only reads the game's files and writes them to `atlas-export/` (git-ignored). It needs internet once to download the table layout from [dat-schema](https://github.com/poe-tool-dev/dat-schema). Zip that folder and share it so it can be turned into the Atlas tree.
+Use your own install folder (the one with `Bundles2` in it; on Steam it's `...\steamapps\common\Path of Exile 2`). The script only reads the game's files and writes them to `atlas-export/` (git-ignored). It needs internet once to download the table layout from [dat-schema](https://github.com/poe-tool-dev/dat-schema). Then turn it into the app's files (needs Python with Pillow) and commit `public/atlas`:
+
+```powershell
+python scripts/convert-atlas.py atlas-export
+```
+
+Only needed again when a patch changes the Atlas tree.
 
 ### Troubleshooting
 

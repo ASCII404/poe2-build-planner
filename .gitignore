@@ -7,6 +7,10 @@ src-tauri/gen/
 # Pinned Path of Building 2 checkout (downloaded by `npm run fetch-pob2`)
 engine/pob2/
 
+# GGG's passive tree art (downloaded by `npm run fetch-tree-art`)
+engine/tree-art-src/
+public/tree-art/
+
 # Editors and OS
 .DS_Store
 Thumbs.db

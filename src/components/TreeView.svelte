@@ -1,10 +1,13 @@
 <script lang="ts">
   // Passive tree drawn with PixiJS (WebGL). Drag to pan, wheel to zoom,
-  // click a node to allocate or remove it.
+  // click a node to allocate or remove it. With GGG's tree art downloaded
+  // (npm run fetch-tree-art) nodes use the game's icons and frames and the
+  // class artwork sits in the centre; without it, plain circles are drawn.
   import { onMount } from "svelte";
-  import { Application, Container, Graphics } from "pixi.js";
+  import { Application, Container, Graphics, Sprite, TilingSprite } from "pixi.js";
   import type { TreeNode } from "../lib/engine";
   import { hitTest, nodeRadius, type Edge } from "../lib/tree";
+  import { frameName, iconNames, type NodeState, type TreeArt } from "../lib/treeArt";
 
   interface Props {
     nodes: TreeNode[];
@@ -12,6 +15,17 @@
     allocated: Set<number>;
     highlight?: Set<number>;
     path?: Set<number>;
+    /** Game art, when downloaded. */
+    art?: TreeArt | null;
+    /** Picture in the centre (class or ascendancy artwork), drawn at (0, 0). */
+    centreArt?: string;
+    /** Draw the big ring around the centre art (main tree only). */
+    centreRing?: boolean;
+    /** The class start node, to turn the ring's lit part towards it. */
+    startNode?: TreeNode;
+    /** Which frame and icon sprites a node uses (default: the character tree's). */
+    frameFor?: (n: TreeNode, state: NodeState) => string | undefined;
+    iconFor?: (n: TreeNode, active: boolean) => string[];
     /** Bump to re-fit the view (e.g. when switching ascendancy). */
     fitKey?: string;
     onToggle: (node: TreeNode) => void;
@@ -25,6 +39,12 @@
     allocated,
     highlight = new Set(),
     path = new Set(),
+    art = null,
+    centreArt,
+    centreRing = false,
+    startNode,
+    frameFor = frameName,
+    iconFor = iconNames,
     fitKey = "",
     onToggle,
     onHover,
@@ -34,14 +54,20 @@
   let host: HTMLDivElement;
   let app: Application | null = null;
   let world: Container | null = null;
+  let backdrop: Container | null = null;
+  let centre: Container | null = null;
   let base: Graphics | null = null;
   let live: Graphics | null = null;
+  let nodeLayer: Container | null = null;
+  let overlay: Graphics | null = null;
+  let sprites = new Map<number, { node: TreeNode; frame?: Sprite; icon?: Sprite; state?: string }>();
   let failed = $state<string | null>(null);
 
   const COLORS = {
-    edge: 0x5a5140,
-    edgeAlloc: 0xc8a45d,
-    edgePath: 0x6fa8dc,
+    background: 0x0b0b0d,
+    edge: 0x3b3830,
+    edgeAlloc: 0xd9b25f,
+    edgePath: 0x8fb8de,
     node: 0x332e25,
     nodeRing: 0x857a62,
     notableRing: 0x9b8a62,
@@ -51,6 +77,7 @@
     highlight: 0xe0508c,
     start: 0x8a7a55,
   };
+  const EDGE_WIDTH = 22;
 
   function strokeEdges(g: Graphics, list: Edge[], width: number, color: number) {
     if (!list.length) return;
@@ -74,39 +101,142 @@
     return COLORS.nodeRing;
   }
 
-  // Everything that doesn't change with allocation: drawn once per tree.
+  const hasArt = () => !!art;
+
+  function stateOf(n: TreeNode): NodeState {
+    return allocated.has(n.id) ? "alloc" : path.has(n.id) ? "path" : "normal";
+  }
+
+  function place(sprite: Sprite, x: number, y: number, w: number, h: number) {
+    sprite.anchor.set(0.5);
+    sprite.position.set(x, y);
+    sprite.width = w;
+    sprite.height = h;
+  }
+
+  // The tiled background and the centre artwork.
+  async function drawBackdrop() {
+    if (!backdrop || !centre) return;
+    backdrop.removeChildren().forEach((c) => c.destroy());
+    centre.removeChildren().forEach((c) => c.destroy());
+    const tile = art?.get("background:Background2");
+    if (tile) {
+      const size = 80000;
+      const bg = new TilingSprite({ texture: tile.texture, width: size, height: size });
+      bg.position.set(-size / 2, -size / 2);
+      bg.tileScale.set(tile.w / tile.texture.width);
+      backdrop.addChild(bg);
+    }
+    if (!art || !centreArt) return;
+    const wanted = centreArt;
+    const pic = await art.loadClassArt(wanted);
+    if (!centre || wanted !== centreArt) return;
+    if (pic) {
+      const s = new Sprite(pic.texture);
+      place(s, 0, 0, pic.w, pic.h);
+      centre.addChild(s);
+    }
+    if (centreRing) {
+      const ring = art.get("startNode:MainCircle");
+      const lit = art.get("startNode:MainCircleActive");
+      if (lit && startNode) {
+        const s = new Sprite(lit.texture);
+        place(s, 0, 0, lit.w, lit.h);
+        s.rotation = Math.PI / 2 + Math.atan2(startNode.y, startNode.x);
+        centre.addChild(s);
+      }
+      if (ring) {
+        const s = new Sprite(ring.texture);
+        place(s, 0, 0, ring.w, ring.h);
+        centre.addChild(s);
+      }
+    }
+  }
+
+  // Edges and node sprites: rebuilt when the tree or view changes.
   function drawBase() {
-    if (!base) return;
+    if (!base || !nodeLayer) return;
     base.clear();
-    strokeEdges(base, edges, 10, COLORS.edge);
-    for (const n of nodes) {
-      const r = nodeRadius(n);
-      base.circle(n.x, n.y, r).fill({ color: COLORS.node }).stroke({ width: n.type === "Normal" ? 6 : 10, color: ringColor(n) });
+    nodeLayer.removeChildren().forEach((c) => c.destroy());
+    sprites = new Map();
+    strokeEdges(base, edges, EDGE_WIDTH, COLORS.edge);
+    if (hasArt()) {
+      for (const n of nodes) {
+        const entry: { node: TreeNode; frame?: Sprite; icon?: Sprite } = { node: n };
+        if (iconFor(n, true).length) {
+          entry.icon = new Sprite();
+          entry.icon.anchor.set(0.5);
+          entry.icon.position.set(n.x, n.y);
+          nodeLayer.addChild(entry.icon);
+        }
+        if (frameFor(n, "normal")) {
+          entry.frame = new Sprite();
+          entry.frame.anchor.set(0.5);
+          entry.frame.position.set(n.x, n.y);
+          nodeLayer.addChild(entry.frame);
+        }
+        sprites.set(n.id, entry);
+      }
+    } else {
+      for (const n of nodes) {
+        const r = nodeRadius(n) * 0.6;
+        base.circle(n.x, n.y, r).fill({ color: COLORS.node }).stroke({ width: n.type === "Normal" ? 6 : 10, color: ringColor(n) });
+      }
+    }
+    drawLive();
+  }
+
+  function updateSprites() {
+    if (!art) return;
+    for (const entry of sprites.values()) {
+      const state = stateOf(entry.node);
+      if (state === entry.state) continue;
+      entry.state = state;
+      if (entry.frame) {
+        const f = art.get(frameFor(entry.node, state)!);
+        entry.frame.visible = !!f;
+        if (f) {
+          entry.frame.texture = f.texture;
+          entry.frame.width = f.w;
+          entry.frame.height = f.h;
+        }
+      }
+      if (entry.icon) {
+        const icon = iconFor(entry.node, state === "alloc").map((name) => art!.get(name)).find(Boolean);
+        entry.icon.visible = !!icon;
+        if (icon) {
+          entry.icon.texture = icon.texture;
+          entry.icon.width = icon.w;
+          entry.icon.height = icon.h;
+        }
+      }
     }
   }
 
   // Allocated nodes, the hover path and search matches: redrawn on change.
   function drawLive() {
-    if (!live) return;
+    if (!live || !overlay) return;
     live.clear();
+    overlay.clear();
     const allocEdges = edges.filter((e) => allocated.has(e.a.id) && allocated.has(e.b.id));
-    strokeEdges(live, allocEdges, 16, COLORS.edgeAlloc);
+    strokeEdges(live, allocEdges, EDGE_WIDTH, COLORS.edgeAlloc);
     if (path.size) {
       const pathEdges = edges.filter(
         (e) => (path.has(e.a.id) || allocated.has(e.a.id)) && (path.has(e.b.id) || allocated.has(e.b.id)) && !(allocated.has(e.a.id) && allocated.has(e.b.id)),
       );
-      strokeEdges(live, pathEdges, 16, COLORS.edgePath);
+      strokeEdges(live, pathEdges, EDGE_WIDTH, COLORS.edgePath);
+    }
+    if (hasArt()) {
+      updateSprites();
+    } else {
+      for (const n of nodes) {
+        const r = nodeRadius(n) * 0.6;
+        if (allocated.has(n.id)) live.circle(n.x, n.y, r).fill({ color: COLORS.alloc });
+        else if (path.has(n.id)) live.circle(n.x, n.y, r).fill({ color: COLORS.path });
+      }
     }
     for (const n of nodes) {
-      const r = nodeRadius(n);
-      if (allocated.has(n.id)) {
-        live.circle(n.x, n.y, r).fill({ color: COLORS.alloc });
-      } else if (path.has(n.id)) {
-        live.circle(n.x, n.y, r).fill({ color: COLORS.path });
-      }
-      if (highlight.has(n.id)) {
-        live.circle(n.x, n.y, r + 28).stroke({ width: 14, color: COLORS.highlight });
-      }
+      if (highlight.has(n.id)) overlay.circle(n.x, n.y, nodeRadius(n) + 24).stroke({ width: 14, color: COLORS.highlight });
     }
   }
 
@@ -117,7 +247,13 @@
       minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x);
       minY = Math.min(minY, n.y); maxY = Math.max(maxY, n.y);
     }
-    const pad = 200;
+    if (centreArt && !centreRing) {
+      // Ascendancy view: show its whole picture, which is centred on (0, 0).
+      const r = 1500;
+      minX = Math.min(minX, -r); maxX = Math.max(maxX, r);
+      minY = Math.min(minY, -r); maxY = Math.max(maxY, r);
+    }
+    const pad = 300;
     const w = app.renderer.width / app.renderer.resolution;
     const h = app.renderer.height / app.renderer.resolution;
     const scale = Math.min(w / (maxX - minX + pad * 2), h / (maxY - minY + pad * 2));
@@ -185,7 +321,7 @@
       const p = localXY(e);
       const w = toWorld(p.x, p.y);
       // Keep small nodes at least ~8px wide to hit when zoomed out.
-      const slack = Math.min(4, Math.max(1, 8 / (30 * world.scale.x)));
+      const slack = Math.min(4, Math.max(1, 8 / (50 * world.scale.x)));
       const n = hitTest(nodes, w.x, w.y, slack);
       host.style.cursor = n ? "pointer" : dragging ? "grabbing" : "grab";
       if (n !== hovered) {
@@ -218,7 +354,7 @@
     };
 
     pixi
-      .init({ resizeTo: host, background: 0x15130f, antialias: true, autoDensity: true, resolution: window.devicePixelRatio || 1 })
+      .init({ resizeTo: host, background: COLORS.background, antialias: true, autoDensity: true, resolution: window.devicePixelRatio || 1 })
       .then(() => {
         if (destroyed) {
           pixi.destroy(true);
@@ -227,12 +363,16 @@
         app = pixi;
         host.appendChild(pixi.canvas);
         world = new Container();
+        backdrop = new Container();
+        centre = new Container();
         base = new Graphics();
         live = new Graphics();
-        world.addChild(base, live);
+        nodeLayer = new Container();
+        overlay = new Graphics();
+        world.addChild(backdrop, centre, base, live, nodeLayer, overlay);
         pixi.stage.addChild(world);
+        drawBackdrop();
         drawBase();
-        drawLive();
         fit();
         host.addEventListener("pointerdown", onDown);
         host.addEventListener("pointermove", onMove);
@@ -255,14 +395,23 @@
       host.removeEventListener("contextmenu", onCtx);
       if (app) app.destroy(true, { children: true });
       app = null;
-      world = base = live = null;
+      world = backdrop = centre = base = live = nodeLayer = overlay = null;
+      sprites = new Map();
     };
   });
 
   // Redraw when the inputs change.
   $effect(() => {
+    void art;
+    void centreArt;
+    void centreRing;
+    void startNode;
+    drawBackdrop();
+  });
+  $effect(() => {
     void nodes;
     void edges;
+    void art;
     drawBase();
   });
   $effect(() => {
