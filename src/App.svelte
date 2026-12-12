@@ -8,6 +8,9 @@
     onEngineStatus,
     restartEngine,
     openBuildFolder,
+    buildFolderInfo,
+    setBuildFolder,
+    type BuildFolderInfo,
     saveBuildFile,
     type BuildPlan,
     type SavedBuildFile,
@@ -20,6 +23,7 @@
     type TreeNode,
   } from "./lib/engine";
   import { clearAtlas } from "./lib/atlasStore";
+  import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { prepareTree, searchNodes, type PreparedTree } from "./lib/tree";
   import { TreeArt } from "./lib/treeArt";
   import { describeBuild } from "./lib/stats";
@@ -268,10 +272,47 @@
   const planStage = (level: number) => loadBuildFile(planJson, level, plan?.steps_taken);
   const planSteps = (steps?: number) => loadBuildFile(planJson, plan?.level, steps);
 
+  // Where Save to game writes: found automatically, or picked with Change folder.
+  let folder = $state.raw<BuildFolderInfo | null>(null);
+  let folderMissing = $state(false);
+  buildFolderInfo().then((f) => (folder = f)).catch(() => {});
+
   async function saveToGame() {
+    folder = await buildFolderInfo().catch(() => folder);
+    if (folder && !folder.found) {
+      saved = null;
+      folderMissing = true;
+      return;
+    }
+    folderMissing = false;
     await run(async () => {
       saved = await saveBuildFile(buildName.trim() || plan?.name);
     });
+  }
+
+  async function changeFolder() {
+    const picked = await openDialog({
+      directory: true,
+      title: "Pick Path of Exile 2's folder (Documents/My Games/Path of Exile 2) or its BuildPlanner folder",
+      defaultPath: folder?.path,
+    });
+    if (typeof picked !== "string") return;
+    try {
+      folder = await setBuildFolder(picked);
+      folderMissing = false;
+      await saveToGame();
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  async function findFolderAgain() {
+    try {
+      folder = await setBuildFolder(null);
+      folderMissing = !folder.found;
+    } catch (e) {
+      error = String(e);
+    }
   }
 
   async function openFolder() {
@@ -355,7 +396,7 @@
       <input bind:this={fileInput} type="file" accept=".build,application/json" hidden onchange={openBuildFile} />
       <button onclick={copyCode} disabled={!result || busy}>{copied ? "Copied" : "Copy PoB code"}</button>
       <input class="build-name" bind:value={buildName} placeholder="Build name" maxlength="80" spellcheck="false" title="The name the build is saved under in the game's Build Planner" onkeydown={(e) => e.key === "Enter" && result && !busy && saveToGame()} />
-      <button onclick={saveToGame} disabled={!result || busy} title="Save this build as a .build file in the game's Build Planner folder (Documents/My Games/Path of Exile 2/BuildPlanner). The game picks it up on its own.">Save to game</button>
+      <button onclick={saveToGame} disabled={!result || busy} title={`Save this build as a .build file in the game's Build Planner folder${folder?.found && folder.path ? ` (${folder.path})` : ""}. The game picks it up on its own.`}>Save to game</button>
       <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset</button>
     </div>
     <div class="engine" data-state={status.state} title={status.state === "ready" ? `Path of Building 2 ${status.pob_version}` : ""}>
@@ -380,12 +421,25 @@
       </span>
     </div>
   {/if}
+  {#if folderMissing}
+    <div class="banner warn">
+      Couldn't find Path of Exile 2's folder{folder?.looked_in.length ? ` (looked in ${folder.looked_in.join(", ")})` : ""}.
+      If the game is installed, start it once so it makes its folder, or pick the folder yourself: it's
+      <b>My Games/Path of Exile 2</b> inside the Documents folder the game uses.
+      <span class="banner-actions">
+        <button onclick={changeFolder}>Change folder…</button>
+        <button class="link" onclick={() => (folderMissing = false)}>Dismiss</button>
+      </span>
+    </div>
+  {/if}
   {#if saved}
     <div class="banner ok">
-      {saved.replaced ? "Updated" : "Saved"} <b>{saved.file_name}</b> in {saved.folder}. The game's Build Planner picks it up on its own,
+      {saved.replaced ? "Updated" : "Saved"} <b>{saved.file_name}</b> in {saved.folder}{folder?.source === "custom" ? " (the folder you picked)" : ""}. The game's Build Planner picks it up on its own,
       even while the game is running.
       <span class="banner-actions">
         <button onclick={openFolder}>Open folder</button>
+        <button onclick={changeFolder}>Change folder…</button>
+        {#if folder?.source === "custom"}<button onclick={findFolderAgain} title="Forget the picked folder and find the game's folder again">Find automatically</button>{/if}
         <button class="link" onclick={() => (saved = null)}>Dismiss</button>
       </span>
     </div>

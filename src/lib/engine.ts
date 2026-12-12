@@ -320,6 +320,16 @@ export interface SavedBuildFile {
 
 /** Writes the current build into Documents/My Games/Path of Exile 2/BuildPlanner. */
 export const saveBuildFile = (name?: string) => invoke<SavedBuildFile>("save_build_file", { name });
+/** Where Build Planner files are saved, and whether the game's folder was found. */
+export interface BuildFolderInfo {
+  path?: string;
+  source?: "custom" | "documents" | "steam";
+  found: boolean;
+  looked_in: string[];
+}
+export const buildFolderInfo = () => invoke<BuildFolderInfo>("build_folder_info");
+/** Remembers a picked folder (the game's folder or its BuildPlanner folder); no path finds it again. */
+export const setBuildFolder = (path: string | null) => invoke<BuildFolderInfo>("set_build_folder", { path });
 /** Opens the game's BuildPlanner folder in the file manager. */
 export const openBuildFolder = () => invoke<void>("open_build_folder");
 
