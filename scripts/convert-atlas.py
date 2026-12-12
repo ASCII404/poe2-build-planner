@@ -7,6 +7,7 @@ Needs Pillow (reads the game's .dds textures).
 """
 import json
 import math
+import re
 import struct
 import sys
 from pathlib import Path
@@ -47,6 +48,124 @@ def parse_psg(data: bytes):
     return version, roots, groups
 
 
+STAT_FILES = [
+    "Data/statdescriptions/atlas_stat_descriptions.csd",
+    "Data/statdescriptions/map_stat_descriptions.csd",
+    "Data/statdescriptions/endgame_map_stat_descriptions.csd",
+    "Data/statdescriptions/atlas_variant_stat_descriptions.csd",
+]
+
+
+def read_csd(path: Path):
+    """English descriptions from a game stat description file.
+
+    Returns a list of {"stats": [ids], "variants": [(conditions, text, handlers)]}.
+    """
+    raw = path.read_bytes()
+    text = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8", "replace")
+    lines = [l.strip() for l in text.splitlines()]
+    out = []
+    i = 0
+    while i < len(lines):
+        if not lines[i].startswith("description"):
+            i += 1
+            continue
+        head = lines[i + 1].split()
+        n = int(head[0])
+        ids = head[1 : 1 + n]
+        count = int(lines[i + 2].split()[0])
+        variants = []
+        for line in lines[i + 3 : i + 3 + count]:
+            m = re.match(r'^(.*?)"(.*)"(.*)$', line)
+            if not m:
+                continue
+            variants.append((m.group(1).split(), m.group(2), m.group(3).split()))
+        out.append({"stats": ids, "variants": variants})
+        i += 3 + count
+    return out
+
+
+def _matches(cond: str, v: float) -> bool:
+    if cond == "#":
+        return True
+    if cond.startswith("!"):
+        return v != float(cond[1:])
+    if "|" in cond:
+        lo, hi = cond.split("|")
+        return (lo == "#" or v >= float(lo)) and (hi == "#" or v <= float(hi))
+    return v == float(cond)
+
+
+def _apply(handler: str, v: float) -> float:
+    if handler == "negate":
+        return -v
+    if handler.startswith("divide_by_one_hundred"):
+        return v / 100
+    if handler.startswith("divide_by_ten"):
+        return v / 10
+    if handler.startswith("divide_by_one_thousand") or handler.startswith("milliseconds_to_seconds"):
+        return v / 1000
+    if handler.startswith("per_minute_to_per_second"):
+        return v / 60
+    if handler == "subtract_one":
+        return v - 1
+    if handler == "multiply_by_ten":
+        return v * 10
+    if handler == "times_twenty":
+        return v * 20
+    return v
+
+
+def _fmt(v: float, spec: str) -> str:
+    v = round(v, 2)
+    s = str(int(v)) if v == int(v) else f"{v:g}"
+    if spec == "+d" and v >= 0:
+        s = "+" + s
+    return s
+
+
+def describe(descs, stat_values: dict) -> list:
+    """Game wording for a node's stats, like the in-game tooltip."""
+    by_stat = {}
+    for d in descs:
+        for sid in d["stats"]:
+            by_stat.setdefault(sid, d)
+    lines, used = [], set()
+    for sid in stat_values:
+        if sid in used:
+            continue
+        d = by_stat.get(sid)
+        if d is None:
+            continue
+        values = [float(stat_values.get(x, 0) or 0) for x in d["stats"]]
+        used.update(d["stats"])
+        for conds, text, handlers in d["variants"]:
+            if conds and not all(_matches(c, v) for c, v in zip(conds, values)):
+                continue
+            vals = list(values)
+            j = 0
+            while j < len(handlers):
+                name = handlers[j]
+                if j + 1 < len(handlers) and handlers[j + 1].isdigit():
+                    idx = int(handlers[j + 1]) - 1
+                    if 0 <= idx < len(vals):
+                        vals[idx] = _apply(name, vals[idx])
+                    j += 2
+                else:
+                    j += 1
+
+            def sub(m):
+                idx = int(m.group(1) or 0)
+                return _fmt(vals[idx], m.group(2) or "") if idx < len(vals) else m.group(0)
+
+            out = re.sub(r"\{(\d*)(?::([^}]*))?\}", sub, text)
+            out = re.sub(r"\[([^|\]]*)\|([^\]]*)\]", r"\2", out)
+            out = re.sub(r"\[([^\]]*)\]", r"\1", out)
+            lines.extend(out.split("\\n"))
+            break
+    return lines
+
+
 def main():
     src = Path(sys.argv[1])
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parent.parent / "public" / "atlas"
@@ -60,6 +179,11 @@ def main():
     by_graph = {r["PassiveSkillGraphId"]: r for r in passives}
 
     _, roots, groups = parse_psg((files / ATLAS_PSG).read_bytes())
+    descs = []
+    for f in STAT_FILES:
+        if (files / f).exists():
+            descs += read_csd(files / f)
+    print(f"{len(descs)} stat descriptions")
 
     nodes = []
     out_groups = {}
@@ -87,6 +211,7 @@ def main():
             for i, sid in enumerate(row.get("Stats") or []):
                 value = row.get(f"Stat{i + 1}Value")
                 stat_list.append({"id": stats[sid]["Id"], "value": value})
+            text = describe(descs, {st["id"]: st["value"] for st in stat_list}) if descs else []
             sub = row.get("AtlasSubTree")
             icon = row.get("Icon_DDSFile") or None
             if icon and kind != "AtlasStart":
@@ -102,6 +227,7 @@ def main():
                 "orbit": o,
                 "icon": icon,
                 "stat_ids": stat_list,
+                "stats": text,
                 "subtree": subtrees[sub]["Id"] if sub is not None and sub < len(subtrees) else None,
                 "links": [l["id"] for l in n["links"]],
             })

@@ -114,7 +114,8 @@ export async function loadAtlas(base = "/atlas/"): Promise<AtlasData | null> {
     const res = await fetch(`${base}atlas.json`);
     if (!res.ok) return null;
     const data = (await res.json()) as AtlasData;
-    for (const n of data.nodes) n.stats = n.stat_ids.map((s) => describeStat(s.id, s.value));
+    // The game's own wording when the export had its stat descriptions.
+    for (const n of data.nodes) if (!n.stats?.length) n.stats = n.stat_ids.map((s) => describeStat(s.id, s.value));
     return data;
   } catch {
     return null;

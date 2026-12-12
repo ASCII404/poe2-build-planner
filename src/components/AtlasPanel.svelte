@@ -106,7 +106,7 @@
         onToggle={toggle}
         {onHover}
       />
-      <div class="legend">Click a passive to take or remove it · each league tree has its own points · stat wording is approximate until the game's descriptions are extracted</div>
+      <div class="legend">Click a passive to take or remove it · each league tree has its own points</div>
     </div>
   {:else}
     <p class="muted pad">Loading the Atlas tree…</p>
