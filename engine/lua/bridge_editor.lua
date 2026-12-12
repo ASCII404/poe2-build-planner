@@ -192,6 +192,7 @@ return function(ctx)
 					enabled = gem.enabled ~= false,
 					support = (gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.support) and true or false,
 					color = gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.color or nil,
+					icon = gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.icon ~= "" and gem.gemData.grantedEffect.icon or nil,
 					error = gem.errMsg and strip(gem.errMsg) or nil,
 				})
 			end
@@ -480,6 +481,8 @@ return function(ctx)
 					max_level = gem.naturalMaxLevel,
 					-- 1 strength (red), 2 dexterity (green), 3 intelligence (blue).
 					color = effect and effect.color or nil,
+					-- Game texture path; the app maps it to public/gem-art sheets.
+					icon = effect and effect.icon ~= "" and effect.icon or nil,
 					level_req = levels and levels[1] and levels[1].levelRequirement or nil,
 					description = effect and effect.description and strip(effect.description) or nil,
 					req = { str = gem.reqStr, dex = gem.reqDex, int = gem.reqInt },

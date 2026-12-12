@@ -7,6 +7,7 @@
   import { gemColor } from "../lib/gems";
   import { BELT_SLOTS, DOLL_SLOTS, impactList, rarityClass } from "../lib/overview";
   import { describeBuild } from "../lib/stats";
+  import GemIcon from "./GemIcon.svelte";
 
   interface Props {
     result: EditorResult;
@@ -103,6 +104,7 @@
       {#each skillGroups as g (g.index)}
         <div class="skill" class:main={g.index === result.editor.skills.main_group} class:off={!g.enabled}>
           <div class="sname" style="color: {gemColor(g.gems[0]?.color)}">
+            <GemIcon icon={g.gems[0]?.icon} name={g.gems[0]?.name} color={g.gems[0]?.color} size={34} />
             {#if g.index === result.editor.skills.main_group}<span class="star">★</span>{/if}
             {g.gems[0]?.name}
             <span class="lvl">{g.gems[0]?.level}/{g.gems[0]?.quality}</span>
@@ -238,7 +240,7 @@
   .skill { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.7rem; }
   .skill.main { border-color: var(--accent); }
   .skill.off { opacity: 0.5; }
-  .sname { font-weight: 600; display: flex; gap: 0.35rem; align-items: baseline; }
+  .sname { font-weight: 600; display: flex; gap: 0.45rem; align-items: center; }
   .star { color: var(--accent); }
   .lvl { margin-left: auto; color: var(--muted); font-size: 0.72rem; font-weight: 400; }
   .supports { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.35rem; }

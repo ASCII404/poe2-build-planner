@@ -5,6 +5,7 @@
   import { editor, type GemInfo, type SkillGroup } from "../lib/engine";
   import { gemColor } from "../lib/gems";
   import GemPicker from "./GemPicker.svelte";
+  import GemIcon from "./GemIcon.svelte";
 
   interface Props {
     groups: SkillGroup[];
@@ -21,6 +22,7 @@
   const activeGems = $derived(gems.filter((g) => !g.support));
   const supportGems = $derived(gems.filter((g) => g.support));
   const colorOf = $derived(new Map(gems.map((g) => [g.name, g.color])));
+  const iconOf = $derived(new Map(gems.map((g) => [g.name, g.icon])));
 
   // Selected editable group (index into `editable`).
   let sel = $state(0);
@@ -124,7 +126,7 @@
     {#each editable as g, i (i)}
       {@const first = g.gems[0]}
       <button class="group-row" class:selected={i === selIndex} class:off={!g.enabled} onclick={() => (sel = i)}>
-        <span class="gem" style="--c: {gemColor(first?.color ?? colorOf.get(first?.name ?? ''))}"></span>
+        <GemIcon icon={first?.icon ?? iconOf.get(first?.name ?? '')} name={first?.name} color={first?.color ?? colorOf.get(first?.name ?? '')} size={30} />
         <span class="gname">{title(g)}</span>
         <span class="links" title="Support gems">{#each { length: supportCount(g) } as _}<i></i>{/each}</span>
         {#if isMain(g)}<span class="star" title="Main skill: the stats show its damage">★</span>{/if}
@@ -135,7 +137,7 @@
       <div class="section">From items and passives</div>
       {#each granted as g (g.index)}
         <div class="group-row granted">
-          <span class="gem" style="--c: {gemColor(g.gems[0]?.color)}"></span>
+          <GemIcon icon={g.gems[0]?.icon} name={g.gems[0]?.name} color={g.gems[0]?.color} size={30} />
           <span class="gname">{g.display || g.gems.map((x) => x.name).join(", ")}</span>
           <button
             class="star-btn"
@@ -151,7 +153,7 @@
   <section class="detail">
     {#if group}
       <header class="head">
-        <span class="gem big" style="--c: {gemColor(group.gems[0]?.color)}"></span>
+        <GemIcon icon={group.gems[0]?.icon ?? iconOf.get(group.gems[0]?.name ?? "")} name={group.gems[0]?.name} color={group.gems[0]?.color} size={44} />
         <h2>{title(group)}</h2>
         <span class="spacer"></span>
         <button class="main-btn" class:on={isMain(group)} onclick={() => commit(clone(), pobIndex(group))} disabled={busy || isMain(group)}>
@@ -168,7 +170,7 @@
         <div class="gem-head"><span></span><span>Gem</span><span>Level</span><span>Quality</span><span>On</span><span></span></div>
         {#each group.gems as gem, j (j)}
           <div class="gem-row" class:support={gem.support} class:disabled={!gem.enabled} class:bad={gem.error}>
-            <span class="gem" class:round={gem.support} style="--c: {gemColor(gem.color ?? colorOf.get(gem.name))}"></span>
+            <GemIcon icon={gem.icon ?? iconOf.get(gem.name)} name={gem.name} color={gem.color ?? colorOf.get(gem.name)} support={gem.support} size={28} />
             <span class="gem-name">
               <span style="color: {gemColor(gem.color ?? colorOf.get(gem.name))}">{gem.name}</span>
               {#if gem.error}<span class="err">{gem.error}</span>{/if}
@@ -225,12 +227,6 @@
   .star { color: var(--accent); }
   .star-btn { background: none; border: 0; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 0 0.2rem; }
   .star-btn.on { color: var(--accent); }
-  .gem {
-    flex: none; width: 0.7rem; height: 0.7rem; transform: rotate(45deg); border-radius: 2px;
-    background: var(--c); box-shadow: 0 0 6px var(--c);
-  }
-  .gem.round { transform: none; border-radius: 50%; width: 0.6rem; height: 0.6rem; }
-  .gem.big { width: 1rem; height: 1rem; }
 
   .detail { padding: 1.1rem 1.4rem; overflow: auto; }
   .head { display: flex; align-items: center; gap: 0.6rem; }
@@ -242,7 +238,7 @@
 
   .gem-list { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .gem-head, .gem-row {
-    display: grid; grid-template-columns: 1.2rem minmax(0, 1fr) 4.2rem 4.2rem 3rem 2rem;
+    display: grid; grid-template-columns: 28px minmax(0, 1fr) 4.2rem 4.2rem 3rem 2rem;
     align-items: center; gap: 0.6rem; padding: 0.45rem 0.8rem;
   }
   .gem-head { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: var(--panel); }
