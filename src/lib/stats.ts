@@ -56,3 +56,25 @@ export function sidebarGroups(lines: SidebarLine[]): SidebarLine[][] {
 }
 
 export type { CalcResult };
+
+// Stats where a smaller number is better.
+const LOWER_IS_BETTER = new Set<string>([]);
+
+/** Signed change per stat between two results, e.g. { Life: { text: "+12", good: true } }. */
+export function statDeltas(
+  before: Record<string, number>,
+  after: Record<string, number>,
+): Record<string, { text: string; good: boolean }> {
+  const out: Record<string, { text: string; good: boolean }> = {};
+  for (const key of Object.keys(after)) {
+    const a = before[key] ?? 0;
+    const b = after[key];
+    const d = b - a;
+    if (!Number.isFinite(d) || Math.abs(d) < 0.05) continue;
+    const abs = Math.abs(d);
+    const mag = abs >= 1e6 ? `${(abs / 1e6).toFixed(2)}M` : abs >= 1e4 ? `${(abs / 1e3).toFixed(1)}k` : abs >= 10 ? Math.round(abs).toLocaleString("en-US") : abs.toFixed(1);
+    const up = d > 0;
+    out[key] = { text: `${up ? "+" : "−"}${mag}`, good: LOWER_IS_BETTER.has(key) ? !up : up };
+  }
+  return out;
+}

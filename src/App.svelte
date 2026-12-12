@@ -1,129 +1,415 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import {
+    editor,
     engineStatus,
     exportPobCode,
     loadPobCode,
     onEngineStatus,
     restartEngine,
-    type CalcResult,
+    type EditorResult,
     type EngineStatus,
+    type GemInfo,
+    type NodePreview,
+    type SkillGroup,
+    type TreeNode,
   } from "./lib/engine";
-  import { describeBuild, keyStats, sidebarGroups } from "./lib/stats";
+  import { prepareTree, searchNodes, type PreparedTree } from "./lib/tree";
+  import { describeBuild } from "./lib/stats";
+  import TreeView from "./components/TreeView.svelte";
+  import SkillsPanel from "./components/SkillsPanel.svelte";
+  import ItemsPanel from "./components/ItemsPanel.svelte";
+  import StatsPanel from "./components/StatsPanel.svelte";
 
   let status = $state<EngineStatus>({ state: "starting" });
-  let code = $state("");
+  let tree = $state.raw<PreparedTree | null>(null);
+  let result = $state.raw<EditorResult | null>(null);
+  let previous = $state.raw<EditorResult | null>(null);
+  let gems = $state.raw<GemInfo[]>([]);
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let result = $state<CalcResult | null>(null);
+  let tab = $state<"tree" | "skills" | "items">("tree");
+  let showAscendancy = $state(false);
+  let search = $state("");
+  let importOpen = $state(false);
+  let importCode = $state("");
   let copied = $state(false);
 
-  const ready = $derived(status.state === "ready");
-  const headline = $derived(result ? keyStats(result.stats) : []);
-  const groups = $derived(result ? sidebarGroups(result.sidebar) : []);
+  // Hover tooltip and the path it would allocate.
+  let hover = $state<{ node: TreeNode; x: number; y: number } | null>(null);
+  let preview = $state.raw<NodePreview | null>(null);
+  let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  let attrMenu = $state<{ node: TreeNode; x: number; y: number } | null>(null);
+
+  const ed = $derived(result?.editor ?? null);
+  const allocated = $derived(new Set(ed?.tree.allocated ?? []));
+  const currentClass = $derived(tree?.data.classes.find((c) => c.id === ed?.tree.class_id) ?? null);
+  const ascName = $derived(ed?.tree.ascendancy ?? null);
+  const ascView = $derived(tree && ascName ? tree.ascendancies.get(ascName) ?? null : null);
+  const viewNodes = $derived(showAscendancy && ascView ? ascView.nodes : tree?.main ?? []);
+  const viewEdges = $derived(showAscendancy && ascView ? ascView.edges : tree?.mainEdges ?? []);
+  const highlight = $derived(searchNodes(viewNodes, search));
+  const pathSet = $derived(new Set(preview && !preview.allocated && hover && preview.id === hover.node.id ? preview.path : []));
+  const attributeName = (id: number) => {
+    const a = ed?.tree.attributes;
+    return a && !Array.isArray(a) ? a[String(id)] : undefined;
+  };
 
   onMount(() => {
     let unlisten: (() => void) | undefined;
-    onEngineStatus((s) => (status = s)).then((u) => (unlisten = u));
-    engineStatus().then((s) => (status = s));
+    onEngineStatus((s) => {
+      status = s;
+      if (s.state === "ready") start();
+    }).then((u) => (unlisten = u));
+    engineStatus().then((s) => {
+      status = s;
+      if (s.state === "ready") start();
+    });
     return () => unlisten?.();
   });
 
-  async function calculate() {
+  let started = false;
+  async function start() {
+    if (started) return;
+    started = true;
+    await run(async () => {
+      const state = await editor.getState();
+      await ensureTree(state);
+      setResult(state, false);
+      gems = (await editor.listGems()).gems;
+    });
+  }
+
+  async function ensureTree(state: EditorResult) {
+    if (!tree || tree.data.tree_version !== state.build.tree_version) {
+      tree = prepareTree(await editor.getTree());
+    }
+  }
+
+  function setResult(next: EditorResult, keepPrevious = true) {
+    previous = keepPrevious ? result : null;
+    result = next;
+  }
+
+  async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
     busy = true;
     error = null;
     try {
-      result = await loadPobCode(code);
+      return await fn();
     } catch (e) {
       error = String(e);
+      return undefined;
     } finally {
       busy = false;
     }
   }
 
-  async function copyExport() {
-    try {
-      const out = await exportPobCode();
-      await navigator.clipboard.writeText(out);
-      copied = true;
-      setTimeout(() => (copied = false), 1500);
-    } catch (e) {
-      error = String(e);
+  const apply = (p: () => Promise<EditorResult>) =>
+    run(async () => {
+      setResult(await p());
+      return true;
+    });
+
+  // --- Tree -----------------------------------------------------------------
+
+  function toggle(node: TreeNode) {
+    if (busy) return;
+    if (node.type === "ClassStart" || node.type === "AscendClassStart") return;
+    attrMenu = null;
+    apply(() => editor.toggleNode(node.id)).then(() => {
+      // Refresh the tooltip for the node under the pointer.
+      if (hover) requestPreview(hover.node);
+    });
+  }
+
+  function requestPreview(node: TreeNode) {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(async () => {
+      try {
+        const p = await editor.previewNode(node.id);
+        if (hover?.node.id === p.id) preview = p;
+      } catch {
+        // Hover previews are best effort.
+      }
+    }, 120);
+  }
+
+  function onHover(node: TreeNode | null, x: number, y: number) {
+    if (!node) {
+      hover = null;
+      preview = null;
+      clearTimeout(previewTimer);
+      return;
+    }
+    const changed = hover?.node.id !== node.id;
+    hover = { node, x, y };
+    if (changed) {
+      preview = null;
+      requestPreview(node);
     }
   }
+
+  function onContext(node: TreeNode, x: number, y: number) {
+    if (node.attribute && node.options?.length) attrMenu = { node, x, y };
+  }
+
+  function chooseAttribute(index: number) {
+    if (!attrMenu) return;
+    const id = attrMenu.node.id;
+    attrMenu = null;
+    apply(() => editor.setAttribute(id, index));
+  }
+
+  // --- Character --------------------------------------------------------------
+
+  function setClass(e: Event) {
+    const id = Number((e.currentTarget as HTMLSelectElement).value);
+    if ((ed?.tree.allocated.length ?? 0) > 1 && !confirm("Change class? Passives that don't connect to the new class's start will be removed.")) {
+      (e.currentTarget as HTMLSelectElement).value = String(ed?.tree.class_id);
+      return;
+    }
+    apply(() => editor.setClass(id));
+  }
+
+  function setAscendancy(e: Event) {
+    const id = Number((e.currentTarget as HTMLSelectElement).value);
+    apply(() => editor.setAscendancy(id)).then(() => {
+      if (id) showAscendancy = true;
+    });
+  }
+
+  function setLevel(e: Event) {
+    const v = parseInt((e.currentTarget as HTMLInputElement).value, 10);
+    if (Number.isFinite(v)) apply(() => editor.setLevel(Math.min(100, Math.max(1, v))));
+  }
+
+  // --- Import / export ----------------------------------------------------------
+
+  async function importBuild() {
+    await run(async () => {
+      await loadPobCode(importCode);
+      const state = await editor.getState();
+      await ensureTree(state);
+      setResult(state, false);
+      importOpen = false;
+      importCode = "";
+      showAscendancy = false;
+    });
+  }
+
+  function newBuild() {
+    if (!confirm("Start a new empty build? Unsaved changes to this one are lost.")) return;
+    run(async () => {
+      const state = await editor.newBuild();
+      await ensureTree(state);
+      setResult(state, false);
+      showAscendancy = false;
+    });
+  }
+
+  async function copyCode() {
+    await run(async () => {
+      await navigator.clipboard.writeText(await exportPobCode());
+      copied = true;
+      setTimeout(() => (copied = false), 1500);
+    });
+  }
+
+  // --- Skills and items ------------------------------------------------------------
+
+  const setSkills = (groups: SkillGroup[], main: number) => apply(() => editor.setSkills(groups, main));
+  const equip = async (args: { text?: string; unique?: string; slot?: string }) => (await apply(() => editor.equipItem(args))) === true;
+  const unequip = (slot: string) => apply(() => editor.unequipItem(slot));
+  const searchUniques = async (q: string, slot?: string) => {
+    try {
+      return (await editor.searchUniques(q, slot)).items;
+    } catch {
+      return [];
+    }
+  };
 </script>
 
 <div class="shell">
   <header>
     <h1>PoE2 Build Planner</h1>
-    <div class="engine" data-state={status.state}>
-      {#if status.state === "starting"}
-        <span class="dot"></span> Starting the Path of Building engine…
-      {:else if status.state === "ready"}
-        <span class="dot"></span> Engine ready · PoB2 {status.pob_version}
-      {:else}
-        <span class="dot"></span> Engine failed
-        <button class="link" onclick={() => restartEngine()}>Retry</button>
-      {/if}
+    {#if ed && tree}
+      <div class="character">
+        <select value={String(ed.tree.class_id)} onchange={setClass} disabled={busy} aria-label="Class">
+          {#each tree.data.classes as c (c.id)}<option value={String(c.id)}>{c.name}</option>{/each}
+        </select>
+        <select value={String(ed.tree.ascendancy_id ?? 0)} onchange={setAscendancy} disabled={busy} aria-label="Ascendancy">
+          <option value="0">No ascendancy</option>
+          {#each currentClass?.ascendancies ?? [] as a (a.id)}<option value={String(a.id)}>{a.name}</option>{/each}
+        </select>
+        <label class="inline">Level <input type="number" min="1" max="100" value={ed.level} onchange={setLevel} disabled={busy} /></label>
+        <span class="points" title="Passive points used / available (from Path of Building)">
+          Passives <b>{ed.tree.points.used}{ed.tree.points.max ? ` / ${ed.tree.points.max}` : ""}</b>
+          · Ascendancy <b>{ed.tree.points.ascendancy_used} / {ed.tree.points.ascendancy_max}</b>
+        </span>
+      </div>
+    {/if}
+    <span class="spacer"></span>
+    <div class="actions">
+      <button onclick={() => (importOpen = !importOpen)} disabled={status.state !== "ready"}>Import code</button>
+      <button onclick={copyCode} disabled={!result || busy}>{copied ? "Copied" : "Copy PoB code"}</button>
+      <button onclick={newBuild} disabled={status.state !== "ready" || busy}>New build</button>
+    </div>
+    <div class="engine" data-state={status.state} title={status.state === "ready" ? `Path of Building 2 ${status.pob_version}` : ""}>
+      <span class="dot"></span>
+      {#if status.state === "starting"}Starting engine…{:else if status.state === "ready"}{busy ? "Calculating…" : "Engine ready"}{:else}Engine failed <button class="link" onclick={() => { started = false; restartEngine(); }}>Retry</button>{/if}
     </div>
   </header>
 
-  <main>
-    {#if status.state === "failed"}
-      <pre class="error">{status.error}</pre>
-    {/if}
+  {#if status.state === "failed"}
+    <pre class="banner error">{status.error}</pre>
+  {/if}
+  {#if error}
+    <div class="banner error">{error} <button class="link" onclick={() => (error = null)}>Dismiss</button></div>
+  {/if}
+  {#if importOpen}
+    <div class="banner import">
+      <textarea rows="3" bind:value={importCode} placeholder="Paste a build code from Path of Building 2 (Import/Export Build › Generate › Copy)" spellcheck="false"></textarea>
+      <div>
+        <button class="primary" onclick={importBuild} disabled={busy || !importCode.trim()}>Load build</button>
+        <button onclick={() => (importOpen = false)}>Cancel</button>
+      </div>
+    </div>
+  {/if}
 
-    <section class="import">
-      <label for="code">Path of Building code</label>
-      <textarea
-        id="code"
-        bind:value={code}
-        placeholder="Paste a build code from Path of Building 2 (Import/Export Build › Generate › Copy)"
-        spellcheck="false"
-        rows="4"
-      ></textarea>
-      <div class="actions">
-        <button class="primary" onclick={calculate} disabled={!ready || busy || !code.trim()}>
-          {busy ? "Calculating…" : "Calculate"}
-        </button>
-        {#if result}
-          <button onclick={copyExport}>{copied ? "Copied" : "Copy PoB code"}</button>
+  <div class="body">
+    <section class="workspace">
+      <nav class="tabs">
+        <button class:active={tab === "tree"} onclick={() => (tab = "tree")}>Passive tree</button>
+        <button class:active={tab === "skills"} onclick={() => (tab = "skills")}>Skills</button>
+        <button class:active={tab === "items"} onclick={() => (tab = "items")}>Items</button>
+        {#if result}<span class="summary">{describeBuild(result.build)}</span>{/if}
+      </nav>
+
+      <div class="panel" class:hidden={tab !== "tree"}>
+        {#if tree}
+          <div class="tree-tools">
+            <input placeholder="Search passives (e.g. life, fire)" bind:value={search} />
+            {#if search.trim().length >= 2}<span class="muted">{highlight.size} found</span>{/if}
+            <span class="spacer"></span>
+            <button class:active={!showAscendancy} onclick={() => (showAscendancy = false)}>Main tree</button>
+            <button class:active={showAscendancy} onclick={() => (showAscendancy = true)} disabled={!ascView} title={ascView ? "" : "Pick an ascendancy first"}>
+              {ascName ?? "Ascendancy"}
+            </button>
+          </div>
+          <div class="tree-area">
+            <TreeView
+              nodes={viewNodes}
+              edges={viewEdges}
+              {allocated}
+              {highlight}
+              path={pathSet}
+              fitKey={showAscendancy ? `asc:${ascName}` : "main"}
+              onToggle={toggle}
+              {onHover}
+              {onContext}
+            />
+            <div class="legend">Click a passive to allocate or remove it · drag to move · scroll to zoom · right-click "+5 to any Attribute" to choose one</div>
+          </div>
+        {:else}
+          <p class="muted pad">Loading the passive tree…</p>
         {/if}
       </div>
-      {#if error}
-        <p class="error">{error}</p>
-      {/if}
+
+      <div class="panel" class:hidden={tab !== "skills"}>
+        {#if ed}
+          <SkillsPanel groups={ed.skills.groups} mainGroup={ed.skills.main_group} {gems} {busy} onChange={setSkills} />
+        {/if}
+      </div>
+
+      <div class="panel" class:hidden={tab !== "items"}>
+        {#if ed}
+          <ItemsPanel slots={ed.items.slots} {busy} onEquip={equip} onUnequip={unequip} {searchUniques} />
+        {/if}
+      </div>
     </section>
 
-    {#if result}
-      <section class="result">
-        <h2>{describeBuild(result.build)}</h2>
-        <div class="tiles">
-          {#each headline as s (s.key)}
-            <div class="tile" data-tone={s.tone}>
-              <div class="value">{s.value}</div>
-              <div class="label">{s.label}</div>
-            </div>
-          {/each}
-        </div>
-
-        <h3>All stats (as Path of Building shows them)</h3>
-        <div class="sidebar">
-          {#each groups as group, i (i)}
-            <dl>
-              {#each group as line, j (j)}
-                <dt>{line.label}</dt>
-                <dd>{line.value ?? ""}</dd>
-              {/each}
-            </dl>
-          {/each}
-        </div>
-      </section>
-    {/if}
-  </main>
+    <StatsPanel {result} {previous} />
+  </div>
 
   <footer>
     This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
     Calculations by Path of Building Community (PoE2), MIT licence.
   </footer>
 </div>
+
+{#if hover && tab === "tree"}
+  <div class="tooltip" style="left: {Math.min(hover.x + 16, window.innerWidth - 340)}px; top: {Math.min(hover.y + 16, window.innerHeight - 260)}px">
+    <div class="tt-name">{attributeName(hover.node.id) ? `${hover.node.name} (${attributeName(hover.node.id)})` : hover.node.name}</div>
+    <div class="tt-type">{hover.node.type === "Normal" ? "" : hover.node.type}{hover.node.ascendancy ? ` · ${hover.node.ascendancy}` : ""}</div>
+    {#each hover.node.stats as s, i (i)}<div class="tt-stat">{s}</div>{/each}
+    {#if preview && preview.id === hover.node.id}
+      {#if !preview.reachable}
+        <div class="tt-note">Not connected to your tree yet.</div>
+      {:else if preview.changes.length}
+        <div class="tt-changes">
+          {#each preview.changes as c, i (i)}<div class={i === 0 ? "tt-head" : c.startsWith("-") ? "neg" : "pos"}>{c}</div>{/each}
+        </div>
+      {:else if preview.path.length}
+        <div class="tt-note">No change to the main stats.</div>
+      {/if}
+      {#if !preview.allocated && preview.path.length > 1}<div class="tt-note">{preview.path.length} points to get here.</div>{/if}
+    {/if}
+  </div>
+{/if}
+
+{#if attrMenu}
+  <div class="attr-menu" style="left: {attrMenu.x}px; top: {attrMenu.y}px">
+    {#each attrMenu.node.options ?? [] as opt, i (i)}
+      <button onclick={() => chooseAttribute(i + 1)}>{opt}</button>
+    {/each}
+    <button onclick={() => (attrMenu = null)}>Cancel</button>
+  </div>
+{/if}
+
+<style>
+  .shell { height: 100vh; display: flex; flex-direction: column; }
+  header { flex-wrap: wrap; }
+  .character { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .character select, .character input {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.4rem; font: inherit;
+  }
+  .character input { width: 4rem; }
+  .inline { display: flex; align-items: center; gap: 0.3rem; margin: 0; text-transform: none; letter-spacing: 0; font-size: 0.9rem; font-weight: 400; color: var(--muted); }
+  .points { color: var(--muted); font-size: 0.85rem; }
+  .points b { color: var(--text); }
+  .spacer { flex: 1; }
+  .actions { display: flex; gap: 0.4rem; }
+  .banner { margin: 0.6rem 1rem 0; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+  .banner.error { border-color: var(--bad); color: var(--bad); white-space: pre-wrap; font-size: 0.85rem; }
+  .banner.import { display: flex; gap: 0.6rem; align-items: flex-start; }
+  .banner.import textarea { flex: 1; }
+  .banner.import div { display: flex; flex-direction: column; gap: 0.4rem; }
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 330px; }
+  .workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: none; border: none; padding: 0; margin: 0; border-radius: 0; }
+  .tabs { display: flex; gap: 0.25rem; padding: 0.5rem 1rem 0; border-bottom: 1px solid var(--line); align-items: flex-end; }
+  .tabs button { border-radius: 6px 6px 0 0; border-bottom: none; background: transparent; color: var(--muted); }
+  .tabs button.active { background: var(--panel); color: var(--text); border-color: var(--line); }
+  .summary { margin-left: auto; color: var(--muted); font-size: 0.85rem; padding-bottom: 0.4rem; }
+  .panel { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+  .panel.hidden { display: none; }
+  .tree-tools { display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 1rem; }
+  .tree-tools input { width: 260px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font: inherit; }
+  .tree-tools button.active { border-color: var(--accent); color: var(--accent); }
+  .tree-area { flex: 1; position: relative; min-height: 0; }
+  .legend { position: absolute; left: 0.8rem; bottom: 0.6rem; color: var(--muted); font-size: 0.75rem; pointer-events: none; }
+  .muted { color: var(--muted); font-size: 0.85rem; }
+  .pad { padding: 1rem; }
+  .tooltip {
+    position: fixed; z-index: 10; width: 320px; pointer-events: none;
+    background: rgba(18, 16, 12, 0.96); border: 1px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.75rem; font-size: 0.82rem;
+  }
+  .tt-name { font-weight: 600; color: var(--accent); }
+  .tt-type { color: var(--muted); font-size: 0.75rem; margin-bottom: 0.3rem; }
+  .tt-stat { color: #9db0d8; }
+  .tt-changes { margin-top: 0.45rem; border-top: 1px solid var(--line); padding-top: 0.35rem; }
+  .tt-head { color: var(--muted); }
+  .pos { color: var(--good); }
+  .neg { color: var(--bad); }
+  .tt-note { color: var(--muted); margin-top: 0.35rem; font-size: 0.78rem; }
+  .attr-menu { position: fixed; z-index: 11; display: flex; flex-direction: column; gap: 0.2rem; background: var(--panel); border: 1px solid var(--accent); border-radius: 6px; padding: 0.4rem; }
+</style>

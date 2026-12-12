@@ -13,10 +13,10 @@
     "windows": [
       {
         "title": "PoE2 Build Planner",
-        "width": 1100,
-        "height": 780,
-        "minWidth": 720,
-        "minHeight": 520
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1000,
+        "minHeight": 640
       }
     ],
     "security": {

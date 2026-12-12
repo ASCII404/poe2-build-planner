@@ -19,7 +19,8 @@
     "engine:fixture": "cargo run -q -p pob-engine --features host --bin pob-engine-host -- --bridge engine/tests/make_fixture.lua --pob engine/pob2 --lua-dir engine/lua"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.13.0"
+    "@tauri-apps/api": "^2.13.0",
+    "pixi.js": "^8.23.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

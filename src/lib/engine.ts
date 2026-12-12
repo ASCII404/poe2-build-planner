@@ -35,3 +35,131 @@ export const exportPobCode = () => invoke<string>("export_pob_code");
 
 export const onEngineStatus = (cb: (s: EngineStatus) => void): Promise<UnlistenFn> =>
   listen<EngineStatus>("engine-status", (e) => cb(e.payload));
+
+// ---------------------------------------------------------------------------
+// Build editor (engine/lua/bridge_editor.lua)
+// ---------------------------------------------------------------------------
+
+export interface TreeNode {
+  id: number;
+  x: number;
+  y: number;
+  name?: string;
+  type: "Normal" | "Notable" | "Keystone" | "Socket" | "ClassStart" | "AscendClassStart" | string;
+  stats: string[];
+  ascendancy?: string;
+  group?: number;
+  orbit?: number;
+  attribute?: boolean;
+  options?: string[];
+  links: number[];
+}
+
+export interface TreeClass {
+  id: number;
+  name: string;
+  start_node: number;
+  ascendancies: { id: number; name: string; start_node?: number }[];
+}
+
+export interface TreeData {
+  tree_version: string;
+  nodes: TreeNode[];
+  groups: Record<string, { x: number; y: number }>;
+  orbit_radii: number[];
+  classes: TreeClass[];
+}
+
+export interface Gem {
+  name: string;
+  level: number;
+  quality: number;
+  enabled: boolean;
+  support?: boolean;
+  error?: string;
+}
+
+export interface SkillGroup {
+  index?: number;
+  label?: string;
+  enabled: boolean;
+  source?: boolean;
+  display?: string;
+  gems: Gem[];
+}
+
+export interface ItemInfo {
+  id: number;
+  name: string;
+  base: string;
+  rarity: string;
+  lines: { text: string; kind: string }[];
+  raw: string;
+}
+
+export interface EditorState {
+  level: number;
+  tree: {
+    class_id: number;
+    class: string;
+    ascendancy_id?: number;
+    ascendancy?: string;
+    allocated: number[];
+    attributes: Record<string, string> | [];
+    points: { used: number; max?: number; ascendancy_used: number; ascendancy_max: number };
+  };
+  skills: { groups: SkillGroup[]; main_group: number };
+  items: { slots: { slot: string; item?: ItemInfo }[] };
+}
+
+export interface EditorResult extends CalcResult {
+  editor: EditorState;
+}
+
+export interface NodePreview {
+  id: number;
+  name?: string;
+  type: string;
+  stats: string[];
+  allocated: boolean;
+  reachable: boolean;
+  path: number[];
+  changes: string[];
+}
+
+export interface GemInfo {
+  id: string;
+  name: string;
+  support: boolean;
+  tags?: string;
+  type?: string;
+  max_level?: number;
+}
+
+export interface UniqueInfo {
+  name: string;
+  base: string;
+  type?: string;
+  slot?: string;
+}
+
+const call = <T>(cmd: string, args: Record<string, unknown> = {}) => invoke<T>("engine_call", { cmd, args });
+
+export const editor = {
+  getTree: () => call<TreeData>("get_tree"),
+  getState: () => call<EditorResult>("get_state"),
+  newBuild: () => call<EditorResult>("new_build"),
+  setLevel: (level: number) => call<EditorResult>("set_level", { level }),
+  setClass: (class_id: number) => call<EditorResult>("set_class", { class_id }),
+  setAscendancy: (ascendancy_id: number) => call<EditorResult>("set_ascendancy", { ascendancy_id }),
+  toggleNode: (node: number) => call<EditorResult>("toggle_node", { node }),
+  setAttribute: (node: number, index: number) => call<EditorResult>("set_attribute", { node, index }),
+  resetTree: () => call<EditorResult>("reset_tree"),
+  previewNode: (node: number) => call<NodePreview>("preview_node", { node }),
+  listGems: () => call<{ gems: GemInfo[] }>("list_gems"),
+  setSkills: (groups: SkillGroup[], main_group: number) => call<EditorResult>("set_skills", { groups, main_group }),
+  equipItem: (args: { text?: string; unique?: string; slot?: string }) => call<EditorResult>("equip_item", args),
+  unequipItem: (slot: string) => call<EditorResult>("unequip_item", { slot }),
+  searchUniques: (query: string, slot?: string) =>
+    call<{ items: UniqueInfo[] }>("search_uniques", { query, slot, limit: 40 }),
+};

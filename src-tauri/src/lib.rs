@@ -119,6 +119,24 @@ async fn load_pob_code(state: State<'_, AppState>, code: String) -> Result<CalcR
     .await
 }
 
+/// Runs a build-editor command on the engine (get_tree, toggle_node,
+/// set_skills, equip_item, ...). See engine/README.md for the list.
+#[tauri::command]
+async fn engine_call(
+    state: State<'_, AppState>,
+    cmd: String,
+    args: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    if !pob_engine::is_editing_command(&cmd) && !pob_engine::is_reading_command(&cmd) {
+        return Err(format!("unknown engine command: {cmd}"));
+    }
+    let args = args.unwrap_or_else(|| serde_json::json!({}));
+    with_engine(state, move |svc| {
+        svc.call(&cmd, args).map_err(|e| e.to_string())
+    })
+    .await
+}
+
 /// Exports the loaded build as a PoB code.
 #[tauri::command]
 async fn export_pob_code(state: State<'_, AppState>) -> Result<String, String> {
@@ -145,7 +163,8 @@ pub fn run() {
             engine_status,
             restart_engine,
             load_pob_code,
-            export_pob_code
+            export_pob_code,
+            engine_call
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

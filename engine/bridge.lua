@@ -296,6 +296,13 @@ function commands.new_build()
 	return calcResult()
 end
 
+-- Build editor commands (tree, class, gems, items): engine/lua/bridge_editor.lua
+require("bridge_editor")({
+	commands = commands,
+	build = function() return build end,
+	calcResult = calcResult,
+})
+
 ---------------------------------------------------------------------------
 -- Main loop
 ---------------------------------------------------------------------------

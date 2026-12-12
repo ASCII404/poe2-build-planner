@@ -98,6 +98,23 @@ impl EngineService {
         Ok(result)
     }
 
+    /// Sends any bridge command (see engine/README.md) and returns its raw
+    /// JSON result. Editing commands change the build, so afterwards the
+    /// service keeps a PoB-code snapshot to restore after a crash.
+    pub fn call(
+        &mut self,
+        cmd: &str,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value, EngineError> {
+        let result = self.with_engine(|e| e.request(cmd, body.clone(), REQUEST_TIMEOUT))?;
+        if is_editing_command(cmd) {
+            if let Ok(snapshot) = self.with_engine(|e| e.export_pob_code(REQUEST_TIMEOUT)) {
+                self.loaded_code = Some(snapshot.pob_code);
+            }
+        }
+        Ok(result)
+    }
+
     /// Recalculates the loaded build.
     pub fn calculate(&mut self) -> Result<CalcResult, EngineError> {
         self.with_engine(|e| e.calculate(REQUEST_TIMEOUT))
@@ -122,6 +139,38 @@ impl EngineService {
             e.quit();
         }
     }
+}
+
+/// Commands that change the build (as opposed to reading it).
+pub fn is_editing_command(cmd: &str) -> bool {
+    matches!(
+        cmd,
+        "new_build"
+            | "set_level"
+            | "set_class"
+            | "set_ascendancy"
+            | "toggle_node"
+            | "set_attribute"
+            | "reset_tree"
+            | "set_skills"
+            | "set_main_skill"
+            | "equip_item"
+            | "unequip_item"
+    )
+}
+
+/// Commands that only read the build.
+pub fn is_reading_command(cmd: &str) -> bool {
+    matches!(
+        cmd,
+        "ping"
+            | "calculate"
+            | "get_tree"
+            | "get_state"
+            | "preview_node"
+            | "list_gems"
+            | "search_uniques"
+    )
 }
 
 impl Drop for EngineService {

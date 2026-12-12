@@ -36,3 +36,15 @@ describe("sidebarGroups", () => {
     expect(g.map((x) => x.map((l) => l.label))).toEqual([["A"], ["B", "C"]]);
   });
 });
+
+import { statDeltas } from "./stats";
+
+describe("statDeltas", () => {
+  it("reports signed changes and ignores noise", () => {
+    const d = statDeltas({ Life: 100, FireResist: -20, TotalDPS: 5000 }, { Life: 112, FireResist: -30, TotalDPS: 5000.01, Mana: 40 });
+    expect(d.Life).toEqual({ text: "+12", good: true });
+    expect(d.FireResist).toEqual({ text: "−10", good: false });
+    expect(d.TotalDPS).toBeUndefined();
+    expect(d.Mana.text).toBe("+40");
+  });
+});

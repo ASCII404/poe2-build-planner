@@ -6,7 +6,16 @@ A Path of Exile 2 build planner that runs beside the game, notices changes to yo
 
 ## Status
 
-First slice of the desktop app: paste a Path of Building 2 code and see the stats, calculated locally by the real PoB2 engine. The full design is in [docs/SPEC.md](docs/SPEC.md).
+The desktop app is a build editor with live stats, calculated locally by the real Path of Building 2 engine:
+
+- **Passive tree** (WebGL): click to allocate or remove passives (the shortest path is taken, like PoB), hover to see the path and what it would change, search, and a separate view for your ascendancy. Right-click "+5 to any Attribute" nodes to pick Strength, Dexterity or Intelligence.
+- **Class, ascendancy and level** in the top bar, with passive and ascendancy points used.
+- **Skills**: add skill gems and supports (with name suggestions), set level and quality, pick the main skill.
+- **Items**: paste an item's text (in game: hover it and press Ctrl+C) into a slot, or pick a unique.
+- **Stats** always on the right, with the change from your last edit next to each headline number.
+- **Import / export** PoB codes.
+
+The full design is in [docs/SPEC.md](docs/SPEC.md).
 
 ## Run it on Windows (VS Code)
 
@@ -43,7 +52,7 @@ npm run dev
 
 Or in VS Code: **Terminal › Run Task… › Run app (npm run dev)**.
 
-The window opens and the header shows "Engine ready · PoB2 0.25.0" after a few seconds. In Path of Building 2, open a build, go to **Import/Export Build › Generate**, copy the code, paste it into the app and press **Calculate**. To try it without PoB, paste the contents of `engine/tests/fixtures/fireball-sorceress.pob`.
+The window opens and the header shows "Engine ready" after a few seconds, with an empty build. Pick a class and start clicking passives, or press **Import code** and paste a build code from Path of Building 2 (**Import/Export Build › Generate**). To try an import without PoB, paste the contents of `engine/tests/fixtures/fireball-sorceress.pob`.
 
 Changes to the UI (`src/`) reload instantly. Changes to Rust code rebuild and restart the app automatically.
 
@@ -57,7 +66,7 @@ Open the **Run and Debug** panel and start **Debug app (Windows)**. It starts th
 npm test
 ```
 
-Or **Terminal › Run Task… › Test everything**. `npm run test:engine` starts the real PoB2 engine and checks the stats it returns; `npm run test:ui` runs the UI unit tests.
+Or **Terminal › Run Task… › Test everything**. `npm run test:engine` starts the real PoB2 engine and checks the stats it returns, including a full edit session (class, passives, ascendancy, gems, items); `npm run test:ui` runs the UI unit tests.
 
 ### Troubleshooting
 
@@ -69,11 +78,11 @@ Or **Terminal › Run Task… › Test everything**. `npm run test:engine` start
 ## How it fits together
 
 ```
-src/                Svelte + TypeScript UI
+src/                Svelte + TypeScript UI (components/: tree, skills, items, stats)
 src-tauri/          Tauri 2 desktop app (Rust); owns the engine process
 crates/engine/      pob-engine: client library + the pob-engine-host executable
 engine/bridge.lua   Runs PoB2 headless; JSON lines over stdin/stdout
-engine/lua/         Small Lua stand-ins for PoB's native modules
+engine/lua/         Build-editor commands, and small stand-ins for PoB's native modules
 engine/pob2.json    The pinned PoB2 version (engine/pob2 is downloaded, not committed)
 engine/tests/       Test fixture and the script that generates it
 ```

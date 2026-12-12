@@ -1,0 +1,646 @@
+-- Build editor commands for bridge.lua: passive tree, class and ascendancy,
+-- skill gems and items. Each change returns the new editor state plus fresh
+-- stats, so the app can update everything from one answer.
+--
+-- Loaded by bridge.lua with require("bridge_editor")(ctx).
+
+local t_insert = table.insert
+
+-- Slots shown in the editor, in display order.
+local GEAR_SLOTS = {
+	"Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots",
+	"Amulet", "Ring 1", "Ring 2", "Belt",
+	"Charm 1", "Charm 2", "Charm 3", "Flask 1", "Flask 2",
+	"Weapon 1 Swap", "Weapon 2 Swap",
+}
+
+local function fail(msg)
+	error({ msg = msg })
+end
+
+local function strip(s)
+	return s and StripEscapes(tostring(s)) or nil
+end
+
+return function(ctx)
+	local commands = ctx.commands
+	local getBuild = ctx.build
+	local calcResult = ctx.calcResult
+
+	local function requireBuild()
+		local build = getBuild()
+		if not build or not build.spec then
+			fail("no build loaded; send load_build or new_build first")
+		end
+		return build
+	end
+
+	-- Runs PoB's frame loop so it rebuilds and recalculates after a change.
+	local function recalc(build)
+		build.buildFlag = true
+		runCallback("OnFrame")
+	end
+
+	---------------------------------------------------------------------------
+	-- Tree data (sent once; it only changes when the tree version does)
+	---------------------------------------------------------------------------
+
+	local function treeData(build)
+		local spec = build.spec
+		local tree = spec.tree
+		local scale = tree.scaleImage or 1
+		local nodes, groups = { }, { }
+		for id, node in pairs(spec.nodes) do
+			if node.x and node.type ~= "OnlyImage" and not node.isProxy then
+				local links = { }
+				for _, other in ipairs(node.linked or { }) do
+					-- Each connection once; skip links into hidden nodes.
+					if other.id > id and other.x and other.type ~= "OnlyImage" and not other.isProxy then
+						t_insert(links, other.id)
+					end
+				end
+				local gid
+				if node.group then
+					gid = node.g or node.group.id
+					if gid and not groups[tostring(gid)] then
+						groups[tostring(gid)] = { x = node.group.x * scale, y = node.group.y * scale }
+					end
+				end
+				local stats = { }
+				for _, line in ipairs(node.sd or { }) do
+					t_insert(stats, strip(line))
+				end
+				local options
+				if node.isAttribute and node.options then
+					options = { }
+					for i, opt in ipairs(node.options) do
+						options[i] = strip(opt.dn or opt.name)
+					end
+				end
+				t_insert(nodes, {
+					id = id,
+					x = math.floor(node.x * 10 + 0.5) / 10,
+					y = math.floor(node.y * 10 + 0.5) / 10,
+					name = strip(node.dn or node.name),
+					type = node.type,
+					stats = stats,
+					ascendancy = node.ascendancyName,
+					group = gid,
+					orbit = node.o,
+					attribute = node.isAttribute or nil,
+					options = options,
+					links = links,
+				})
+			end
+		end
+		local orbitRadii = { }
+		for i, r in ipairs(tree.orbitRadii or { }) do
+			orbitRadii[i] = r * scale
+		end
+		local classes = { }
+		for cid, class in pairs(tree.classes) do
+			local ascs = { }
+			for aid, asc in pairs(class.classes or { }) do
+				if aid ~= 0 and asc.name then
+					t_insert(ascs, { id = aid, name = asc.name, start_node = asc.startNodeId })
+				end
+			end
+			table.sort(ascs, function(a, b) return a.id < b.id end)
+			t_insert(classes, { id = cid, name = class.name, start_node = class.startNodeId, ascendancies = ascs })
+		end
+		table.sort(classes, function(a, b) return a.id < b.id end)
+		return {
+			tree_version = spec.treeVersion,
+			nodes = nodes,
+			groups = groups,
+			orbit_radii = orbitRadii,
+			classes = classes,
+		}
+	end
+
+	function commands.get_tree()
+		return treeData(requireBuild())
+	end
+
+	---------------------------------------------------------------------------
+	-- Editor state
+	---------------------------------------------------------------------------
+
+	local function treeState(build)
+		local spec = build.spec
+		local allocated = { }
+		for id in pairs(spec.allocNodes) do
+			t_insert(allocated, id)
+		end
+		table.sort(allocated)
+		local attributes = { }
+		for id, override in pairs(spec.hashOverrides or { }) do
+			local node = spec.nodes[id]
+			if node and node.isAttribute then
+				attributes[tostring(id)] = strip(override.dn or override.name)
+			end
+		end
+		local used, ascUsed = spec:CountAllocNodes()
+		-- PoB's own top-bar text, e.g. "12 / 123  0 / 24  0 / 24   2 / 8":
+		-- passives, weapon set 1 and 2, ascendancy.
+		local pointsText = build.controls.pointDisplay and strip(build.controls.pointDisplay.str) or ""
+		local pairs_ = { }
+		for a, b in pointsText:gmatch("(%d+)%s*/%s*(%d+)") do
+			t_insert(pairs_, { tonumber(a), tonumber(b) })
+		end
+		local points = {
+			used = pairs_[1] and pairs_[1][1] or used,
+			max = pairs_[1] and pairs_[1][2] or nil,
+			ascendancy_used = pairs_[#pairs_] and pairs_[#pairs_][1] or ascUsed,
+			ascendancy_max = pairs_[#pairs_] and pairs_[#pairs_][2] or 8,
+		}
+		return {
+			points = points,
+			class_id = spec.curClassId,
+			class = spec.curClassName,
+			ascendancy_id = spec.curAscendClassId ~= 0 and spec.curAscendClassId or nil,
+			ascendancy = spec.curAscendClassName ~= "None" and spec.curAscendClassName or nil,
+			allocated = allocated,
+			attributes = attributes,
+		}
+	end
+
+	local function skillsState(build)
+		local groups = { }
+		for i, group in ipairs(build.skillsTab.socketGroupList) do
+			local gems = { }
+			for _, gem in ipairs(group.gemList) do
+				t_insert(gems, {
+					name = gem.nameSpec,
+					level = gem.level,
+					quality = gem.quality,
+					enabled = gem.enabled ~= false,
+					support = (gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.support) and true or false,
+					error = gem.errMsg and strip(gem.errMsg) or nil,
+				})
+			end
+			t_insert(groups, {
+				index = i,
+				label = group.label ~= "" and group.label or nil,
+				enabled = group.enabled ~= false,
+				source = (group.source or group.sourceItem or group.sourceNode) and true or nil,
+				display = strip(group.displayLabel),
+				gems = gems,
+			})
+		end
+		return { groups = groups, main_group = build.mainSocketGroup }
+	end
+
+	local function itemLines(item)
+		local lines = { }
+		for _, key in ipairs({ "enchantModLines", "runeModLines", "implicitModLines", "explicitModLines" }) do
+			for _, ml in ipairs(item[key] or { }) do
+				-- Skip lines of other variants, and show rolled values, not ranges.
+				if ml.line and item:CheckModLineVariant(ml) then
+					local text = itemLib.applyRange(ml.line, ml.range or main.defaultItemAffixQuality, ml.valueScalar or 1)
+					t_insert(lines, { text = strip(text), kind = (key:gsub("ModLines", "")) })
+				end
+			end
+		end
+		return lines
+	end
+
+	local function itemsState(build)
+		local slots = { }
+		local itemsTab = build.itemsTab
+		for _, slotName in ipairs(GEAR_SLOTS) do
+			local slot = itemsTab.slots[slotName]
+			if slot then
+				local item = slot.selItemId and slot.selItemId ~= 0 and itemsTab.items[slot.selItemId] or nil
+				local entry = { slot = slotName }
+				if item then
+					entry.item = {
+						id = item.id,
+						name = strip(item.title or item.name),
+						base = item.baseName,
+						rarity = item.rarity,
+						lines = itemLines(item),
+						raw = item:BuildRaw(),
+					}
+				end
+				t_insert(slots, entry)
+			end
+		end
+		return { slots = slots }
+	end
+
+	local function editorState(build)
+		return {
+			level = build.characterLevel,
+			tree = treeState(build),
+			skills = skillsState(build),
+			items = itemsState(build),
+		}
+	end
+
+	-- What every editing command returns.
+	local function changed(build)
+		local result = calcResult()
+		result.editor = editorState(getBuild())
+		return result
+	end
+
+	-- new_build (in bridge.lua) also returns the editor state.
+	local baseNewBuild = commands.new_build
+	function commands.new_build(req)
+		local result = baseNewBuild(req)
+		result.editor = editorState(getBuild())
+		return result
+	end
+
+	function commands.get_state()
+		local build = requireBuild()
+		local result = calcResult()
+		result.editor = editorState(build)
+		return result
+	end
+
+	---------------------------------------------------------------------------
+	-- Character
+	---------------------------------------------------------------------------
+
+	function commands.set_level(req)
+		local build = requireBuild()
+		local level = tonumber(req.level)
+		if not level or level < 1 or level > 100 then
+			fail("level must be between 1 and 100")
+		end
+		build.characterLevel = math.floor(level)
+		build.characterLevelAutoMode = false
+		if build.controls.characterLevel then
+			build.controls.characterLevel:SetText(tostring(build.characterLevel))
+		end
+		build.configTab:BuildModList()
+		recalc(build)
+		return changed(build)
+	end
+
+	function commands.set_class(req)
+		local build = requireBuild()
+		local spec = build.spec
+		local classId = tonumber(req.class_id) or spec.tree.classNameMap[req.class or ""]
+		if not classId or not spec.tree.classes[classId] then
+			fail("unknown class: " .. tostring(req.class_id or req.class))
+		end
+		if classId ~= spec.curClassId then
+			-- Like PoB: changing class keeps the tree only if it stays connected.
+			if spec:IsClassConnected(classId) or spec:CountAllocNodes() == 0 then
+				spec:SelectClass(classId)
+			else
+				spec:ResetNodes()
+				spec:SelectClass(classId)
+			end
+			spec:AddUndoState()
+		end
+		recalc(build)
+		return changed(build)
+	end
+
+	function commands.set_ascendancy(req)
+		local build = requireBuild()
+		local spec = build.spec
+		local ascId = tonumber(req.ascendancy_id) or 0
+		if ascId ~= 0 and not spec.curClass.classes[ascId] then
+			fail("unknown ascendancy for " .. tostring(spec.curClassName) .. ": " .. tostring(req.ascendancy_id))
+		end
+		if ascId ~= spec.curAscendClassId then
+			-- Drop allocated nodes of the old ascendancy first.
+			local oldName = spec.curAscendClassName
+			for id, node in pairs(spec.allocNodes) do
+				if node.ascendancyName and node.ascendancyName == oldName and node.type ~= "AscendClassStart" then
+					spec:DeallocSingleNode(node)
+				end
+			end
+			spec:SelectAscendClass(ascId)
+			spec:AddUndoState()
+		end
+		recalc(build)
+		return changed(build)
+	end
+
+	---------------------------------------------------------------------------
+	-- Passive tree
+	---------------------------------------------------------------------------
+
+	local function getNode(build, id)
+		local node = build.spec.nodes[tonumber(id) or -1]
+		if not node then
+			fail("unknown passive node: " .. tostring(id))
+		end
+		return node
+	end
+
+	-- Allocates the node (and the cheapest path to it) or, if it is
+	-- allocated, removes it and everything that depends on it.
+	function commands.toggle_node(req)
+		local build = requireBuild()
+		local spec = build.spec
+		local node = getNode(build, req.node)
+		if node.type == "ClassStart" or node.type == "AscendClassStart" then
+			fail("start nodes can't be changed")
+		end
+		if node.alloc then
+			spec:DeallocNode(node)
+		else
+			if node.ascendancyName and node.ascendancyName ~= spec.curAscendClassName then
+				fail("that node belongs to the " .. node.ascendancyName .. " ascendancy")
+			end
+			if not node.path then
+				fail("that node can't be reached from your allocated passives")
+			end
+			if node.isAttribute and req.attribute then
+				spec.attributeIndex = tonumber(req.attribute)
+			end
+			spec:AllocNode(node)
+		end
+		spec:AddUndoState()
+		recalc(build)
+		return changed(build)
+	end
+
+	-- Attribute nodes ("+5 to any Attribute"): choose Strength, Dexterity or
+	-- Intelligence (1, 2, 3).
+	function commands.set_attribute(req)
+		local build = requireBuild()
+		local spec = build.spec
+		local node = getNode(build, req.node)
+		local index = tonumber(req.index)
+		if not node.isAttribute then
+			fail("that node isn't an attribute node")
+		end
+		if not index or not node.options or not node.options[index] then
+			fail("attribute index must be 1, 2 or 3")
+		end
+		spec.attributeIndex = index
+		if node.alloc then
+			spec:SwitchAttributeNode(node.id, index)
+			spec:BuildAllDependsAndPaths()
+		end
+		recalc(build)
+		return changed(build)
+	end
+
+	function commands.reset_tree()
+		local build = requireBuild()
+		build.spec:ResetNodes()
+		build.spec:BuildAllDependsAndPaths()
+		build.spec:AddUndoState()
+		recalc(build)
+		return changed(build)
+	end
+
+	-- What allocating (or removing) a node would do, without changing the
+	-- build: the nodes on the path and PoB's own stat comparison lines.
+	function commands.preview_node(req)
+		local build = requireBuild()
+		local spec = build.spec
+		local node = getNode(build, req.node)
+		local path = (node.alloc and node.depends) or node.path or { }
+		local pathIds, pathNodes = { }, { }
+		for _, n in ipairs(path) do
+			t_insert(pathIds, n.id)
+			pathNodes[n] = true
+		end
+		local lines = { }
+		local fakeTooltip = {
+			AddLine = function(_, _, text)
+				local s = strip(text)
+				if s and s ~= "" then t_insert(lines, s) end
+			end,
+			AddSeparator = function() end,
+		}
+		local calcFunc, calcBase = build.calcsTab:GetMiscCalculator(build)
+		if calcFunc then
+			local output
+			if node.alloc then
+				output = calcFunc({ removeNodes = pathNodes })
+			elseif #pathIds > 0 then
+				output = calcFunc({ addNodes = pathNodes })
+			end
+			if output then
+				build:AddStatComparesToTooltip(fakeTooltip, calcBase, output,
+					node.alloc and "Removing this will give you:" or "Allocating this will give you:", #pathIds)
+			end
+		end
+		local stats = { }
+		for _, line in ipairs(node.sd or { }) do
+			t_insert(stats, strip(line))
+		end
+		return {
+			id = node.id,
+			name = strip(node.dn or node.name),
+			type = node.type,
+			stats = stats,
+			allocated = node.alloc and true or false,
+			reachable = (node.alloc or node.path) and true or false,
+			path = pathIds,
+			changes = lines,
+		}
+	end
+
+	---------------------------------------------------------------------------
+	-- Skills
+	---------------------------------------------------------------------------
+
+	function commands.list_gems()
+		local build = requireBuild()
+		local gems = { }
+		for id, gem in pairs(build.data.gems) do
+			if not gem.uniqueTriggered and gem.name then
+				t_insert(gems, {
+					id = id,
+					name = gem.name,
+					support = (gem.grantedEffect and gem.grantedEffect.support) and true or false,
+					tags = gem.tagString,
+					type = gem.gemType,
+					max_level = gem.naturalMaxLevel,
+					req = { str = gem.reqStr, dex = gem.reqDex, int = gem.reqInt },
+				})
+			end
+		end
+		table.sort(gems, function(a, b) return a.name < b.name end)
+		return { gems = gems }
+	end
+
+	-- Replaces the build's skill groups with the given list:
+	-- [{label?, enabled?, gems: [{name, level?, quality?, enabled?}]}]
+	-- Groups granted by items or passives are kept as PoB made them.
+	function commands.set_skills(req)
+		local build = requireBuild()
+		local skillsTab = build.skillsTab
+		if type(req.groups) ~= "table" then
+			fail("set_skills needs a groups list")
+		end
+		local kept = { }
+		for _, group in ipairs(skillsTab.socketGroupList) do
+			if group.source or group.sourceItem or group.sourceNode then
+				t_insert(kept, group)
+			end
+		end
+		local list = { }
+		for _, g in ipairs(req.groups) do
+			local gemList = { }
+			for _, gem in ipairs(g.gems or { }) do
+				if type(gem.name) == "string" and gem.name ~= "" then
+					t_insert(gemList, {
+						nameSpec = gem.name,
+						level = tonumber(gem.level) or 20,
+						quality = tonumber(gem.quality) or 0,
+						enabled = gem.enabled ~= false,
+						count = 1,
+						enableGlobal1 = true,
+						enableGlobal2 = true,
+					})
+				end
+			end
+			if #gemList > 0 then
+				local group = { label = g.label or "", enabled = g.enabled ~= false, gemList = gemList }
+				skillsTab:ProcessSocketGroup(group)
+				t_insert(list, group)
+			end
+		end
+		for _, group in ipairs(kept) do
+			t_insert(list, group)
+		end
+		wipeTable(skillsTab.socketGroupList)
+		for _, group in ipairs(list) do
+			t_insert(skillsTab.socketGroupList, group)
+		end
+		local main = tonumber(req.main_group)
+		if main and main >= 1 and main <= #list then
+			build.mainSocketGroup = main
+		elseif build.mainSocketGroup > #list then
+			build.mainSocketGroup = math.max(1, #list)
+		end
+		if skillsTab.controls.groupList then
+			skillsTab.controls.groupList.selIndex = nil
+			skillsTab.controls.groupList.selValue = nil
+		end
+		skillsTab:SetDisplayGroup(nil)
+		skillsTab:AddUndoState()
+		recalc(build)
+		return changed(build)
+	end
+
+	function commands.set_main_skill(req)
+		local build = requireBuild()
+		local index = tonumber(req.group)
+		if not index or not build.skillsTab.socketGroupList[index] then
+			fail("no skill group " .. tostring(req.group))
+		end
+		build.mainSocketGroup = index
+		recalc(build)
+		return changed(build)
+	end
+
+	---------------------------------------------------------------------------
+	-- Items
+	---------------------------------------------------------------------------
+
+	local function removeFromSlot(build, slotName)
+		local itemsTab = build.itemsTab
+		local slot = itemsTab.slots[slotName]
+		if slot and slot.selItemId and slot.selItemId ~= 0 then
+			local item = itemsTab.items[slot.selItemId]
+			if item then
+				itemsTab:DeleteItem(item, true)
+			else
+				slot:SetSelItemId(0)
+			end
+		end
+	end
+
+	-- Equips an item from its text (as copied in game with Ctrl+C, or from
+	-- PoB). Without a slot, it goes into the first slot it fits, preferring
+	-- an empty one.
+	function commands.equip_item(req)
+		local build = requireBuild()
+		local itemsTab = build.itemsTab
+		local text = req.text
+		if req.unique then
+			local u = main.uniqueDB.list[req.unique]
+			if not u then
+				fail("unknown unique item: " .. tostring(req.unique))
+			end
+			text = u.raw
+		end
+		if type(text) ~= "string" or not text:match("%S") then
+			fail("paste the item's text first")
+		end
+		local item = new("Item"):Item(text)
+		if not item.base then
+			fail("PoB couldn't read that item. Copy it in game with Ctrl+C (or from PoB) and paste the whole text.")
+		end
+		local slotName = req.slot
+		if slotName then
+			if not itemsTab.slots[slotName] then
+				fail("unknown slot: " .. tostring(slotName))
+			end
+			if not itemsTab:IsItemValidForSlot(item, slotName) then
+				fail((item.baseName or "That item") .. " can't go in " .. slotName)
+			end
+		else
+			local firstValid
+			for _, name in ipairs(GEAR_SLOTS) do
+				local slot = itemsTab.slots[name]
+				if slot and itemsTab:IsItemValidForSlot(item, name) then
+					firstValid = firstValid or name
+					if not slot.selItemId or slot.selItemId == 0 then
+						slotName = name
+						break
+					end
+				end
+			end
+			slotName = slotName or firstValid
+			if not slotName then
+				fail("there's no gear slot for " .. tostring(item.baseName))
+			end
+		end
+		removeFromSlot(build, slotName)
+		itemsTab:AddItem(item, true)
+		itemsTab.slots[slotName]:SetSelItemId(item.id)
+		itemsTab:PopulateSlots()
+		itemsTab:AddUndoState()
+		recalc(build)
+		return changed(build)
+	end
+
+	function commands.unequip_item(req)
+		local build = requireBuild()
+		if not build.itemsTab.slots[req.slot or ""] then
+			fail("unknown slot: " .. tostring(req.slot))
+		end
+		removeFromSlot(build, req.slot)
+		build.itemsTab:PopulateSlots()
+		build.itemsTab:AddUndoState()
+		recalc(build)
+		return changed(build)
+	end
+
+	-- Unique items whose name or base contains the query, for a picker.
+	function commands.search_uniques(req)
+		local build = requireBuild()
+		local q = tostring(req.query or ""):lower()
+		local results = { }
+		for name, item in pairs(main.uniqueDB.list) do
+			local base = item.baseName or ""
+			if q == "" or name:lower():find(q, 1, true) or base:lower():find(q, 1, true) then
+				local slot = item.GetPrimarySlot and item:GetPrimarySlot() or nil
+				if not req.slot or (build.itemsTab.slots[req.slot] and build.itemsTab:IsItemValidForSlot(item, req.slot)) then
+					t_insert(results, { name = name, base = base, type = item.type, slot = slot })
+				end
+			end
+		end
+		table.sort(results, function(a, b) return a.name < b.name end)
+		local limit = tonumber(req.limit) or 50
+		while #results > limit do
+			table.remove(results)
+		end
+		return { items = results }
+	end
+end
