@@ -3,6 +3,8 @@
 //! The engine runs as a child process (see crates/engine). It is started in
 //! the background when the app opens, so the first calculation is quick.
 
+mod build_links;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -107,12 +109,15 @@ async fn load_pob_code(state: State<'_, AppState>, code: String) -> Result<CalcR
     if code.is_empty() {
         return Err("Paste a Path of Building code first.".into());
     }
-    if code.starts_with("http://") || code.starts_with("https://") {
-        return Err(
-            "Links aren't supported yet. In Path of Building or on the build site, copy the build code itself (Import/Export Build > Generate)."
-                .into(),
-        );
-    }
+    // A link from a build site: download the code behind it (only from the
+    // sites Path of Building itself imports from).
+    let code = if code.starts_with("http://") || code.starts_with("https://") {
+        tauri::async_runtime::spawn_blocking(move || build_links::fetch_code(&code))
+            .await
+            .map_err(|e| e.to_string())??
+    } else {
+        code
+    };
     with_engine(state, move |svc| {
         svc.load_pob_code(&code).map_err(|e| e.to_string())
     })

@@ -208,8 +208,19 @@
   // --- Import / export ----------------------------------------------------------
 
   async function importBuild() {
+    const text = importCode.trim();
+    // A .build file's text pasted in the box: load it like Open .build.
+    if (text.startsWith("{")) {
+      await loadBuildFile(text);
+      if (!error) {
+        importOpen = false;
+        importCode = "";
+        if (plan) tab = "guide";
+      }
+      return;
+    }
     await run(async () => {
-      await loadPobCode(importCode);
+      await loadPobCode(text);
       const state = await editor.getState();
       await ensureTree(state);
       setResult(state, false);
@@ -313,7 +324,7 @@
     {/if}
     <span class="spacer"></span>
     <div class="actions">
-      <button onclick={() => (importOpen = !importOpen)} disabled={status.state !== "ready"}>Import code</button>
+      <button onclick={() => (importOpen = !importOpen)} disabled={status.state !== "ready"} title="Load a build from a link, a Path of Building code or a .build file's text">Import build</button>
       <button onclick={() => fileInput?.click()} disabled={status.state !== "ready" || busy} title="Open a .build file from the game's Build Planner or a build site">Open .build</button>
       <input bind:this={fileInput} type="file" accept=".build,application/json" hidden onchange={openBuildFile} />
       <button onclick={copyCode} disabled={!result || busy}>{copied ? "Copied" : "Copy PoB code"}</button>
@@ -337,7 +348,14 @@
   {/if}
   {#if importOpen}
     <div class="banner import">
-      <textarea rows="3" bind:value={importCode} placeholder="Paste a build code from Path of Building 2 (Import/Export Build › Generate › Copy)" spellcheck="false"></textarea>
+      <div class="import-main">
+      <textarea rows="3" bind:value={importCode} placeholder="Paste a build link (pobb.in, poe.ninja, Maxroll PoB link, pastebin…), a Path of Building code, or a .build file's text" spellcheck="false"></textarea>
+      <p class="import-hint">
+        Links work from the sites Path of Building imports from: pobb.in, poe.ninja, pob.codes, poe2db, pastebin, rentry and Maxroll's
+        Path of Building links (maxroll.gg/poe2/pob/…). For Maxroll planner pages and Mobalytics, use the site's Path of Building
+        export and paste what it gives you.
+      </p>
+      </div>
       <div>
         <button class="primary" onclick={importBuild} disabled={busy || !importCode.trim()}>Load build</button>
         <button onclick={() => (importOpen = false)}>Cancel</button>
@@ -483,10 +501,12 @@
   .banner.ok { border-color: var(--good); }
   .banner.error { border-color: var(--bad); color: var(--bad); white-space: pre-wrap; font-size: 0.85rem; }
   .banner.import { display: flex; gap: 0.6rem; align-items: flex-start; }
-  .banner.import textarea { flex: 1; }
+  .banner.import textarea { width: 100%; }
+  .banner.import .import-main { flex: 1; gap: 0; }
   .banner.import div { display: flex; flex-direction: column; gap: 0.4rem; }
   .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 330px; }
   .workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: none; border: none; padding: 0; margin: 0; border-radius: 0; }
+  .import-hint { color: var(--muted); font-size: 0.78rem; margin: 0.3rem 0; }
   .tabs { display: flex; gap: 0.25rem; padding: 0.5rem 1rem 0; border-bottom: 1px solid var(--line); align-items: flex-end; }
   .tabs button { border-radius: 6px 6px 0 0; border-bottom: none; background: transparent; color: var(--muted); }
   .tabs button.active { background: var(--panel); color: var(--text); border-color: var(--line); }
