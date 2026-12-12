@@ -1,0 +1,32 @@
+[package]
+name = "pob-engine"
+description = "Runs the Path of Building 2 engine (headless, LuaJIT) as a child process and talks to it over JSON lines"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "pob_engine"
+path = "src/lib.rs"
+
+# The child process itself. Built only with `--features host` because it
+# compiles LuaJIT from source; the desktop app only needs the client library.
+[[bin]]
+name = "pob-engine-host"
+path = "src/bin/pob-engine-host.rs"
+required-features = ["host"]
+
+[features]
+host = ["dep:mlua", "dep:luajit-src", "dep:flate2"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+mlua = { version = "0.12", features = ["luajit", "vendored"], optional = true }
+flate2 = { version = "1", optional = true }
+# Pin LuaJIT to the same era as PoB2's own runtime: new enough for the v3.0
+# syntax backports PoB2 uses (`x += 1`, from July 2026), and older than the
+# line-number directive change (October 2026) that rejects PoB's `#@` headers.
+# bridge.lua also strips those headers, so newer versions work too.
+luajit-src = { version = "=210.7.4", optional = true }

@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug app (Windows)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/target/debug/poe2-build-planner.exe",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Prepare debug session",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Debug app (macOS/Linux)",
+      "type": "lldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/target/debug/poe2-build-planner",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Prepare debug session"
+    }
+  ]
+}

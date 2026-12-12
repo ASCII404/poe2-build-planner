@@ -1,0 +1,18 @@
+# Dependencies and build output
+node_modules/
+dist/
+target/
+src-tauri/gen/
+
+# Pinned Path of Building 2 checkout (downloaded by `npm run fetch-pob2`)
+engine/pob2/
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/settings.json

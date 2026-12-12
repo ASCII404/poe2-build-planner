@@ -6,7 +6,83 @@ A Path of Exile 2 build planner that runs beside the game, notices changes to yo
 
 ## Status
 
-Design stage. No code yet. The full design is in [docs/SPEC.md](docs/SPEC.md).
+First slice of the desktop app: paste a Path of Building 2 code and see the stats, calculated locally by the real PoB2 engine. The full design is in [docs/SPEC.md](docs/SPEC.md).
+
+## Run it on Windows (VS Code)
+
+### 1. Install the prerequisites (once)
+
+| What | Why | How |
+|---|---|---|
+| **Git** | Clone this repo and download PoB2 | https://git-scm.com/download/win |
+| **Node.js 22 LTS or newer** | UI tooling | https://nodejs.org (or `winget install OpenJS.NodeJS.LTS`) |
+| **Microsoft C++ Build Tools** | Compiles Rust code and LuaJIT | https://visualstudio.microsoft.com/visual-cpp-build-tools/ and tick **"Desktop development with C++"** in the installer |
+| **Rust (MSVC toolchain)** | The desktop app and engine host | https://www.rust-lang.org/tools/install (or `winget install Rustlang.Rustup`), then `rustup default stable-msvc` |
+| **WebView2** | Renders the app window | Already part of Windows 10 (1803+) and Windows 11. Otherwise get the "Evergreen Bootstrapper" from https://developer.microsoft.com/en-us/microsoft-edge/webview2/ |
+| **VS Code** | Editor | https://code.visualstudio.com. Accept the recommended extensions when it asks |
+
+You **don't** need to install LuaJIT. PoB2 needs a very recent LuaJIT (2026 syntax additions) that has no official Windows download, so the engine host compiles it from source automatically during the build. Restart your terminal (or PC) after installing Rust so `cargo` is on your PATH.
+
+These steps follow Tauri's prerequisites page: https://v2.tauri.app/start/prerequisites/
+
+### 2. Set up the repo (once)
+
+In VS Code: **File › Open Folder…** and pick this repo, then open a terminal (**Terminal › New Terminal**) and run:
+
+```powershell
+npm run setup
+```
+
+That installs the npm packages, downloads the pinned Path of Building 2 source into `engine/pob2` (about 800 MB, one time), and builds the engine host. The first build compiles LuaJIT and Tauri and takes a few minutes; later builds are quick.
+
+### 3. Run the app
+
+```powershell
+npm run dev
+```
+
+Or in VS Code: **Terminal › Run Task… › Run app (npm run dev)**.
+
+The window opens and the header shows "Engine ready · PoB2 0.25.0" after a few seconds. In Path of Building 2, open a build, go to **Import/Export Build › Generate**, copy the code, paste it into the app and press **Calculate**. To try it without PoB, paste the contents of `engine/tests/fixtures/fireball-sorceress.pob`.
+
+Changes to the UI (`src/`) reload instantly. Changes to Rust code rebuild and restart the app automatically.
+
+### 4. Debug with breakpoints
+
+Open the **Run and Debug** panel and start **Debug app (Windows)**. It starts the UI dev server, builds everything and launches the app under the debugger, so breakpoints in `src-tauri/src/*.rs` and `crates/engine/src/*.rs` work. Needs the C/C++ extension (`ms-vscode.cpptools`), which is in the recommended list.
+
+### 5. Run the tests
+
+```powershell
+npm test
+```
+
+Or **Terminal › Run Task… › Test everything**. `npm run test:engine` starts the real PoB2 engine and checks the stats it returns; `npm run test:ui` runs the UI unit tests.
+
+### Troubleshooting
+
+- **"Path of Building 2 isn't downloaded yet"**: run `npm run fetch-pob2`.
+- **"The engine host isn't built yet"**: run `npm run build:engine`.
+- **`link.exe` not found / `cl.exe` not found while building**: the C++ Build Tools are missing the "Desktop development with C++" workload. Re-run the Visual Studio Installer and add it.
+- **The header says "Engine failed"**: the box below it shows PoB's own error output. Press **Retry** after fixing the cause.
+
+## How it fits together
+
+```
+src/                Svelte + TypeScript UI
+src-tauri/          Tauri 2 desktop app (Rust); owns the engine process
+crates/engine/      pob-engine: client library + the pob-engine-host executable
+engine/bridge.lua   Runs PoB2 headless; JSON lines over stdin/stdout
+engine/lua/         Small Lua stand-ins for PoB's native modules
+engine/pob2.json    The pinned PoB2 version (engine/pob2 is downloaded, not committed)
+engine/tests/       Test fixture and the script that generates it
+```
+
+The app starts `pob-engine-host` as a child process. The host embeds LuaJIT, loads `engine/bridge.lua`, and the bridge loads PoB2 from `engine/pob2` exactly as PoB's own headless test wrapper does. The app sends requests such as `{"cmd":"load_build","pob_code":"..."}` and gets the stats back. If the engine crashes or hangs, the next request restarts it and reloads the build. Details: [engine/README.md](engine/README.md).
+
+### Updating Path of Building 2
+
+Change `tag` and `commit` in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine`. If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
 
 ## Planned parts
 
@@ -16,4 +92,8 @@ Design stage. No code yet. The full design is in [docs/SPEC.md](docs/SPEC.md).
 
 ## Ground rules
 
-This project follows GGG's developer policy (https://www.pathofexile.com/developer/docs): no game memory access, no client modification, no undocumented endpoints or scraping, no macros or game input, and clipboard or screen reads only on a manual key press. See section 2 of the spec.
+This project follows GGG's developer policy (https://www.pathofexile.com/developer/docs): no game memory access, no client modification, no undocumented endpoints or scraping, no macros or game input, and clipboard or screen reads only on a manual key press. See section 2 of the spec. The engine process makes no network requests at all: PoB's HTTP and updater modules are stubbed out in the bridge.
+
+## Credits
+
+Calculations by [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), MIT licence. It is downloaded at setup, not bundled in this repo; see its `LICENSE.md` for its third-party notices.

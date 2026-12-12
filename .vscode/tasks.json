@@ -1,0 +1,79 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run app (npm run dev)",
+      "detail": "Builds the engine, starts the UI dev server and opens the desktop app with hot reload",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "UI dev server",
+      "detail": "Vite on http://localhost:1420 (needed by the debugger launch configs)",
+      "type": "npm",
+      "script": "dev:ui",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^x{0}$" },
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "VITE",
+          "endsPattern": "Local:"
+        }
+      }
+    },
+    {
+      "label": "Build engine host",
+      "detail": "cargo build -p pob-engine --features host (compiles LuaJIT the first time)",
+      "type": "npm",
+      "script": "build:engine",
+      "problemMatcher": ["$rustc"],
+      "group": "build"
+    },
+    {
+      "label": "Build app (debug)",
+      "type": "cargo",
+      "command": "build",
+      "args": ["-p", "poe2-build-planner"],
+      "problemMatcher": ["$rustc"],
+      "group": "build"
+    },
+    {
+      "label": "Prepare debug session",
+      "dependsOn": ["UI dev server", "Build engine host", "Build app (debug)"],
+      "dependsOrder": "parallel"
+    },
+    {
+      "label": "Test engine",
+      "detail": "Starts the real PoB2 engine and checks the stats it returns",
+      "type": "npm",
+      "script": "test:engine",
+      "problemMatcher": ["$rustc"],
+      "group": "test"
+    },
+    {
+      "label": "Test UI",
+      "type": "npm",
+      "script": "test:ui",
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
+      "label": "Test everything",
+      "type": "npm",
+      "script": "test",
+      "problemMatcher": ["$rustc"],
+      "group": { "kind": "test", "isDefault": true }
+    },
+    {
+      "label": "Download pinned PoB2",
+      "type": "npm",
+      "script": "fetch-pob2",
+      "problemMatcher": []
+    }
+  ]
+}

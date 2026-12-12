@@ -1,0 +1,341 @@
+-- engine/bridge.lua
+--
+-- Runs Path of Building 2 headless and serves requests as JSON lines:
+-- one JSON object per line on stdin, one JSON object per line on stdout.
+-- Based on PoB's src/HeadlessWrapper.lua, which installed releases don't ship.
+--
+-- It is started by pob-engine-host (crates/engine-host) with the working
+-- directory set to <pob2>/src, and with LuaJIT's package.path covering
+-- engine/lua and <pob2>/runtime/lua.
+--
+-- Protocol (see crates/engine/src/protocol.rs for the typed version):
+--   startup  -> {"event":"ready","pob_version":"0.25.0","bridge_version":1}
+--   request  <- {"id":1,"cmd":"load_build","pob_code":"..."}   (or "pob_xml")
+--   response -> {"id":1,"ok":true,"result":{...}}  or  {"id":1,"ok":false,"error":"..."}
+-- Commands: ping, load_build, calculate, export_pob_code, quit.
+--
+-- This process never touches the game: no memory access, no network (PoB's
+-- HTTP module is stubbed out below), no game input. It only calculates.
+
+local BRIDGE_VERSION = 1
+
+-- stdout carries the protocol, so everything PoB prints goes to stderr.
+local protocolOut = io.stdout
+local stderr = io.stderr
+function print(...)
+	local parts = { }
+	for i = 1, select("#", ...) do
+		parts[#parts + 1] = tostring((select(i, ...)))
+	end
+	stderr:write(table.concat(parts, "\t"), "\n")
+end
+
+local json = require("dkjson")
+
+local function send(obj)
+	protocolOut:write(json.encode(obj), "\n")
+	protocolOut:flush()
+end
+
+-- PoB files start with a `#@` header line that SimpleGraphic skips. LuaJIT
+-- builds from late 2026 read a leading `#` as a line-number directive and
+-- reject it, so blank that line out ourselves (keeping line numbers intact).
+local rawLoadfile = loadfile
+function loadfile(name, ...)
+	if name == nil then
+		return rawLoadfile(name, ...)
+	end
+	local f, openErr = io.open(name, "rb")
+	if not f then
+		return nil, "cannot open " .. tostring(name) .. ": " .. tostring(openErr)
+	end
+	local text = f:read("*a")
+	f:close()
+	if text:sub(1, 1) == "#" then
+		text = text:gsub("^[^\n]*", "", 1)
+	end
+	return load(text, "@" .. name)
+end
+function dofile(name)
+	local func, err = loadfile(name)
+	if not func then
+		error(err, 2)
+	end
+	return func()
+end
+
+---------------------------------------------------------------------------
+-- Headless SimpleGraphic environment (mirrors HeadlessWrapper.lua)
+---------------------------------------------------------------------------
+
+dofile("_SimpleGraphic.def.lua")
+
+function GetVirtualScreenSize()
+	return 1920, 1080
+end
+
+-- Real compression from the host (PoB's headless stubs return "").
+if __host_inflate then
+	function Inflate(data)
+		return __host_inflate(data)
+	end
+end
+if __host_deflate then
+	function Deflate(data)
+		return __host_deflate(data)
+	end
+end
+
+local clockStart = os.clock()
+function GetTime()
+	return math.floor((os.clock() - clockStart) * 1000)
+end
+
+__callbackTable__ = { }
+function runCallback(name, ...)
+	if __callbackTable__[name] then
+		return __callbackTable__[name](...)
+	elseif __mainObject__ and __mainObject__[name] then
+		return __mainObject__[name](__mainObject__, ...)
+	end
+end
+
+-- No network from the engine: stub PoB's curl binding and its updater's zip
+-- library, which are native modules we don't ship.
+local realRequire = require
+function require(name)
+	if name == "lcurl.safe" or name == "lzip" or name == "socket" then
+		return nil
+	end
+	return realRequire(name)
+end
+
+-- Keep PoB's settings file out of the PoB source folder's root.
+function GetUserPath()
+	return ""
+end
+
+-- The luajit command-line tool sets `arg`; PoB reads it to look for a build
+-- file passed on the command line. We never pass one.
+arg = arg or { }
+
+local startOk, startErr = pcall(function()
+	dofile("Launch.lua")
+	-- Use the shipped ModCache (only CI runs skip it).
+	__mainObject__.continuousIntegrationMode = false
+	runCallback("OnInit")
+	runCallback("OnFrame")
+end)
+
+local function fatal(msg)
+	send({ event = "fatal", error = tostring(msg) })
+	os.exit(1)
+end
+
+if not startOk then
+	fatal("PoB failed to start: " .. tostring(startErr))
+end
+if __mainObject__.promptMsg then
+	fatal("PoB failed to start: " .. StripEscapes(tostring(__mainObject__.promptMsg)))
+end
+
+local main = __mainObject__.main
+local build = main.modes["BUILD"]
+
+---------------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------------
+
+local function decodePobCode(code)
+	code = code:gsub("%s", "")
+	-- Accept the URL-safe alphabet PoB uses as well as standard base64.
+	local b64 = code:gsub("-", "+"):gsub("_", "/")
+	local raw = common.base64.decode(b64)
+	if not raw or raw == "" then
+		return nil, "that doesn't look like a PoB code (base64 decode failed)"
+	end
+	local xmlText = Inflate(raw)
+	if not xmlText or xmlText == "" then
+		return nil, "that doesn't look like a PoB code (decompression failed)"
+	end
+	return xmlText
+end
+
+local function encodePobCode(xmlText)
+	local packed = Deflate(xmlText)
+	return (common.base64.encode(packed):gsub("+", "-"):gsub("/", "_"))
+end
+
+local function isLoaded()
+	return main.modes["BUILD"] and main.mode == "BUILD" and build.calcsTab and build.calcsTab.mainOutput ~= nil
+end
+
+-- Raw numbers the app uses directly (diffs, overlay). Missing keys are omitted.
+local STAT_KEYS = {
+	"Life", "LifeUnreserved", "EnergyShield", "Mana", "ManaUnreserved", "Spirit", "SpiritUnreserved",
+	"Ward", "Armour", "Evasion", "BlockChance", "SpellBlockChance",
+	"FireResist", "ColdResist", "LightningResist", "ChaosResist",
+	"FireResistOverCap", "ColdResistOverCap", "LightningResistOverCap", "ChaosResistOverCap",
+	"TotalEHP", "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken",
+	"LightningMaximumHitTaken", "ChaosMaximumHitTaken",
+	"TotalDPS", "TotalDotDPS", "CombinedDPS", "FullDPS", "AverageHit", "Speed", "CritChance", "CritMultiplier",
+	"HitChance", "Str", "Dex", "Int", "MovementSpeedMod",
+}
+
+local function collectStats()
+	local out = build.calcsTab.mainOutput or { }
+	local stats = { }
+	for _, key in ipairs(STAT_KEYS) do
+		local v = out[key]
+		if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then
+			stats[key] = v
+		end
+	end
+	return stats
+end
+
+-- The same lines PoB shows in its sidebar, with colour codes removed.
+local function collectSidebar()
+	local lines = { }
+	local list = build.controls and build.controls.statBox and build.controls.statBox.list or { }
+	for _, line in ipairs(list) do
+		local label = line[1] and StripEscapes(line[1]) or nil
+		local value = line[2] and StripEscapes(line[2]) or nil
+		if label and label ~= "" then
+			label = label:gsub(":%s*$", "")
+			lines[#lines + 1] = { label = label, value = value }
+		elseif not label and not value then
+			lines[#lines + 1] = { separator = true }
+		end
+	end
+	return lines
+end
+
+local function buildSummary()
+	local player = build.calcsTab.mainEnv and build.calcsTab.mainEnv.player
+	local mainSkill
+	if player and player.mainSkill and player.mainSkill.activeEffect and player.mainSkill.activeEffect.grantedEffect then
+		mainSkill = player.mainSkill.activeEffect.grantedEffect.name
+	end
+	return {
+		name = build.buildName,
+		class = build.spec and build.spec.curClassName or nil,
+		ascendancy = build.spec and build.spec.curAscendClassName ~= "None" and build.spec.curAscendClassName or nil,
+		level = build.characterLevel,
+		tree_version = build.spec and build.spec.treeVersion or nil,
+		main_skill = mainSkill,
+	}
+end
+
+local function calcResult()
+	-- One frame lets PoB finish any pending recalculation and refresh the sidebar.
+	runCallback("OnFrame")
+	return {
+		build = buildSummary(),
+		stats = collectStats(),
+		sidebar = collectSidebar(),
+	}
+end
+
+---------------------------------------------------------------------------
+-- Commands
+---------------------------------------------------------------------------
+
+local commands = { }
+
+function commands.ping()
+	return { pong = true }
+end
+
+function commands.load_build(req)
+	local xmlText = req.pob_xml
+	if not xmlText then
+		if type(req.pob_code) ~= "string" or req.pob_code == "" then
+			error({ msg = "load_build needs pob_code or pob_xml" })
+		end
+		local err
+		xmlText, err = decodePobCode(req.pob_code)
+		if not xmlText then
+			error({ msg = err })
+		end
+	end
+	main.promptMsg = nil
+	main:SetMode("BUILD", false, req.name or "Imported build", xmlText)
+	runCallback("OnFrame")
+	if main.promptMsg then
+		local msg = StripEscapes(tostring(main.promptMsg))
+		main.promptMsg = nil
+		error({ msg = "PoB couldn't load this build: " .. msg })
+	end
+	build = main.modes["BUILD"]
+	if not isLoaded() then
+		error({ msg = "PoB couldn't load this build" })
+	end
+	return calcResult()
+end
+
+function commands.calculate()
+	if not isLoaded() then
+		error({ msg = "no build loaded; send load_build first" })
+	end
+	return calcResult()
+end
+
+function commands.export_pob_code()
+	if not isLoaded() then
+		error({ msg = "no build loaded; send load_build first" })
+	end
+	local xmlText = build:SaveDB("code")
+	return { pob_code = encodePobCode(xmlText), pob_xml = xmlText }
+end
+
+function commands.new_build()
+	main:SetMode("BUILD", false, "New build")
+	runCallback("OnFrame")
+	build = main.modes["BUILD"]
+	return calcResult()
+end
+
+---------------------------------------------------------------------------
+-- Main loop
+---------------------------------------------------------------------------
+
+-- Dev scripts (engine/tests/make_fixture.lua) load this file for the setup
+-- above and then drive PoB themselves.
+if __bridge_library then
+	return { main = main, build = function() return build end, commands = commands, send = send, encodePobCode = encodePobCode, decodePobCode = decodePobCode }
+end
+
+send({ event = "ready", pob_version = launch.versionNumber, bridge_version = BRIDGE_VERSION })
+
+for line in io.stdin:lines() do
+	if line:match("%S") then
+		local req, _, decodeErr = json.decode(line)
+		if type(req) ~= "table" then
+			send({ ok = false, error = "invalid JSON request: " .. tostring(decodeErr) })
+		elseif req.cmd == "quit" then
+			send({ id = req.id, ok = true, result = { } })
+			break
+		else
+			local handler = commands[req.cmd]
+			if not handler then
+				send({ id = req.id, ok = false, error = "unknown command: " .. tostring(req.cmd) })
+			else
+				local ok, result = xpcall(handler, function(e)
+					if type(e) == "table" and e.msg then
+						return e
+					end
+					return { msg = tostring(e), trace = debug.traceback() }
+				end, req)
+				if ok then
+					send({ id = req.id, ok = true, result = result })
+				else
+					if result.trace then
+						stderr:write(result.trace, "\n")
+					end
+					send({ id = req.id, ok = false, error = result.msg })
+				end
+			end
+		end
+	end
+end
