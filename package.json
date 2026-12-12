@@ -18,6 +18,7 @@
     "test:ui": "vitest run",
     "engine:fixture": "cargo run -q -p pob-engine --features host --bin pob-engine-host -- --bridge engine/tests/make_fixture.lua --pob engine/pob2 --lua-dir engine/lua",
     "extract-atlas": "node scripts/extract-atlas.mjs",
+    "extract-art": "node scripts/extract-art.mjs",
     "fetch-tree-art": "node scripts/fetch-tree-art.mjs"
   },
   "dependencies": {

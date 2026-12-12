@@ -82,6 +82,7 @@ export interface Gem {
   support?: boolean;
   /** 1 strength (red), 2 dexterity (green), 3 intelligence (blue). */
   color?: number;
+  icon?: string;
   error?: string;
 }
 
@@ -141,6 +142,7 @@ export interface GemInfo {
   type?: string;
   max_level?: number;
   color?: number;
+  icon?: string;
   level_req?: number;
   description?: string;
 }

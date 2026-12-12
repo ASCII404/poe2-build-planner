@@ -4,6 +4,7 @@
   // For supports, gems that work with the group's skill are listed first.
   import type { GemInfo } from "../lib/engine";
   import { gemColor, searchGems } from "../lib/gems";
+  import GemIcon from "./GemIcon.svelte";
 
   interface Props {
     gems: GemInfo[];
@@ -107,7 +108,7 @@
             onmousedown={(e) => { e.preventDefault(); pick(g); }}
             onmouseenter={() => (active = i)}
           >
-            <span class="gem" style="--c: {gemColor(g.color)}"></span>
+            <GemIcon icon={g.icon} name={g.name} color={g.color} support={g.support} size={26} />
             <span class="name" style="color: {gemColor(g.color)}">{g.name}</span>
             <span class="tags">{tagText(g)}</span>
             {#if g.level_req}<span class="req">Lv {g.level_req}</span>{/if}
@@ -116,7 +117,10 @@
       </div>
       {#if current}
         <div class="detail">
-          <div class="dname" style="color: {gemColor(current.color)}">{current.name}</div>
+          <div class="dhead">
+            <GemIcon icon={current.icon} name={current.name} color={current.color} support={current.support} size={48} />
+            <div class="dname" style="color: {gemColor(current.color)}">{current.name}</div>
+          </div>
           <div class="dtags">{tagText(current)}</div>
           {#if current.description}<p>{current.description}</p>{/if}
           <div class="dmeta">
@@ -153,21 +157,18 @@
     color: var(--muted); padding: 0.5rem 0.5rem 0.2rem;
   }
   .row {
-    display: grid; grid-template-columns: 0.8rem auto minmax(0, 1fr) auto; align-items: center; gap: 0.55rem;
+    display: grid; grid-template-columns: 26px auto minmax(0, 1fr) auto; align-items: center; gap: 0.55rem;
     width: 100%; text-align: left; background: none; border: 0; border-radius: 5px;
     padding: 0.32rem 0.5rem; font: inherit; color: var(--text); cursor: pointer;
   }
   .row.active { background: var(--panel-2); }
   .row.misfit { opacity: 0.45; }
-  .gem {
-    width: 0.7rem; height: 0.7rem; transform: rotate(45deg); border-radius: 2px;
-    background: var(--c); box-shadow: 0 0 6px var(--c);
-  }
   .name { font-weight: 500; white-space: nowrap; }
   .tags { color: var(--muted); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .req { color: var(--muted); font-size: 0.72rem; }
   .none { color: var(--muted); padding: 0.6rem; }
   .detail { border-left: 1px solid var(--line); padding: 0.75rem; background: var(--bg); font-size: 0.82rem; }
+  .dhead { display: flex; align-items: center; gap: 0.6rem; }
   .dname { font-weight: 600; font-size: 0.95rem; }
   .dtags { color: var(--muted); font-size: 0.75rem; margin-top: 0.2rem; }
   .detail p { color: #d8cfbf; line-height: 1.4; }

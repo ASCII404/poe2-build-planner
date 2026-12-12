@@ -145,6 +145,11 @@ fn edit_a_build_from_scratch() {
     assert_eq!(groups.len(), 1);
     // Fireball is an intelligence (blue) gem.
     assert_eq!(groups[0]["gems"][0]["color"], 3);
+    // Its icon path matches PoB's packed skill art (public/gem-art).
+    assert!(groups[0]["gems"][0]["icon"]
+        .as_str()
+        .unwrap()
+        .starts_with("Art/2DArt/SkillIcons/"));
 
     // The gem picker's "works with this skill" list for the Fireball group.
     let fit = call(&mut e, "support_fit", json!({ "group": 1 }));
