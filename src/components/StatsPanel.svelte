@@ -2,7 +2,7 @@
   // Always-visible stats: headline tiles plus PoB's full sidebar. After each
   // change, the tiles show how much each stat moved.
   import type { CalcResult } from "../lib/engine";
-  import { keyStats, sidebarGroups, statDeltas } from "../lib/stats";
+  import { keyStats, sidebarSections, statDeltas } from "../lib/stats";
 
   interface Props {
     result: CalcResult | null;
@@ -12,7 +12,8 @@
 
   const headline = $derived(result ? keyStats(result.stats) : []);
   const deltas = $derived(result && previous ? statDeltas(previous.stats, result.stats) : {});
-  const groups = $derived(result ? sidebarGroups(result.sidebar) : []);
+  const sections = $derived(result ? sidebarSections(result.sidebar) : []);
+  const negative = (v?: string) => !!v && /^-\d/.test(v.trim());
 </script>
 
 <aside class="stats">
@@ -31,13 +32,18 @@
       {/each}
     </div>
     <div class="sidebar">
-      {#each groups as group, i (i)}
-        <dl>
-          {#each group as line, j (j)}
-            <dt>{line.label}</dt>
-            <dd>{line.value ?? ""}</dd>
-          {/each}
-        </dl>
+      {#each sections as section, i (i)}
+        <section>
+          <h4>{section.title}</h4>
+          <dl>
+            {#each section.lines as line, j (j)}
+              <div class="row">
+                <dt>{line.label}</dt>
+                <dd class:neg={section.title === "Resistances" && negative(line.value)}>{line.value ?? ""}</dd>
+              </div>
+            {/each}
+          </dl>
+        </section>
       {/each}
     </div>
   {:else}
@@ -49,15 +55,24 @@
   .stats { height: 100%; overflow: auto; padding: 0.9rem; border-left: 1px solid var(--line); background: var(--panel); }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 1rem; }
   .tile { background: var(--panel-2); border-radius: 6px; padding: 0.45rem 0.6rem; }
-  .tile .value { font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .tile .label { color: var(--muted); font-size: 0.75rem; display: flex; gap: 0.35rem; align-items: baseline; flex-wrap: wrap; }
+  .tile .value { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .label { color: #c9c1b0; font-size: 0.8rem; display: flex; gap: 0.35rem; align-items: baseline; flex-wrap: wrap; }
   .tile[data-tone="good"] .value { color: var(--good); }
   .tile[data-tone="bad"] .value { color: var(--bad); }
   .delta { font-weight: 600; }
   .delta.up { color: var(--good); }
   .delta.down { color: var(--bad); }
-  dl { display: grid; grid-template-columns: 1fr auto; gap: 0.1rem 0.75rem; margin: 0 0 0.7rem; font-size: 0.8rem; }
-  dt { color: var(--muted); }
-  dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  section { margin-bottom: 0.9rem; }
+  h4 {
+    margin: 0 0 0.3rem; padding-bottom: 0.2rem; border-bottom: 1px solid var(--line);
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent);
+  }
+  dl { margin: 0; font-size: 0.9rem; }
+  .row { display: flex; align-items: baseline; gap: 0.75rem; padding: 0.18rem 0.35rem; border-radius: 4px; }
+  .row:nth-child(even) { background: rgba(255, 255, 255, 0.03); }
+  .row:hover { background: rgba(200, 164, 93, 0.1); }
+  dt { flex: 1; min-width: 0; color: #c9c1b0; }
+  dd { margin: 0; text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  dd.neg { color: var(--bad); }
   .empty { color: var(--muted); }
 </style>
