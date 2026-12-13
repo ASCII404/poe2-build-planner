@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 pub struct ReadyInfo {
     pub pob_version: String,
     pub bridge_version: u32,
+    /// The newest passive tree version PoB knows ("1_0" = PoE2 1.0).
+    #[serde(default)]
+    pub game_version: Option<String>,
 }
 
 /// Who the build is: class, level and main skill.
