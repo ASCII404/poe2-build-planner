@@ -180,6 +180,8 @@ local STAT_KEYS = {
 	"LightningMaximumHitTaken", "ChaosMaximumHitTaken",
 	"TotalDPS", "TotalDotDPS", "CombinedDPS", "FullDPS", "AverageHit", "Speed", "CritChance", "CritMultiplier",
 	"HitChance", "Str", "Dex", "Int", "MovementSpeedMod",
+	"PhysicalDamageReduction", "EvadeChance", "MeleeEvadeChance", "DeflectChance",
+	"LifeRegenRecovery", "EnergyShieldRegenRecovery", "ManaRegenRecovery",
 }
 
 local function collectStats()

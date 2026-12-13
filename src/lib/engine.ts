@@ -92,6 +92,8 @@ export interface SkillGroup {
   enabled: boolean;
   source?: boolean;
   display?: string;
+  /** Counted in the build's combined damage (PoB's "Include in Full DPS"). */
+  full_dps?: boolean;
   gems: Gem[];
 }
 
@@ -335,6 +337,31 @@ export const openBuildFolder = () => invoke<void>("open_build_folder");
 
 const call = <T>(cmd: string, args: Record<string, unknown> = {}) => invoke<T>("engine_call", { cmd, args });
 
+/** One skill group calculated as the main skill, with the rest of the build as it is. */
+export interface SkillDamage {
+  group: number;
+  name: string;
+  icon?: string;
+  color?: number;
+  /** The skill part PoB calculated, for skills with several (e.g. "Explosion"). */
+  part?: string;
+  main?: boolean;
+  full_dps?: boolean;
+  kind?: "attack" | "spell";
+  /** PoB output: TotalDPS, AverageHit, Speed, CritChance, TotalDot, ManaCost, … */
+  stats: Record<string, number>;
+  /** For minion skills: the minion's name and its own output. */
+  minion?: string;
+  minion_stats?: Record<string, number>;
+}
+
+export interface SkillDamageResult {
+  skills: SkillDamage[];
+  /** PoB's Full DPS: the groups marked for it added together (0 if none are). */
+  full_dps: number;
+  full_dps_skills: { name: string; dps: number; count: number; part?: string }[];
+}
+
 export const editor = {
   getTree: () => call<TreeData>("get_tree"),
   getState: () => call<EditorResult>("get_state"),
@@ -348,6 +375,8 @@ export const editor = {
   listGems: () => call<{ gems: GemInfo[] }>("list_gems"),
   supportFit: (group: number) => call<{ names: string[] }>("support_fit", { group }),
   itemImpact: () => call<{ items: ItemImpact[] }>("item_impact"),
+  skillDamage: () => call<SkillDamageResult>("skill_damage"),
+  setFullDps: (group: number, on: boolean) => call<EditorResult>("set_full_dps", { group, on }),
   setSkills: (groups: SkillGroup[], main_group: number) => call<EditorResult>("set_skills", { groups, main_group }),
   equipItem: (args: EquipArgs) => call<EditorResult>("equip_item", { ...args }),
   searchItems: (query: string, slot?: string, kind?: "unique" | "base") =>

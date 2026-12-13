@@ -57,8 +57,10 @@ Build-editor commands (`engine/lua/bridge_editor.lua`). Each editing command ret
 | `reset_tree` | | same |
 | `preview_node` | `node` | path to the node and PoB's own "Allocating this will give you" lines; changes nothing |
 | `list_gems` | | every gem with name, support flag, tags |
-| `set_skills` | `groups: [{label?, enabled?, gems: [{name, level?, quality?, enabled?}]}]`, `main_group` | replaces the skill groups (groups granted by items or passives are kept) |
+| `set_skills` | `groups: [{label?, enabled?, full_dps?, gems: [{name, level?, quality?, enabled?}]}]`, `main_group` | replaces the skill groups (groups granted by items or passives are kept) |
 | `set_main_skill` | `group` | same |
+| `set_full_dps` | `group`, `on` | counts the group in PoB's Full DPS (the build's combined damage), or stops counting it; works for granted groups too |
+| `skill_damage` | | every enabled skill group calculated as the main skill with the rest of the build as it is: `skills: [{group, name, kind, main?, full_dps?, part?, stats, minion?, minion_stats?}]`, plus `full_dps` (PoB's combined total) and `full_dps_skills` (its breakdown); changes nothing |
 | `equip_item` | `text` (item text, as Ctrl+C in game copies it) or `unique` (name), optional `slot` | same |
 | `unequip_item` | `slot` | same |
 | `search_uniques` | `query`, optional `slot`, `limit` | matching unique items |

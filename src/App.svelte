@@ -453,6 +453,7 @@
   // --- Skills and items ------------------------------------------------------------
 
   const setSkills = (groups: SkillGroup[], main: number) => apply(() => editor.setSkills(groups, main));
+  const setFullDps = (group: number, on: boolean) => apply(() => editor.setFullDps(group, on));
   const equip = async (args: EquipArgs) => (await apply(() => editor.equipItem(args))) === true;
   const unequip = (slot: string) => apply(() => editor.unequipItem(slot));
   const setConfig = (values: Record<string, boolean | string>) => apply(() => editor.setConfig(values));
@@ -662,7 +663,7 @@
 
       <div class="panel" class:hidden={tab !== "overview"}>
         {#if result}
-          <OverviewPanel {result} active={tab === "overview"} onGoToItems={() => (tab = "items")} />
+          <OverviewPanel {result} {busy} active={tab === "overview"} onGoToItems={() => (tab = "items")} onFullDps={setFullDps} />
         {/if}
       </div>
 
