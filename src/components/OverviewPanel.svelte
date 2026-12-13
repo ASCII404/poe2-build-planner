@@ -2,11 +2,13 @@
   // Build overview: the gear laid out like the in-game inventory. Each slot
   // shows what its item does for the build (PoB's calculation of the build
   // with and without it); picking one shows its mods, those changes, and the
-  // allocated passives that boost it. The skills are listed underneath.
-  import { editor, type EditorResult, type ItemImpact } from "../lib/engine";
+  // allocated passives that boost it. Underneath, each skill's damage with
+  // the whole build behind it, and the combined damage of the build's combo.
+  import { editor, type EditorResult, type ItemImpact, type SkillDamage } from "../lib/engine";
   import { gemColor } from "../lib/gems";
   import { BELT_SLOTS, DOLL_SLOTS, dollUnit, impactList, rarityClass } from "../lib/overview";
   import { describeBuild } from "../lib/stats";
+  import { buildLabel, comboTotal, formatNumber, skillDps, skillLines } from "../lib/skillDamage";
   import GemIcon from "./GemIcon.svelte";
   import ItemArt from "./ItemArt.svelte";
   import KeywordText from "./KeywordText.svelte";
@@ -32,8 +34,11 @@
     /** Only fetch while the tab is visible. */
     active: boolean;
     onGoToItems: () => void;
+    /** Count a skill group in the build's combined damage, or stop counting it. */
+    onFullDps: (group: number, on: boolean) => void;
+    busy: boolean;
   }
-  let { result, active, onGoToItems }: Props = $props();
+  let { result, active, onGoToItems, onFullDps, busy }: Props = $props();
 
   const slots = $derived(new Map(result.editor.items.slots.map((s) => [s.slot, s.item])));
   let impacts = $state.raw<Map<string, ItemImpact>>(new Map());
@@ -59,6 +64,30 @@
     return () => { stale = true; };
   });
 
+  // Every skill calculated as the main skill, and the combo's total.
+  let damage = $state.raw<Map<number, SkillDamage>>(new Map());
+  let fullDps = $state(0);
+  let damageLoading = $state(false);
+  $effect(() => {
+    if (!active) return;
+    void result;
+    let stale = false;
+    damageLoading = true;
+    editor
+      .skillDamage()
+      .then((r) => {
+        if (stale) return;
+        damage = new Map(r.skills.map((s) => [s.group, s]));
+        fullDps = r.full_dps;
+      })
+      .catch(() => { if (!stale) damage = new Map(); })
+      .finally(() => { if (!stale) damageLoading = false; });
+    return () => { stale = true; };
+  });
+  const label = $derived(buildLabel(result.editor.skills.groups, result.editor.skills.main_group, result.build));
+  const combo = $derived(comboTotal([...damage.values()], fullDps));
+  const comboCount = $derived(result.editor.skills.groups.filter((g) => g.enabled && g.full_dps).length);
+
   const item = $derived(slots.get(selected));
   const impact = $derived(impacts.get(selected));
   const changes = $derived(impact ? impactList(impact.deltas, result.stats) : []);
@@ -77,7 +106,8 @@
 <div class="overview">
   <div class="left" bind:this={leftEl} bind:clientHeight={viewH}>
     <div class="title">
-      <h2>{describeBuild(result.build)}</h2>
+      <h2>{label || describeBuild(result.build)}</h2>
+      {#if label}<p class="who">{describeBuild(result.build)}</p>{/if}
       <p>{equippedCount ? `${equippedCount} items equipped. Pick one to see what it does for the build.` : "No gear yet."}
         {#if loading}<span class="muted"> Calculating…</span>{/if}</p>
     </div>
@@ -119,24 +149,52 @@
     </div>
     </div>
 
-    <h3>Skills</h3>
+    <h3>Skills and damage {#if damageLoading}<span class="muted calc">Calculating…</span>{/if}</h3>
     {#if skillGroups.length === 0}
       <p class="muted">No skills yet.</p>
+    {:else}
+      <div class="combo" class:none={combo === undefined}>
+        {#if combo !== undefined}
+          <span class="combo-label">Combined damage of your {comboCount === 1 ? "build's skill" : `${comboCount} combo skills`}</span>
+          <b>{formatNumber(combo)} DPS</b>
+        {:else}
+          <span class="combo-label">Tick <b>Count in build damage</b> on the skills your build is about to see them added up and named in the build's title.</span>
+        {/if}
+      </div>
     {/if}
     <div class="skills">
       {#each skillGroups as g (g.index)}
-        <div class="skill" class:main={g.index === result.editor.skills.main_group} class:off={!g.enabled}>
+        {@const d = g.index ? damage.get(g.index) : undefined}
+        {@const dps = d ? skillDps(d) : 0}
+        <div class="skill" class:main={g.index === result.editor.skills.main_group} class:incombo={g.full_dps} class:off={!g.enabled}>
           <div class="sname" style="color: {gemColor(g.gems[0]?.color)}">
             <GemIcon icon={g.gems[0]?.icon} name={g.gems[0]?.name} color={g.gems[0]?.color} size={34} />
-            {#if g.index === result.editor.skills.main_group}<span class="star">★</span>{/if}
-            {g.gems[0]?.name}
+            {#if g.index === result.editor.skills.main_group}<span class="star" title="Main skill">★</span>{/if}
+            {d?.name ?? g.gems[0]?.name}
             <span class="lvl">{g.gems[0]?.level}/{g.gems[0]?.quality}</span>
           </div>
+          {#if d && dps > 0}
+            <div class="dps"><b>{formatNumber(dps)}</b> DPS{#if d.minion}<span class="muted">{" · "}{d.minion}</span>{/if}{#if d.part}<span class="muted">{" · "}{d.part}</span>{/if}</div>
+            <div class="slines">
+              {#each skillLines(d) as l (l.label)}<span>{l.label}</span><b>{l.value}</b>{/each}
+            </div>
+          {:else if d}
+            <div class="nodmg">No damage of its own (a buff, aura or utility skill).</div>
+          {:else if !g.enabled}
+            <div class="nodmg">Disabled.</div>
+          {/if}
           <div class="supports">
             {#each g.gems.slice(1) as s, i (i)}
               <span class="chip" class:off={!s.enabled} style="--c: {gemColor(s.color)}">{s.name}</span>
             {/each}
           </div>
+          {#if g.index && g.enabled}
+            <label class="count" title="Adds this skill's damage to the build's combined damage (Path of Building's Full DPS) and names it in the build's title">
+              <input type="checkbox" checked={!!g.full_dps} disabled={busy}
+                onchange={(e) => onFullDps(g.index!, (e.currentTarget as HTMLInputElement).checked)} />
+              Count in build damage
+            </label>
+          {/if}
         </div>
       {/each}
     </div>
@@ -273,6 +331,23 @@
   .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.5rem; }
   .skill { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.7rem; }
   .skill.main { border-color: var(--accent); }
+  .skill.incombo { box-shadow: inset 3px 0 0 var(--accent); }
+  .who { margin: 0.15rem 0 0 !important; }
+  .calc { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 0.4rem; }
+  .combo {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem;
+    padding: 0.55rem 0.8rem; border-radius: 8px; border: 1px solid var(--accent); background: rgba(200, 164, 93, 0.08);
+  }
+  .combo > b { font-size: 1.2rem; color: var(--accent); white-space: nowrap; }
+  .combo.none { border-color: var(--line); background: var(--panel); }
+  .combo-label { color: var(--muted); font-size: 0.85rem; }
+  .combo-label b { color: var(--text); font-weight: 600; }
+  .dps { margin-top: 0.35rem; font-size: 0.85rem; color: var(--muted); }
+  .dps > b { font-size: 1.15rem; color: var(--text); }
+  .slines { display: grid; grid-template-columns: 1fr auto; gap: 0.05rem 0.8rem; margin-top: 0.25rem; font-size: 0.78rem; color: var(--muted); }
+  .slines b { color: var(--text); font-weight: 500; text-align: right; }
+  .nodmg { margin-top: 0.3rem; font-size: 0.78rem; color: var(--muted); }
+  .count { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.45rem; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 0.78rem; color: var(--muted); cursor: pointer; }
   .skill.off { opacity: 0.5; }
   .sname { font-weight: 600; display: flex; gap: 0.45rem; align-items: center; }
   .star { color: var(--accent); }

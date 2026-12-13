@@ -207,6 +207,7 @@ return function(ctx)
 				enabled = group.enabled ~= false,
 				source = (group.source or group.sourceItem or group.sourceNode) and true or nil,
 				display = strip(group.displayLabel),
+				full_dps = group.includeInFullDPS and true or nil,
 				gems = gems,
 			})
 		end
@@ -593,7 +594,8 @@ return function(ctx)
 				end
 			end
 			if #gemList > 0 then
-				local group = { label = g.label or "", enabled = g.enabled ~= false, gemList = gemList }
+				local group = { label = g.label or "", enabled = g.enabled ~= false, gemList = gemList,
+					includeInFullDPS = g.full_dps and true or nil }
 				skillsTab:ProcessSocketGroup(group)
 				t_insert(list, group)
 			end
@@ -630,6 +632,98 @@ return function(ctx)
 		build.mainSocketGroup = index
 		recalc(build)
 		return changed(build)
+	end
+
+	-- Counts a skill group in the build's combined damage (PoB's "Include
+	-- in Full DPS"), or stops counting it. Works for granted groups too.
+	function commands.set_full_dps(req)
+		local build = requireBuild()
+		local index = tonumber(req.group)
+		local group = index and build.skillsTab.socketGroupList[index]
+		if not group then
+			fail("no skill group " .. tostring(req.group))
+		end
+		group.includeInFullDPS = req.on and true or nil
+		build.skillsTab:AddUndoState()
+		recalc(build)
+		return changed(build)
+	end
+
+	-- Numbers worth showing for one calculated skill; missing ones are left out.
+	local SKILL_KEYS = {
+		"TotalDPS", "CombinedDPS", "AverageHit", "AverageDamage", "Speed", "HitChance",
+		"CritChance", "CritMultiplier", "TotalDot", "BleedDPS", "IgniteDPS", "PoisonDPS",
+		"ImpaleDPS", "DecayDPS", "WithDotDPS", "ManaCost", "ManaPerSecondCost",
+		"LifeCost", "AreaOfEffectRadiusMetres", "ProjectileCount", "Duration",
+	}
+	local function pickOutput(output)
+		local out = { }
+		for _, key in ipairs(SKILL_KEYS) do
+			local v = output and output[key]
+			if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then
+				out[key] = v
+			end
+		end
+		return out
+	end
+
+	-- Every enabled skill group calculated as if it were the main skill, with
+	-- the rest of the build as it is (the way PoB's Calcs tab and Full DPS do
+	-- it), plus PoB's combined damage of the groups marked for Full DPS.
+	function commands.skill_damage()
+		local build = requireBuild()
+		local calcs = build.calcsTab.calcs
+		local savedMain = build.mainSocketGroup
+		local skills = { }
+		for i, group in ipairs(build.skillsTab.socketGroupList) do
+			local hasActive = false
+			for _, gem in ipairs(group.gemList or { }) do
+				local effect = gem.gemData and gem.gemData.grantedEffect
+				if gem.enabled ~= false and effect and not effect.support then
+					hasActive = true
+				end
+			end
+			if group.enabled ~= false and (hasActive or group.source) then
+				local ok, env = pcall(calcs.initEnv, build, "CALCULATOR", { mainSocketGroup = i })
+				if ok and env then
+					ok = pcall(calcs.perform, env)
+				end
+				local skill = ok and env and env.player.mainSkill
+				if skill and skill.socketGroup == group and skill.activeEffect then
+					local effect = skill.activeEffect.grantedEffect
+					local statSet = skill.activeEffect.statSetCalcs or skill.activeEffect.statSet
+					local flags = statSet and statSet.skillFlags or skill.skillFlags or { }
+					local entry = {
+						group = i,
+						name = strip(calcs.getActiveSkillDisplayName(skill)),
+						icon = effect.icon ~= "" and effect.icon or nil,
+						color = effect.color,
+						part = skill.skillPartName and strip(skill.skillPartName) or nil,
+						main = i == savedMain or nil,
+						full_dps = group.includeInFullDPS and true or nil,
+						kind = flags.attack and "attack" or flags.spell and "spell" or nil,
+						stats = pickOutput(env.player.output),
+					}
+					if env.minion and env.minion.output then
+						entry.minion = env.minion.minionData and strip(env.minion.minionData.name) or "Minion"
+						entry.minion_stats = pickOutput(env.minion.output)
+					end
+					t_insert(skills, entry)
+				end
+			end
+		end
+		build.mainSocketGroup = savedMain
+		local out = build.calcsTab.mainOutput or { }
+		local combo = { }
+		for _, s in ipairs(out.SkillDPS or { }) do
+			t_insert(combo, { name = strip(s.name), dps = s.dps, count = s.count,
+				part = s.skillPart and s.skillPart ~= "" and strip(s.skillPart) or nil })
+		end
+		return {
+			skills = skills,
+			full_dps = (type(out.FullDPS) == "number" and out.FullDPS == out.FullDPS) and out.FullDPS or 0,
+			full_dps_skills = combo,
+		}
 	end
 
 	---------------------------------------------------------------------------

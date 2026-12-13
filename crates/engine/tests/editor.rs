@@ -166,6 +166,56 @@ fn edit_a_build_from_scratch() {
         .unwrap()
         .starts_with("Art/2DArt/SkillIcons/"));
 
+    // Per-skill damage: a second skill is calculated as if it were the main
+    // skill, and marking both for Full DPS gives a combined total.
+    let r = call(
+        &mut e,
+        "set_skills",
+        json!({ "groups": [
+            { "gems": [{ "name": "Fireball", "level": 20 }], "full_dps": true },
+            { "gems": [{ "name": "Spark", "level": 20 }] },
+        ], "main_group": 1 }),
+    );
+    assert_eq!(r["build"]["main_skill"], "Fireball");
+    let groups = r["editor"]["skills"]["groups"].as_array().unwrap();
+    assert_eq!(groups[0]["full_dps"], true);
+    assert!(groups[1]["full_dps"].is_null());
+    let r = call(&mut e, "set_full_dps", json!({ "group": 2, "on": true }));
+    assert_eq!(r["editor"]["skills"]["groups"][1]["full_dps"], true);
+    let dmg = call(&mut e, "skill_damage", json!({}));
+    let skills = dmg["skills"].as_array().unwrap();
+    assert_eq!(skills.len(), 2, "{dmg}");
+    let fireball = skills.iter().find(|s| s["name"] == "Fireball").unwrap();
+    let spark = skills.iter().find(|s| s["name"] == "Spark").unwrap();
+    assert_eq!(fireball["main"], true);
+    assert!(spark["main"].is_null());
+    assert_eq!(spark["kind"], "spell");
+    let fb = fireball["stats"]["TotalDPS"].as_f64().unwrap();
+    let sp = spark["stats"]["TotalDPS"].as_f64().unwrap();
+    assert!(fb > 0.0 && sp > 0.0, "{dmg}");
+    assert!(spark["stats"]["AverageHit"].as_f64().unwrap() > 0.0);
+    // Fireball's numbers match the main build's, which is Fireball.
+    assert!((fb - stat(&r, "TotalDPS")).abs() < 1e-6 * fb.max(1.0), "{fb} vs {}", stat(&r, "TotalDPS"));
+    let full = dmg["full_dps"].as_f64().unwrap();
+    assert!(full >= fb + sp - 1.0, "Full DPS {full} < {fb} + {sp}");
+    // PoB's breakdown: each skill, plus lines like "Best Ignite DPS".
+    let parts: Vec<&str> = dmg["full_dps_skills"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["name"].as_str().unwrap())
+        .collect();
+    assert!(parts.contains(&"Fireball") && parts.contains(&"Spark"), "{parts:?}");
+    // Computing every skill doesn't move the main skill.
+    let r = call(&mut e, "calculate", json!({}));
+    assert_eq!(r["build"]["main_skill"], "Fireball");
+    let r = call(
+        &mut e,
+        "set_skills",
+        json!({ "groups": [{ "gems": [{ "name": "Fireball", "level": 20 }] }], "main_group": 1 }),
+    );
+    assert!(r["editor"]["skills"]["groups"][0]["full_dps"].is_null());
+
     // The gem picker's "works with this skill" list for the Fireball group.
     let fit = call(&mut e, "support_fit", json!({ "group": 1 }));
     let fit: Vec<&str> = fit["names"]

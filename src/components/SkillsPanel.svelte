@@ -55,7 +55,7 @@
   });
 
   const clone = (): SkillGroup[] =>
-    editable.map((g) => ({ label: g.label, enabled: g.enabled, gems: g.gems.map((x) => ({ ...x })) }));
+    editable.map((g) => ({ label: g.label, enabled: g.enabled, full_dps: g.full_dps, gems: g.gems.map((x) => ({ ...x })) }));
 
   // Index among all groups (what PoB calls the main socket group).
   const pobIndex = (g: SkillGroup) => g.index ?? 0;
@@ -106,6 +106,12 @@
   function toggleGroup(i: number) {
     const next = clone();
     next[i].enabled = !next[i].enabled;
+    commit(next);
+  }
+
+  function toggleFullDps(i: number) {
+    const next = clone();
+    next[i].full_dps = !next[i].full_dps;
     commit(next);
   }
 
@@ -169,11 +175,15 @@
         <button class="main-btn" class:on={isMain(group)} onclick={() => commit(clone(), pobIndex(group))} disabled={busy || isMain(group)}>
           {isMain(group) ? "★ Main skill" : "☆ Make main skill"}
         </button>
+        <label class="count" title="Adds this skill's damage to the build's combined damage (Path of Building's Full DPS) and names it in the Build overview's title">
+          <input type="checkbox" checked={!!group.full_dps} disabled={busy} onchange={() => toggleFullDps(selIndex)} />
+          Count in build damage
+        </label>
         <button onclick={() => toggleGroup(selIndex)} disabled={busy}>{group.enabled ? "Disable" : "Enable"}</button>
         <button class="danger" onclick={() => removeGroup(selIndex)} disabled={busy}>Remove</button>
       </header>
       <p class="sub">
-        {isMain(group) ? "The stats panel shows this skill's damage." : "Make it the main skill to see its damage in the stats panel."}
+        {isMain(group) ? "The stats panel shows this skill's damage." : "Make it the main skill to see its damage in the stats panel. Build overview shows every skill's damage."}
       </p>
 
       <div class="gem-list">
@@ -258,6 +268,7 @@
   .links { display: flex; gap: 2px; }
   .links i { width: 5px; height: 5px; border-radius: 50%; background: #8fb3d9; display: block; }
   .star { color: var(--accent); }
+  .count { display: flex; align-items: center; gap: 0.3rem; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 0.82rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
   .star-btn { background: none; border: 0; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 0 0.2rem; }
   .star-btn.on { color: var(--accent); }
 
