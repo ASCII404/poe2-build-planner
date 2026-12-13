@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pob_engine::{Engine, EnginePaths, REQUEST_TIMEOUT, STARTUP_TIMEOUT};
+use pob_engine::{Channel, Engine, EnginePaths, REQUEST_TIMEOUT, STARTUP_TIMEOUT};
 use serde_json::{json, Value};
 
 fn engine() -> Engine {
@@ -39,6 +39,12 @@ fn rules_read_only_what_pob_cannot() {
         let id = r["id"].as_str().unwrap();
         assert!(ids.insert(id.to_string()), "duplicate rule id {id}");
         assert!(r["example"].is_string(), "rule {id} has no example");
+        // A rule for a line only the newer (Beta) PoB2 lost: the Stable
+        // PoB2 reads it itself, so the rule never runs there.
+        if r["older_pob_reads"] == true && Channel::from_env() == Channel::Stable {
+            assert_eq!(r["pob_reads"], true, "rule {id}: Stable PoB2 no longer reads {:?}", r["example"]);
+            continue;
+        }
         assert_eq!(r["matches"], true, "rule {id} doesn't match its example: {r}");
         assert_eq!(r["read"], true, "rule {id}: example still not read: {r}");
         assert_eq!(

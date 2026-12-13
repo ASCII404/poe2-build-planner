@@ -8,6 +8,8 @@
 --           "info": the line changes nothing PoB calculates (pickup range,
 --                   choosing a reward, ...); it's read as "no modifiers"
 --   example a line from the game's passive tree, checked by the engine tests
+--   older_pob_reads  true when the Stable PoB2 reads the line itself and
+--           only the newer Beta PoB2 lost it (the tests allow that on Stable)
 --
 -- Only map lines onto mechanics PoB already calculates. When a line needs a
 -- mechanic PoB doesn't have (Archon, Glory, Shades, Remnants, Slow
@@ -227,6 +229,15 @@ return {
 		id = "remove_ailment_from_you_on_flask", kind = "info",
 		pattern = "^remove [%a ]+ from you when you use a %a+ flask$",
 		example = "Remove Corrupted Blood from you when you use a Life Flask",
+	},
+	-- Beta PoB2 renamed Darkness to Nightguard (PoE2 1.0), but three tree
+	-- nodes still say "Maximum Darkness", so Beta stopped counting them.
+	-- Stable PoB2 still reads them as Darkness itself.
+	{
+		id = "maximum_darkness_as_nightguard", kind = "rule", older_pob_reads = true,
+		pattern = "^%+(%d+) to maximum darkness$",
+		example = "+3 to Maximum Darkness",
+		mods = function(n) return { mod("Nightguard", "BASE", tonumber(n)) } end,
 	},
 	{
 		id = "stealth_detection_range", kind = "info",

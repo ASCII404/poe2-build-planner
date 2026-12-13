@@ -434,7 +434,7 @@ require("bridge_editor")({
 function commands.extension_rules()
 	local rules = { }
 	for _, r in ipairs(pobExtensions.rules) do
-		local entry = { id = r.id, kind = r.kind, source = r.source, example = r.example }
+		local entry = { id = r.id, kind = r.kind, source = r.source, example = r.example, older_pob_reads = r.older_pob_reads }
 		if r.example then
 			local list, extra = pobExtensions.pobParse(r.example)
 			entry.pob_reads = (list and not extra) and true or false
