@@ -9,8 +9,6 @@
   import { BELT_SLOTS, DOLL_SLOTS, dollUnit, impactList, rarityClass } from "../lib/overview";
   import { describeBuild } from "../lib/stats";
   import { buildLabel, comboTotal, formatNumber, skillDps, skillLines } from "../lib/skillDamage";
-  import { buildProfile } from "../lib/radar";
-  import RadarChart from "./RadarChart.svelte";
   import GemIcon from "./GemIcon.svelte";
   import ItemArt from "./ItemArt.svelte";
   import SlotSilhouette from "./SlotSilhouette.svelte";
@@ -30,10 +28,7 @@
     if (leftEl && gearEl) gearTop = gearEl.getBoundingClientRect().top - leftEl.getBoundingClientRect().top + leftEl.scrollTop;
   });
   // Leave a little room under the flasks so the Skills heading still peeks in.
-  // The build's profile sits beside the gear when there's room, else under it.
-  const RADAR_W = 390;
-  const radarSide = $derived(gearW >= 820);
-  const UNIT = $derived(dollUnit(radarSide ? gearW - RADAR_W - 16 : gearW, viewH - gearTop - 56));
+  const UNIT = $derived(dollUnit(gearW, viewH - gearTop - 56));
 
   interface Props {
     result: EditorResult;
@@ -92,7 +87,6 @@
   });
   const label = $derived(buildLabel(result.editor.skills.groups, result.editor.skills.main_group, result.build));
   const combo = $derived(comboTotal([...damage.values()], fullDps));
-  const profile = $derived(buildProfile(result.stats, combo));
   const comboCount = $derived(result.editor.skills.groups.filter((g) => g.enabled && g.full_dps).length);
 
   const item = $derived(slots.get(selected));
@@ -120,7 +114,6 @@
     </div>
 
     <div class="sizer" bind:clientWidth={gearW}></div>
-    <div class="gear-row" class:side={radarSide}>
     <div class="gear" bind:this={gearEl} style="--u: {UNIT}px">
     <div class="doll">
       {#each DOLL_SLOTS as s (s.slot)}
@@ -159,12 +152,6 @@
     </div>
     </div>
 
-    <div class="profile">
-      <h3>Build profile</h3>
-      <RadarChart axes={profile} size={radarSide ? 250 : 220} />
-      <p class="hint">Hover a label to see how it's scored.</p>
-    </div>
-    </div>
 
     <h3>Skills and damage {#if damageLoading}<span class="muted calc">Calculating…</span>{/if}</h3>
     {#if skillGroups.length === 0}
@@ -351,11 +338,6 @@
   .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.5rem; }
   .skill { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.7rem; }
   .skill.main { border-color: var(--accent); }
-  .gear-row { display: flex; flex-direction: column; gap: 1rem; }
-  .gear-row.side { flex-direction: row; align-items: flex-start; }
-  .profile { flex: none; }
-  .profile h3 { margin-top: 0; }
-  .gear-row:not(.side) .profile h3 { margin-top: 0.4rem; }
   .skill.incombo { box-shadow: inset 3px 0 0 var(--accent); }
   .who { margin: 0.15rem 0 0 !important; }
   .calc { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 0.4rem; }
