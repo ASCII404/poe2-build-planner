@@ -161,6 +161,31 @@ local function decodePobCode(code)
 	return xmlText
 end
 
+-- Path of Building for PoE 1 codes look just like PoE 2 ones (same base64 +
+-- zlib + XML), and build sites such as poe.ninja list both games. PoB2 can't
+-- load them: different classes, tree, gems and items. Spot them up front so
+-- the user gets a plain answer instead of "PoB couldn't load this build".
+-- PoE 1 PoB writes targetVersion="3_0" and treeVersion="3_xx"; PoB2 writes
+-- targetVersion="0_1" and treeVersion="0_x"/"1_x".
+local function poe1BuildMessage(xmlText)
+	local head = xmlText:sub(1, 4096)
+	local buildTag = head:match("<Build%s[^>]*>")
+	local target = buildTag and buildTag:match('targetVersion="([^"]*)"')
+	local tree = xmlText:match('<Spec%s[^>]-treeVersion="([^"]*)"')
+	local isPoe1 = (target and target:match("^[23]_")) or (not target and tree and tree:match("^[23]_"))
+	if not isPoe1 then
+		return nil
+	end
+	local what = ""
+	local class = buildTag and (buildTag:match('ascendClassName="([^"]*)"') or buildTag:match('className="([^"]*)"'))
+	if class and class ~= "" and class ~= "None" then
+		what = " (" .. class .. (tree and (", passive tree " .. tree:gsub("_", ".")) or "") .. ")"
+	end
+	return "This is a Path of Exile 1 build" .. what .. ". This app plans Path of Exile 2 builds only, "
+		.. "and a PoE 1 build can't be converted: the classes, passive tree, gems and items are different. "
+		.. "On poe.ninja, open the Path of Exile 2 builds and copy the code from there."
+end
+
 local function encodePobCode(xmlText)
 	local packed = Deflate(xmlText)
 	return (common.base64.encode(packed):gsub("+", "-"):gsub("/", "_"))
@@ -294,6 +319,10 @@ function commands.load_build(req)
 		if not xmlText then
 			error({ msg = err })
 		end
+	end
+	local poe1 = poe1BuildMessage(xmlText)
+	if poe1 then
+		error({ msg = poe1 })
 	end
 	main.promptMsg = nil
 	main:SetMode("BUILD", false, req.name or "Imported build", xmlText)

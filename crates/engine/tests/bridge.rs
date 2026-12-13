@@ -149,3 +149,21 @@ fn service_restarts_a_dead_engine() {
     let r2 = svc.calculate().unwrap();
     assert_eq!(r1.stats, r2.stats);
 }
+
+#[test]
+fn poe1_codes_get_a_plain_explanation() {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let mut engine = Engine::start(&paths(), STARTUP_TIMEOUT).unwrap();
+
+    // A Path of Building (PoE 1) code, as poe.ninja's PoE 1 builds give:
+    // Chieftain, targetVersion 3_0, tree 3_30.
+    let poe1 = "eNpdT0FuAjEMPMMrIt_pbrUXDhuQWFEJIdqq3XJFJjFgKWSrJGzb39cpVCBu9sx4xlNPv49O9RQid17D40MJirzpLPu9ho_2aTSG6WRYv2I6vOxmJ3aZmQwH9d-sMBrytnEY4zMeSUNzYNolZA9qi95y0rAMyOlHAHOVrTDgyVIA5agnJ8mlJCcMe0rr_2-qjWA909eqs3LTvs3nUOTsNhApNIl7ev8kI9cg8KDOi0pC3lhU5SV4YbPu9uOMVKC8uEcNZ-sie0vh4r7xL6EvXxU";
+    let err = engine.load_pob_code(poe1, REQUEST_TIMEOUT).unwrap_err();
+    let msg = format!("{err:?}");
+    assert!(msg.contains("Path of Exile 1 build"), "{msg}");
+    assert!(msg.contains("Chieftain, passive tree 3.30"), "{msg}");
+
+    // PoE 2 codes still load.
+    engine.load_pob_code(&fixture(), REQUEST_TIMEOUT).unwrap();
+    engine.quit();
+}
