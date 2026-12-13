@@ -37,6 +37,9 @@ jobs:
           # Oldest supported Ubuntu, so the AppImage and binaries run on older distros too.
           - os: ubuntu-22.04
     runs-on: ${{ matrix.os }}
+    # The update signing secrets live in the POE2 environment. Pull request
+    # test builds don't use it (they publish nothing and need no signing).
+    environment: ${{ github.event_name != 'pull_request' && 'POE2' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:

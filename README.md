@@ -163,7 +163,7 @@ Change `tag`, `commit` and `version` (what PoB reports in its manifest) in `engi
 npx tauri signer generate -w "$HOME/.tauri/poe2-build-planner.key"
 ```
 
-Then in GitHub, **Settings › Secrets and variables › Actions › New repository secret**, add `TAURI_SIGNING_PRIVATE_KEY` (the contents of the `.key` file), `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (the password you chose) and `TAURI_SIGNING_PUBLIC_KEY` (the contents of the `.key.pub` file). Without them, releases still build, and the Update button points to the download page instead.
+Then in GitHub, **Settings › Environments › POE2** (the release job's environment), add the secrets `TAURI_SIGNING_PRIVATE_KEY` (the contents of the `.key` file), `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (the password you chose) and `TAURI_SIGNING_PUBLIC_KEY` (the contents of the `.key.pub` file). Without them, releases still build, and the Update button points to the download page instead.
 
 Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `Cargo.toml`, add `docs/release-notes/vX.Y.Z.md`, then push a tag:
 
