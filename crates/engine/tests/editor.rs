@@ -606,6 +606,28 @@ fn cannot_spend_more_points_than_available() {
     assert_eq!(level, (used + 1 - 24).min(100), "level {level} with {p}");
     assert_eq!(r["editor"]["level"], r["build"]["level"]);
     assert!(stat(&r, "Life") > stat(&before, "Life") + 100.0, "life didn't follow the level");
+
+    // Spend the last points one node at a time: the 24 quest points stay
+    // usable past the 99 level points, and level 100 never blocks them.
+    let taken: std::collections::HashSet<u64> = allocated(&r).into_iter().collect();
+    let mut r = r;
+    for n in nodes.iter().filter(|n| n["ascendancy"].is_null()) {
+        let id = n["id"].as_u64().unwrap();
+        let p = &r["editor"]["tree"]["points"];
+        if p["used"] == p["max"] {
+            break;
+        }
+        if taken.contains(&id) || n["type"] == "ClassStart" {
+            continue;
+        }
+        if e.request("toggle_node", json!({ "node": id }), REQUEST_TIMEOUT).is_ok() {
+            r = call(&mut e, "get_state", json!({}));
+        }
+    }
+    let p = &r["editor"]["tree"]["points"];
+    assert_eq!(p["max"].as_u64(), Some(123), "{p}");
+    assert_eq!(p["used"].as_u64(), Some(123), "{p}");
+    assert_eq!(r["build"]["level"].as_u64(), Some(100), "{p}");
     e.quit();
 }
 
