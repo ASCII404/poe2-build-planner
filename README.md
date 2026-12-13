@@ -4,7 +4,7 @@
 
 **A Path of Exile 2 build planner with live stats from Path of Building 2's own engine, running on your PC.**
 
-[![Release](https://img.shields.io/badge/release-v0.1.2-c8a85b)](https://github.com/ASCII404/poe2-build-planner/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.1.3-c8a85b)](https://github.com/ASCII404/poe2-build-planner/releases/latest)
 [![CI](https://github.com/ASCII404/poe2-build-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/ASCII404/poe2-build-planner/actions/workflows/ci.yml)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-4a6f8a)
 ![Engine](https://img.shields.io/badge/engine-Path%20of%20Building%202-6b4f2a)
