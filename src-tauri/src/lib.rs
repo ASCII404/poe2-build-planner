@@ -409,6 +409,12 @@ fn delete_saved_build(app: tauri::AppHandle, id: String) -> Result<(), String> {
     library::delete(&library::library_dir(&app)?, &id)
 }
 
+/// Command-line modes that run without a window (the Windows installer
+/// imports game data this way). Returns the exit code, or None to start the app.
+pub fn headless(args: &[String]) -> Option<i32> {
+    (args.first().map(String::as_str) == Some("--import-game-data")).then(|| game_data::headless(&args[1..]))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()

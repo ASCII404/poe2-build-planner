@@ -27,7 +27,11 @@
 
   onMount(async () => {
     if (!status) return; // not in the app
-    if (!status.imported && !localStorage.getItem(DISMISSED) && !(await hasBundledGameData())) open = true;
+    if (status.imported || localStorage.getItem(DISMISSED) || (await hasBundledGameData())) return;
+    open = true;
+    // First start with the game found (portable copies, Linux; the Windows
+    // installer already did this): import right away, no question needed.
+    if (status.game_dir) run(status.game_dir);
   });
 
   async function run(dir: string) {
@@ -71,7 +75,10 @@
 {#if open}
   <div class="banner gamedata">
     {#if running}
-      <div>Reading your game files: {step}… <span class="muted">({Math.round(fraction * 100)}%)</span></div>
+      <div>
+        Getting item pictures, the Atlas tree and keyword tooltips from your Path of Exile 2 install (read-only, nothing in the game changes):
+        {step}… <span class="muted">({Math.round(fraction * 100)}%)</span>
+      </div>
       <progress max="1" value={fraction}></progress>
     {:else if done}
       Imported {done.bases + done.uniques} item pictures, {done.gems} gem pictures, the Atlas tree ({done.atlas_nodes} passives)

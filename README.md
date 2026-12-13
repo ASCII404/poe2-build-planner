@@ -22,7 +22,7 @@
 ## Features
 
 - **Live stats from the real engine.** Every click is recalculated by [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), running locally and headless. Each headline number shows how much your last change moved it.
-- **Passive tree in the game's own art**, from GGG's official export: click to allocate along the shortest path, hover to preview what a passive would change, search, ascendancy view, and attribute choice on "+5 to any Attribute" nodes.
+- **Passive tree in the game's own art**, from GGG's official export: click to allocate along the shortest path, hover to preview what a passive would change, search, every ascendancy of your class side by side (taking a passive in one locks the others until you reset it), and attribute choice on "+5 to any Attribute" nodes.
 - **Skills like Path of Building**: skill groups, a gem picker with icons and tags, supports that fit the skill, gem details with their effect on your build, level and quality, main skill.
 - **Items**: pick any unique or base, paste an item from the game (Ctrl+C), or craft one with real mod tiers and rolls, and see what it changes before you equip it.
 - **Build overview**: your gear laid out like the in-game inventory, with what each item adds to the build and which passives boost it.
@@ -52,7 +52,7 @@ Notes for this first version:
 
 - The downloads aren't code-signed yet, so Windows SmartScreen may say it "protected your PC". Choose **More info › Run anyway**. Check the file against `SHA256SUMS.txt` on the release page if you like.
 - **Updates from inside the app**: when a new version is out, the app says so and **Update now** downloads, checks the signature, installs and restarts (Windows installer, AppImage and the portable versions; the .deb links to the download page).
-- The **Atlas tree**, **support gem and item pictures** and **keyword tooltips** are made from the game's own files, so the downloads don't include them. On first start the app offers to **import them from your own Path of Exile 2 install**: it finds the game (Steam on any drive, the standalone client, or Steam's folder on Linux), or you pick the folder, and it takes under a minute. The app only reads the game's files, never changes them, and keeps the result in its own data folder. **Game data** in the toolbar runs it again after a game patch.
+- The **Atlas tree**, **support gem and item pictures** and **keyword tooltips** are made from the game's own files, so the downloads don't include them. They're **imported from your own Path of Exile 2 install** instead: the Windows installer finds the game (Steam on any drive or the standalone client) and imports them as its last step; the portable versions and the AppImage do the same on first start (Steam's folder on Linux too). If the game isn't found, the app asks for the folder. It takes under a minute. The app only reads the game's files, never changes them, and keeps the result in its own data folder. **Game data** in the toolbar runs it again after a game patch.
 - The app makes no network requests on its own. It only goes online when you import a build from a link.
 
 ## Ground rules

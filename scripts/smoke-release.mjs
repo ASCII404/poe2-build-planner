@@ -5,7 +5,7 @@
 // waits for it to start pob-engine-host and keep it running (the engine host
 // exits at once if PoB fails to load).
 import { execFileSync, execSync, spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, existsSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,6 +74,14 @@ if (win) {
   await sleep(3000);
   const exe = readdirSync(dir).find((f) => f.endsWith(".exe") && !/^(uninstall|pob-engine-host)/i.test(f));
   console.log(`Installed to ${dir}: ${readdirSync(dir).join(", ")}`);
+  // The installer's post-install hook runs the game data import (no game on
+  // the build machine, so it only logs that it found none).
+  const importLog = join(process.env.LOCALAPPDATA ?? "", "dev.poe2buildplanner.desktop", "game-data-import.log");
+  if (!existsSync(importLog)) {
+    console.error(`FAILED: the installer didn't run the game data import (no ${importLog}).`);
+    process.exit(1);
+  }
+  console.log(`Installer import log: ${readFileSync(importLog, "utf8").trim()}`);
   await check("NSIS install", join(dir, exe), []);
 } else {
   const deb = readdirSync(join(bundle, "deb")).find((f) => f.endsWith(".deb"));
