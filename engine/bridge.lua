@@ -235,6 +235,27 @@ local function buildSummary()
 	}
 end
 
+-- The character level follows the allocated passives (PoB's "Auto" level:
+-- level 1 with no points, then one level per point after the quest points).
+-- PoB estimates it after a calculation, so calculate once more when it moved.
+local function autoLevel()
+	build = main.modes["BUILD"] or build
+	if not build or not build.spec then return end
+	build.characterLevelAutoMode = true
+	if build.controls.levelScalingButton then
+		build.controls.levelScalingButton.label = "Auto"
+	end
+	local before = build.characterLevel
+	build.configTab:BuildModList()
+	build.buildFlag = true
+	runCallback("OnFrame")
+	if build.characterLevel ~= before then
+		build.configTab:BuildModList()
+		build.buildFlag = true
+		runCallback("OnFrame")
+	end
+end
+
 local function calcResult()
 	-- Editing commands may open a new build (SetMode); always use the live one.
 	build = main.modes["BUILD"] or build
@@ -281,6 +302,7 @@ function commands.load_build(req)
 	if not isLoaded() then
 		error({ msg = "PoB couldn't load this build" })
 	end
+	autoLevel()
 	return calcResult()
 end
 
@@ -303,6 +325,7 @@ function commands.new_build()
 	main:SetMode("BUILD", false, "New build")
 	runCallback("OnFrame")
 	build = main.modes["BUILD"]
+	autoLevel()
 	return calcResult()
 end
 
@@ -311,6 +334,7 @@ require("bridge_editor")({
 	commands = commands,
 	build = function() return main.modes["BUILD"] or build end,
 	calcResult = calcResult,
+	autoLevel = autoLevel,
 	stat_keys = STAT_KEYS,
 })
 

@@ -339,7 +339,6 @@ export const editor = {
   getTree: () => call<TreeData>("get_tree"),
   getState: () => call<EditorResult>("get_state"),
   newBuild: () => call<EditorResult>("new_build"),
-  setLevel: (level: number) => call<EditorResult>("set_level", { level }),
   setClass: (class_id: number) => call<EditorResult>("set_class", { class_id }),
   setAscendancy: (ascendancy_id: number) => call<EditorResult>("set_ascendancy", { ascendancy_id }),
   toggleNode: (node: number) => call<EditorResult>("toggle_node", { node }),

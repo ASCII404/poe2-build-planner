@@ -235,10 +235,6 @@
   // and unlocks the others.
   const setAscendancy = (id: number) => apply(() => editor.setAscendancy(id));
 
-  function setLevel(e: Event) {
-    const v = parseInt((e.currentTarget as HTMLInputElement).value, 10);
-    if (Number.isFinite(v)) apply(() => editor.setLevel(Math.min(100, Math.max(1, v))));
-  }
 
   // --- Import / export ----------------------------------------------------------
 
@@ -399,13 +395,12 @@
 
 <div class="shell">
   <header>
-    <h1>PoE2 Build Planner</h1>
     {#if ed && tree}
       <div class="character">
         <select value={String(ed.tree.class_id)} onchange={setClass} disabled={busy} aria-label="Class">
           {#each tree.data.classes as c (c.id)}<option value={String(c.id)}>{c.name}</option>{/each}
         </select>
-        <label class="inline">Level <input type="number" min="1" max="100" value={ed.level} onchange={setLevel} disabled={busy} /></label>
+        <span class="level" title="Your level follows the passives you allocate (Path of Building's estimate, counting quest passive points)">Level <b>{ed.level}</b></span>
         <span class="points" title="Passive points used / available (from Path of Building)">
           Passives <b>{ed.tree.points.used}{ed.tree.points.max ? ` / ${ed.tree.points.max}` : ""}</b>
           · {ascName ?? "Ascendancy"} <b>{ed.tree.points.ascendancy_used} / {ed.tree.points.ascendancy_max}</b>
@@ -644,12 +639,11 @@
   .shell { height: 100vh; display: flex; flex-direction: column; }
   header { flex-wrap: wrap; }
   .character { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .character select, .character input {
+  .character select {
     background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.4rem; font: inherit;
   }
-  .character input { width: 4rem; }
-  .inline { display: flex; align-items: center; gap: 0.3rem; margin: 0; text-transform: none; letter-spacing: 0; font-size: 0.9rem; font-weight: 400; color: var(--muted); }
-  .points { color: var(--muted); font-size: 0.85rem; }
+  .points, .level { color: var(--muted); font-size: 0.9rem; }
+  .level b { color: var(--text); }
   .points b { color: var(--text); }
   .spacer { flex: 1; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
