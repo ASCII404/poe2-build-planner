@@ -607,7 +607,7 @@
   .points { color: var(--muted); font-size: 0.85rem; }
   .points b { color: var(--text); }
   .spacer { flex: 1; }
-  .actions { display: flex; gap: 0.4rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   .banner { margin: 0.6rem 1rem 0; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
   .banner.ok { border-color: var(--good); }
   .build-name { width: 12rem; }
@@ -619,7 +619,7 @@
   .banner.import textarea { width: 100%; }
   .banner.import .import-main { flex: 1; gap: 0; }
   .banner.import div { display: flex; flex-direction: column; gap: 0.4rem; }
-  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 330px; }
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 330px; }
   .workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: none; border: none; padding: 0; margin: 0; border-radius: 0; }
   .import-hint { color: var(--muted); font-size: 0.78rem; margin: 0.3rem 0; }
   .tabs { display: flex; gap: 0.25rem; padding: 0.5rem 1rem 0; border-bottom: 1px solid var(--line); align-items: flex-end; }

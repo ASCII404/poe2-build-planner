@@ -77,3 +77,28 @@ const rank = (k: string) => {
 
 /** CSS class for an item rarity, matching the game's name colours. */
 export const rarityClass = (r?: string) => (r ? r.toLowerCase() : "normal");
+
+// The inventory doll's size in grid units: 6 full columns plus the two
+// narrow ring/amulet columns, 6 rows. The flask/charm row under it is 1.2
+// units tall. Spacing in px matches .doll/.gear in OverviewPanel.
+export const DOLL_GAP = 6;
+const DOLL_COLS = 6 + 2 * 0.9;
+const DOLL_ROWS = 6;
+const BELT_ROWS = 1.2;
+const DOLL_CHROME = 2 * 16 + 2; // padding + border
+const BELT_MARGIN = 8;
+
+/**
+ * The size of one inventory unit in px so the gear fills the space it has
+ * (width × height available to the doll and the flask/charm row), keeping
+ * the in-game proportions. Clamped so it stays usable on small windows and
+ * doesn't get silly on very large ones.
+ */
+export function dollUnit(width: number, height: number, min = 40, max = 130): number {
+  if (!(width > 0)) return min;
+  const byW = (width - DOLL_CHROME - 7 * DOLL_GAP) / DOLL_COLS;
+  const byH = height > 0
+    ? (height - DOLL_CHROME - 5 * DOLL_GAP - BELT_MARGIN) / (DOLL_ROWS + BELT_ROWS)
+    : Infinity;
+  return Math.floor(Math.max(min, Math.min(max, byW, byH)));
+}

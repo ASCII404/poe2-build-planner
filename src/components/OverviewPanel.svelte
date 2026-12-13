@@ -5,7 +5,7 @@
   // allocated passives that boost it. The skills are listed underneath.
   import { editor, type EditorResult, type ItemImpact } from "../lib/engine";
   import { gemColor } from "../lib/gems";
-  import { BELT_SLOTS, DOLL_SLOTS, impactList, rarityClass } from "../lib/overview";
+  import { BELT_SLOTS, DOLL_SLOTS, dollUnit, impactList, rarityClass } from "../lib/overview";
   import { describeBuild } from "../lib/stats";
   import GemIcon from "./GemIcon.svelte";
   import ItemArt from "./ItemArt.svelte";
@@ -13,8 +13,19 @@
   import NotCounted from "./NotCounted.svelte";
   import { itemPicture } from "../lib/itemArt.svelte";
 
-  // One inventory grid unit in px (matches --u in the styles).
-  const UNIT = 50;
+  // One inventory grid unit in px (--u in the styles), sized from the space
+  // the gear has so it fills big windows the way the game's inventory does.
+  let gearW = $state(0);
+  let viewH = $state(0);
+  let gearTop = $state(0);
+  let leftEl = $state<HTMLElement>();
+  let gearEl = $state<HTMLElement>();
+  $effect(() => {
+    void viewH; void gearW;
+    if (leftEl && gearEl) gearTop = gearEl.getBoundingClientRect().top - leftEl.getBoundingClientRect().top + leftEl.scrollTop;
+  });
+  // Leave a little room under the flasks so the Skills heading still peeks in.
+  const UNIT = $derived(dollUnit(gearW, viewH - gearTop - 56));
 
   interface Props {
     result: EditorResult;
@@ -64,13 +75,15 @@
 </script>
 
 <div class="overview">
-  <div class="left">
+  <div class="left" bind:this={leftEl} bind:clientHeight={viewH}>
     <div class="title">
       <h2>{describeBuild(result.build)}</h2>
       <p>{equippedCount ? `${equippedCount} items equipped. Pick one to see what it does for the build.` : "No gear yet."}
         {#if loading}<span class="muted"> Calculating…</span>{/if}</p>
     </div>
 
+    <div class="sizer" bind:clientWidth={gearW}></div>
+    <div class="gear" bind:this={gearEl} style="--u: {UNIT}px">
     <div class="doll">
       {#each DOLL_SLOTS as s (s.slot)}
         {@const it = slots.get(s.slot)}
@@ -99,10 +112,11 @@
       {#each BELT_SLOTS as slot (slot)}
         {@const it = slots.get(slot)}
         <button class="mini {rarityClass(it?.rarity)}" class:empty={!it} class:selected={selected === slot} onclick={() => (selected = slot)} title={it?.name ?? `${slot}: empty`}>
-          {#if it}<ItemArt item={it} maxW={40} maxH={36} />{/if}
+          {#if it}<ItemArt item={it} maxW={Math.round(UNIT * 0.8)} maxH={Math.round(UNIT * 1.05)} />{/if}
           <span>{it ? it.name : shortName(slot)}</span>
         </button>
       {/each}
+    </div>
     </div>
 
     <h3>Skills</h3>
@@ -198,9 +212,10 @@
   h3 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 1.3rem 0 0.5rem; font-weight: 600; }
 
   /* In-game inventory layout: weapons either side, armour in the middle. */
+  .sizer { height: 0; }
+  .gear { display: flex; flex-direction: column; width: max-content; font-size: clamp(10px, calc(var(--u) * 0.19), 15px); }
   .doll {
-    --u: 50px;
-    display: grid; gap: 0.4rem; width: max-content;
+    display: grid; gap: 6px; width: max-content;
     grid-template-columns: repeat(2, var(--u)) calc(var(--u) * 0.9) repeat(2, var(--u)) calc(var(--u) * 0.9) repeat(2, var(--u));
     grid-template-rows: repeat(6, var(--u));
     grid-template-areas:
@@ -210,7 +225,7 @@
       "w1 w1 . body body . w2 w2"
       "glo glo . body body . boo boo"
       "glo glo . belt belt . boo boo";
-    padding: 1rem; border-radius: 10px;
+    padding: 16px; border-radius: 10px;
     background: radial-gradient(ellipse at center, #241f18 0%, #14110d 100%);
     border: 1px solid #4a3f2e; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
   }
@@ -228,15 +243,15 @@
   .slot.magic { background: linear-gradient(180deg, rgba(50, 50, 130, 0.35), rgba(10, 10, 24, 0.9)); border-color: #3f3f88; }
   .slot :global(.pic) { position: absolute; inset: 0; margin: auto; }
   .iname {
-    position: absolute; left: 0; right: 0; bottom: 0; padding: 0.1rem 0.2rem; font-size: 0.62rem; font-weight: 600;
-    line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 0.1em 0.2em; font-weight: 600;
+    font-size: 0.95em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     background: linear-gradient(0deg, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0)); opacity: 0; transition: opacity 0.12s;
   }
   .slot:hover .iname, .slot.selected .iname { opacity: 1; }
-  .slot.noart .iname { position: static; opacity: 1; white-space: normal; background: none; font-size: 0.72rem; }
-  .slabel { font-size: 0.68rem; color: #6c6455; }
+  .slot.noart .iname { position: static; opacity: 1; white-space: normal; background: none; font-size: 1.05em; }
+  .slabel { font-size: 1em; color: #6c6455; }
   .badge {
-    position: absolute; top: 3px; right: 3px; z-index: 1; font-size: 0.62rem; padding: 0.05rem 0.3rem; border-radius: 3px;
+    position: absolute; top: 3px; right: 3px; z-index: 1; font-size: 0.92em; padding: 0.05em 0.3em; border-radius: 3px;
     background: rgba(18, 32, 14, 0.88); color: var(--good); white-space: nowrap;
   }
   .badge.bad { background: rgba(40, 14, 10, 0.88); color: var(--bad); }
@@ -244,12 +259,14 @@
   .rare .iname, .card.rare .cname { color: #d9c55a; }
   .magic .iname, .card.magic .cname { color: #8888ff; }
 
-  .belt { display: flex; gap: 0.4rem; margin-top: 0.5rem; }
+  /* Flasks and charms: one row as wide as the doll. */
+  .belt { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px; width: 0; min-width: 100%; }
   .mini {
-    display: flex; align-items: center; gap: 0.3rem; text-align: left;
-    width: 7.4rem; height: 2.9rem; font: inherit; font-size: 0.66rem; color: var(--text); cursor: pointer;
-    background: rgba(0, 0, 0, 0.35); border: 1px solid #3d4a5c; border-radius: 4px; padding: 0.2rem; overflow: hidden;
+    display: flex; align-items: center; gap: 0.4em; text-align: left; min-width: 0;
+    height: calc(var(--u) * 1.2); font: inherit; font-size: 1em; color: var(--text); cursor: pointer;
+    background: rgba(0, 0, 0, 0.35); border: 1px solid #3d4a5c; border-radius: 4px; padding: 0.3em; overflow: hidden;
   }
+  .mini span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
   .mini.empty { border-style: dashed; border-color: #3a342a; color: #6c6455; }
   .mini.selected { border-color: var(--accent); }
 
