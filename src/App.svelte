@@ -7,6 +7,10 @@
     loadPobCode,
     onEngineStatus,
     restartEngine,
+    engineChannels,
+    setEngineChannel,
+    type ChannelInfo,
+    type EngineChannel,
     openBuildFolder,
     buildFolderInfo,
     setBuildFolder,
@@ -47,6 +51,11 @@
   import AtlasPanel from "./components/AtlasPanel.svelte";
 
   let status = $state<EngineStatus>({ state: "starting" });
+  // Stable and Beta Path of Building 2: the engine buttons in the header.
+  let channels = $state.raw<ChannelInfo[]>([]);
+  let switching = $state(false);
+  let reloadTree = false;
+  let switchedTo: ChannelInfo | null = null;
   let tree = $state.raw<PreparedTree | null>(null);
   let result = $state.raw<EditorResult | null>(null);
   let previous = $state.raw<EditorResult | null>(null);
@@ -108,10 +117,21 @@
     let unlisten: (() => void) | undefined;
     onEngineStatus((s) => {
       status = s;
+      if (s.state !== "starting") refreshChannels();
+      if (s.state === "ready" && switchedTo) {
+        const ch = switchedTo;
+        switchedTo = null;
+        clearTimeout(loadedTimer);
+        loadedNote =
+          s.note ??
+          `Switched to the ${ch.label} engine (Path of Building 2 ${s.pob_version}${ch.tag && !ch.tag.startsWith("v") ? `, ${ch.tag}` : ""}). Your build came along.`;
+        loadedTimer = setTimeout(() => (loadedNote = null), 8000);
+      }
       if (s.state === "ready") start();
     }).then((u) => (unlisten = u));
     engineStatus().then((s) => {
       status = s;
+      refreshChannels();
       if (s.state === "ready") start();
     });
     return () => unlisten?.();
@@ -123,6 +143,11 @@
     started = true;
     await run(async () => {
       const state = await editor.getState();
+      // After a switch the other PoB2 may know other passives.
+      if (reloadTree) {
+        reloadTree = false;
+        tree = prepareTree(await editor.getTree());
+      }
       await ensureTree(state);
       setResult(state, false);
       gems = (await editor.listGems()).gems;
@@ -394,6 +419,34 @@
     });
   }
 
+  // --- Engine: Stable or Beta Path of Building 2 ---------------------------------------
+
+  async function refreshChannels() {
+    try {
+      channels = await engineChannels();
+    } catch {
+      channels = [];
+    }
+  }
+
+  async function switchEngine(ch: ChannelInfo) {
+    if (ch.active && status.state === "ready") return;
+    switching = true;
+    error = null;
+    started = false;
+    reloadTree = true;
+    try {
+      switchedTo = ch;
+      await setEngineChannel(ch.id as EngineChannel);
+    } catch (e) {
+      switchedTo = null;
+      error = String(e);
+    } finally {
+      switching = false;
+      refreshChannels();
+    }
+  }
+
   async function copyCode() {
     await run(async () => {
       await navigator.clipboard.writeText(await exportPobCode());
@@ -506,9 +559,23 @@
       <button onclick={() => (gameDataOpen = !gameDataOpen)} title="Item pictures, the Atlas tree and keyword tooltips from your Path of Exile 2 install">Game data</button>
       <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Check for update"}</button>
     </div>
-    <div class="engine" data-state={status.state} title={status.state === "ready" ? `Path of Building 2 ${status.pob_version}` : ""}>
+    <div class="engine-box">
+    {#if channels.length > 1}
+      <div class="engine-switch" role="group" aria-label="Path of Building 2 engine">
+        {#each channels as ch (ch.id)}
+          <button
+            class:active={ch.active}
+            disabled={!ch.available || busy || switching || status.state === "starting"}
+            onclick={() => switchEngine(ch)}
+            title={`${ch.label}: Path of Building 2 ${ch.version}${ch.tag ? ` (${ch.tag})` : ""}. ${ch.note}${ch.available ? (ch.active ? " In use now." : " Click to switch; your build comes along.") : " Not downloaded: run npm run fetch-pob2."}`}
+          >{ch.label}</button>
+        {/each}
+      </div>
+    {/if}
+    <div class="engine" data-state={status.state} title={status.state === "ready" ? `Path of Building 2 ${status.pob_version}${status.channel ? ` (${status.channel === "stable" ? "Stable" : "Beta"})` : ""}` : ""}>
       <span class="dot"></span>
       {#if status.state === "starting"}Starting engine…{:else if status.state === "ready"}{busy ? "Calculating…" : "Engine ready"}{:else}Engine failed <button class="link" onclick={() => { started = false; restartEngine(); }}>Retry</button>{/if}
+    </div>
     </div>
   </header>
 
@@ -781,6 +848,13 @@
   .tree-tools .muted { background: rgba(10, 12, 20, 0.75); padding: 0.15rem 0.45rem; border-radius: 4px; }
   .tree-tools input { width: 260px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font: inherit; }
   .tree-tools button.active { border-color: var(--accent); color: var(--accent); }
+  .engine-box { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
+  .engine-switch { display: flex; }
+  .engine-switch button { padding: 0.35rem 0.75rem; font-size: 0.85rem; border-radius: 0; }
+  .engine-switch button:first-child { border-radius: 6px 0 0 6px; }
+  .engine-switch button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+  .engine-switch button.active { border-color: var(--accent); color: var(--accent); position: relative; z-index: 1; }
+  .engine-switch button.active:disabled { opacity: 1; }
   .tree-area { position: absolute; inset: 0; }
   .tree-layer { position: absolute; inset: 0; }
   .tree-layer.hidden { display: none; }

@@ -4,7 +4,7 @@ The desktop app calculates builds with Path of Building 2 (PoB2), run headless.
 
 ## Pieces
 
-- **`pob2.json`**: the pinned PoB2 release and commit. `npm run fetch-pob2` downloads exactly that commit into `pob2/` (ignored by git).
+- **`pob2.json`**: the two pinned PoB2s the app can switch between: Stable (a release tag) and Beta (a dev commit). `npm run fetch-pob2` downloads exactly those commits into `pob2-stable/` and `pob2/` (ignored by git). `POB2_CHANNEL=stable` makes tests and `npm run dev` use Stable.
 - **`pob-engine-host`** (`crates/engine/src/bin/pob-engine-host.rs`): a small executable that embeds LuaJIT and runs `bridge.lua` with the working directory set to `pob2/src`. It gives Lua real `Inflate`/`Deflate` (zlib), which PoB build codes need and PoB's headless stubs leave empty.
 - **`bridge.lua`**: sets up the headless environment the same way PoB's `src/HeadlessWrapper.lua` does, starts PoB, and then serves requests.
 - **`lua/`**: pure-Lua stand-ins for PoB's native modules (`lua-utf8`), and the build-editor commands (`bridge_editor.lua`). Every `.lua` file here is preloaded by the host, so `require("name")` finds it.

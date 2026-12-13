@@ -154,6 +154,8 @@ if __mainObject__.promptMsg then
 end
 
 local main = __mainObject__.main
+-- Older PoB2s (the Stable engine) lack the game's passive ids on the tree.
+require("pob_tree_fix").install(main)
 local build = main.modes["BUILD"]
 
 ---------------------------------------------------------------------------

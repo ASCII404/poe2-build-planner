@@ -7,17 +7,19 @@
   "files.watcherExclude": {
     "**/target/**": true,
     "**/engine/pob2/**": true,
+    "**/engine/pob2-stable/**": true,
     "**/node_modules/**": true
   },
   "search.exclude": {
     "**/target": true,
     "**/engine/pob2": true,
+    "**/engine/pob2-stable": true,
     "**/dist": true
   },
 
   // bridge.lua runs on LuaJIT with PoB's globals.
   "Lua.runtime.version": "LuaJIT",
-  "Lua.workspace.ignoreDir": ["engine/pob2", "target", "node_modules"],
+  "Lua.workspace.ignoreDir": ["engine/pob2", "engine/pob2-stable", "target", "node_modules"],
   "Lua.diagnostics.globals": [
     "runCallback", "launch", "common", "StripEscapes", "Inflate", "Deflate",
     "__mainObject__", "__callbackTable__", "__host_inflate", "__host_deflate",

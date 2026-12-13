@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pob_engine::{Engine, EnginePaths, REQUEST_TIMEOUT, STARTUP_TIMEOUT};
+use pob_engine::{Channel, Engine, EnginePaths, REQUEST_TIMEOUT, STARTUP_TIMEOUT};
 use serde_json::{json, Value};
 
 fn repo_root() -> PathBuf {
@@ -415,7 +415,16 @@ fn imports_and_exports_build_planner_files() {
         plan["steps"][0]["note"],
         "Allocation Step #1\n- Next node: Attack Damage"
     );
-    assert_eq!(plan["unresolved"], json!(["passive not_a_real_passive"]));
+    // The Stable PoB2 (v0.25.0) doesn't have PoE2 1.0 gems such as Blade of
+    // Night yet; with it, only those may be unresolved besides the fake passive.
+    let stable = Channel::from_env() == Channel::Stable;
+    if stable {
+        let unresolved = plan["unresolved"].as_array().unwrap();
+        assert_eq!(unresolved[0], "passive not_a_real_passive", "{plan}");
+        assert!(unresolved[1..].iter().all(|u| u.as_str().unwrap().starts_with("gem ")), "{plan}");
+    } else {
+        assert_eq!(plan["unresolved"], json!(["passive not_a_real_passive"]));
+    }
     assert_eq!(
         plan["items"][0]["note"],
         "Stat Priority\n1. Physical damage"
@@ -453,7 +462,7 @@ fn imports_and_exports_build_planner_files() {
         );
     }
     let names = gem_names(&r);
-    assert!(names.contains(&"Blade of Night".to_string()), "{names:?}");
+    assert!(stable || names.contains(&"Blade of Night".to_string()), "{names:?}");
     assert!(names.contains(&"Ghost Dance".to_string()), "{names:?}");
     assert!(!names.contains(&"Viper Strike".to_string()), "{names:?}");
 
@@ -466,7 +475,7 @@ fn imports_and_exports_build_planner_files() {
     assert_eq!(r["build"]["level"], 3);
     assert_eq!(r["plan"]["steps_taken"], 2);
     let names = gem_names(&r);
-    assert!(names.contains(&"Viper Strike".to_string()), "{names:?}");
+    assert!(stable || names.contains(&"Viper Strike".to_string()), "{names:?}");
     assert!(!names.contains(&"Blade of Night".to_string()), "{names:?}");
     assert!(allocated(&r).len() < full.len());
 
@@ -498,7 +507,7 @@ fn imports_and_exports_build_planner_files() {
         .find(|p| p["id"] == "attack_damage3")
         .unwrap();
     assert_eq!(weapon_set["weapon_set"], 1);
-    assert!(out["skills"]
+    assert!(stable || out["skills"]
         .as_array()
         .unwrap()
         .iter()

@@ -22,9 +22,10 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 
 https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2. MIT licence,
 Copyright (c) 2016 David Gowor. All calculations are done by its engine. Release
-builds bundle a trimmed copy of its Lua source and data (pinned in
-`engine/pob2.json`) with its full `LICENSE.md`, including its own third-party
-notices, at `engine/pob2/LICENSE.md`.
+builds bundle trimmed copies of two versions of its Lua source and data, Stable
+and Beta (pinned in `engine/pob2.json`), each with its full `LICENSE.md`,
+including its own third-party notices, at `engine/pob2-stable/LICENSE.md` and
+`engine/pob2/LICENSE.md`.
 
 ## Engine host and app
 

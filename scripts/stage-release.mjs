@@ -4,9 +4,10 @@
 // src-tauri/tauri.release.conf.json`:
 //   - the engine host (target/release/pob-engine-host), as a Tauri sidecar
 //   - engine/bridge.lua and engine/lua
-//   - a trimmed copy of the pinned Path of Building 2 (MIT): its Lua source,
-//     data and licence, without git history, tests, Windows runtime DLLs or
-//     the pictures the headless engine never opens (about 70 MB instead of 800)
+//   - trimmed copies of both pinned Path of Building 2 versions (MIT), Stable
+//     and Beta (engine/pob2.json): Lua source, data and licence, without git
+//     history, tests, Windows runtime DLLs or the pictures the headless engine
+//     never opens (about 55 MB each instead of 800)
 //   - THIRD-PARTY-NOTICES.md
 //
 // Run after `npm run fetch-pob2` and
@@ -20,11 +21,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tauriDir = join(root, "src-tauri");
 const out = join(tauriDir, "release");
 const engineOut = join(out, "engine");
-const pob = join(root, "engine", "pob2");
-
-if (!existsSync(join(pob, "src", "Launch.lua"))) {
-  console.error("engine/pob2 is missing. Run `npm run fetch-pob2` first.");
-  process.exit(1);
+const pins = JSON.parse(readFileSync(join(root, "engine", "pob2.json"), "utf8"));
+for (const pin of Object.values(pins.channels)) {
+  if (!existsSync(join(root, "engine", pin.folder, "src", "Launch.lua"))) {
+    console.error(`engine/${pin.folder} (${pin.label}) is missing. Run \`npm run fetch-pob2\` first.`);
+    process.exit(1);
+  }
 }
 
 // 1. Engine host as a sidecar: binaries/pob-engine-host-<target triple>[.exe]
@@ -47,8 +49,7 @@ copyFileSync(join(root, "engine", "bridge.lua"), join(engineOut, "bridge.lua"));
 copyFileSync(join(root, "engine", "pob2.json"), join(engineOut, "pob2.json"));
 cpSync(join(root, "engine", "lua"), join(engineOut, "lua"), { recursive: true });
 
-// 3. Trimmed PoB2
-const pobOut = join(engineOut, "pob2");
+// 3. Trimmed PoB2s
 const skipExt = new Set([".png", ".jpg", ".jpeg", ".webp", ".zst", ".dds", ".ico", ".ttf"]);
 let files = 0;
 let bytes = 0;
@@ -66,16 +67,20 @@ function copyTree(from, to) {
     }
   }
 }
-copyTree(join(pob, "src"), join(pobOut, "src"));
-copyTree(join(pob, "runtime", "lua"), join(pobOut, "runtime", "lua"));
-for (const f of ["LICENSE.md", "manifest.xml", "changelog.txt", "help.txt"]) {
-  if (existsSync(join(pob, f))) copyFileSync(join(pob, f), join(pobOut, f));
+for (const pin of Object.values(pins.channels)) {
+  const pob = join(root, "engine", pin.folder);
+  const pobOut = join(engineOut, pin.folder);
+  copyTree(join(pob, "src"), join(pobOut, "src"));
+  copyTree(join(pob, "runtime", "lua"), join(pobOut, "runtime", "lua"));
+  for (const f of ["LICENSE.md", "manifest.xml", "changelog.txt", "help.txt"]) {
+    if (existsSync(join(pob, f))) copyFileSync(join(pob, f), join(pobOut, f));
+  }
 }
 
 // 4. Notices
 copyFileSync(join(root, "THIRD-PARTY-NOTICES.md"), join(out, "THIRD-PARTY-NOTICES.md"));
 
-console.log(`Staged the engine in ${relative(root, out)} (PoB2: ${files} files, ${(bytes / 1048576).toFixed(0)} MB)`);
+console.log(`Staged the engine in ${relative(root, out)} (PoB2 Stable + Beta: ${files} files, ${(bytes / 1048576).toFixed(0)} MB)`);
 console.log(`Engine host sidecar: ${relative(root, hostDest)}`);
 
 // 5. Append the licences of every Rust crate and npm package that ends up in the app.

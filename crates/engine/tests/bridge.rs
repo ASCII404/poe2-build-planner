@@ -49,7 +49,7 @@ fn starts_and_reports_pinned_version() {
     .unwrap();
     // `version` is what PoB reports about itself (its manifest), which can
     // differ from the tag when the pin is a commit past a release.
-    let version = pin["version"].as_str().unwrap();
+    let version = pin["channels"][pob_engine::Channel::from_env().id()]["version"].as_str().unwrap();
     assert_eq!(engine.ready().pob_version, version);
     // The newest passive tree version PoB knows: what "Your builds" compares against.
     assert!(engine.ready().game_version.as_deref().is_some_and(|v| v.contains('_')), "{:?}", engine.ready().game_version);

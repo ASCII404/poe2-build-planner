@@ -2,10 +2,24 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+/** Which Path of Building 2 the engine runs (engine/pob2.json). */
+export type EngineChannel = "stable" | "beta";
+
 export type EngineStatus =
   | { state: "starting" }
-  | { state: "ready"; pob_version: string; game_version?: string | null }
-  | { state: "failed"; error: string };
+  | { state: "ready"; pob_version: string; game_version?: string | null; channel?: EngineChannel; note?: string }
+  | { state: "failed"; error: string; channel?: EngineChannel };
+
+export interface ChannelInfo {
+  id: EngineChannel;
+  label: string;
+  tag: string;
+  version: string;
+  note: string;
+  /** Its PoB2 is on disk (bundled, or downloaded by `npm run fetch-pob2`). */
+  available: boolean;
+  active: boolean;
+}
 
 export interface BuildSummary {
   name?: string | null;
@@ -44,6 +58,9 @@ export interface CalcResult {
 
 export const engineStatus = () => invoke<EngineStatus>("engine_status");
 export const restartEngine = () => invoke<void>("restart_engine");
+export const engineChannels = () => invoke<ChannelInfo[]>("engine_channels");
+/** Restarts the engine on the other PoB2; the build is carried over. */
+export const setEngineChannel = (channel: EngineChannel) => invoke<void>("set_engine_channel", { channel });
 export const loadPobCode = (code: string) => invoke<CalcResult>("load_pob_code", { code });
 export const exportPobCode = () => invoke<string>("export_pob_code");
 

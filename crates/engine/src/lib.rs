@@ -12,7 +12,7 @@ mod paths;
 mod process;
 mod types;
 
-pub use paths::EnginePaths;
+pub use paths::{Channel, EnginePaths};
 pub use process::{Engine, EngineError};
 pub use types::{BuildSummary, CalcResult, ExportResult, ReadyInfo, SidebarLine};
 

@@ -13,6 +13,51 @@ pub struct EnginePaths {
     pub lua_dir: PathBuf,
 }
 
+/// Which Path of Building 2 the engine runs. Both are pinned in
+/// `engine/pob2.json` and downloaded side by side by `npm run fetch-pob2`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Channel {
+    /// The latest PoB2 release (a v0.x tag), in `engine/pob2-stable`.
+    Stable,
+    /// A newer PoB2 development commit, in `engine/pob2`.
+    #[default]
+    Beta,
+}
+
+impl Channel {
+    pub const ALL: [Channel; 2] = [Channel::Stable, Channel::Beta];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Channel::Stable => "stable",
+            Channel::Beta => "beta",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "stable" => Some(Channel::Stable),
+            "beta" => Some(Channel::Beta),
+            _ => None,
+        }
+    }
+
+    /// The folder inside `engine/` that holds this channel's PoB2.
+    pub fn pob_folder(self) -> &'static str {
+        match self {
+            Channel::Stable => "pob2-stable",
+            Channel::Beta => "pob2",
+        }
+    }
+
+    /// `POB2_CHANNEL` (stable or beta), else Beta. Lets tests and
+    /// `npm run dev` run against either PoB2.
+    pub fn from_env() -> Self {
+        std::env::var("POB2_CHANNEL").ok().and_then(|v| Self::parse(&v)).unwrap_or_default()
+    }
+}
+
 pub const HOST_EXE_NAME: &str = if cfg!(windows) {
     "pob-engine-host.exe"
 } else {
@@ -21,15 +66,27 @@ pub const HOST_EXE_NAME: &str = if cfg!(windows) {
 
 impl EnginePaths {
     /// Paths inside a source checkout: `<repo>/engine/...`, with the host
-    /// executable next to `exe_dir` (normally `target/debug`).
+    /// executable next to `exe_dir` (normally `target/debug`). The PoB2 is
+    /// the one `POB2_CHANNEL` names (Beta when unset).
     pub fn for_repo(repo_root: &Path, exe_dir: &Path) -> Self {
         let engine = repo_root.join("engine");
         Self {
             host_exe: exe_dir.join(HOST_EXE_NAME),
             bridge: engine.join("bridge.lua"),
-            pob_dir: engine.join("pob2"),
+            pob_dir: engine.join(Channel::from_env().pob_folder()),
             lua_dir: engine.join("lua"),
         }
+    }
+
+    /// The same engine with the other PoB2 (`engine/pob2` or
+    /// `engine/pob2-stable`, next to bridge.lua). `POB2_DIR` still wins.
+    pub fn with_channel(mut self, channel: Channel) -> Self {
+        if std::env::var_os("POB2_DIR").is_none() {
+            if let Some(engine) = self.bridge.parent() {
+                self.pob_dir = engine.join(channel.pob_folder());
+            }
+        }
+        self
     }
 
     /// Finds the engine for a development run: walks up from `start` until it
@@ -77,7 +134,7 @@ impl EnginePaths {
         }
         if !self.pob_dir.join("src").join("Launch.lua").is_file() {
             return Err(format!(
-                "Path of Building 2 isn't downloaded yet ({}). Run `npm run fetch-pob2`.",
+                "This Path of Building 2 isn't downloaded yet ({}). Run `npm run fetch-pob2`.",
                 self.pob_dir.display()
             ));
         }

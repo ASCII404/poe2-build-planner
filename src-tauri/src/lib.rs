@@ -12,7 +12,7 @@ mod updater;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use pob_engine::{CalcResult, EnginePaths, EngineService};
+use pob_engine::{CalcResult, Channel, EnginePaths, EngineService};
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 
@@ -20,19 +20,33 @@ use tauri::{Emitter, Manager, State};
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum EngineStatus {
     Starting,
-    Ready { pob_version: String, game_version: Option<String> },
-    Failed { error: String },
+    Ready {
+        pob_version: String,
+        game_version: Option<String>,
+        /// Which PoB2 is running: "stable" or "beta".
+        channel: Channel,
+        /// Set after a switch when the build couldn't be carried over.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
+    },
+    Failed { error: String, channel: Channel },
 }
 
 struct AppState {
     engine: Arc<Mutex<Option<EngineService>>>,
     status: Arc<Mutex<EngineStatus>>,
+    /// The PoB2 the engine runs (Stable or Beta), kept in settings.json.
+    channel: Arc<Mutex<Channel>>,
 }
 
 /// Where the engine files are. An installed or portable copy keeps them next
 /// to the app (`engine/` in Tauri's resource folder, or beside the executable);
 /// a source checkout (`npm run dev`) has them in the repository.
-fn find_engine(app: &tauri::AppHandle) -> Result<EnginePaths, String> {
+fn find_engine(app: &tauri::AppHandle, channel: Channel) -> Result<EnginePaths, String> {
+    find_engine_files(app).map(|p| p.with_channel(channel))
+}
+
+fn find_engine_files(app: &tauri::AppHandle) -> Result<EnginePaths, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe_dir = exe.parent().map(PathBuf::from).unwrap_or_default();
     let cwd = std::env::current_dir().unwrap_or_default();
@@ -57,20 +71,28 @@ fn set_status(app: &tauri::AppHandle, status: &Arc<Mutex<EngineStatus>>, new: En
     let _ = app.emit("engine-status", new);
 }
 
-/// Starts (or restarts) the engine on a background thread.
-fn start_engine(app: tauri::AppHandle) {
+/// Starts (or restarts) the engine on a background thread, with the PoB2
+/// picked in settings. `carry` is a build (PoB code) to load into it, so a
+/// switch between Stable and Beta keeps the build.
+fn start_engine(app: tauri::AppHandle, carry: Option<String>) {
     let state = app.state::<AppState>();
     let engine = state.engine.clone();
     let status = state.status.clone();
+    let channel = *state.channel.lock().unwrap();
     set_status(&app, &status, EngineStatus::Starting);
     std::thread::spawn(move || {
-        let result = find_engine(&app).and_then(|paths| {
+        let result = find_engine(&app, channel).and_then(|paths| {
             let mut svc = EngineService::new(paths);
             let info = svc.ensure_started().map_err(|e| e.to_string())?;
             Ok((svc, info))
         });
         match result {
-            Ok((svc, info)) => {
+            Ok((mut svc, info)) => {
+                let note = carry.and_then(|code| {
+                    svc.load_pob_code(&code).err().map(|e| {
+                        format!("Couldn't carry your build over to this engine ({e}). It starts empty; switch back to get it again.")
+                    })
+                });
                 *engine.lock().unwrap() = Some(svc);
                 set_status(
                     &app,
@@ -78,12 +100,88 @@ fn start_engine(app: tauri::AppHandle) {
                     EngineStatus::Ready {
                         pob_version: info.pob_version,
                         game_version: info.game_version,
+                        channel,
+                        note,
                     },
                 );
             }
-            Err(error) => set_status(&app, &status, EngineStatus::Failed { error }),
+            Err(error) => set_status(&app, &status, EngineStatus::Failed { error, channel }),
         }
     });
+}
+
+/// One of the two PoB2 versions, as the engine buttons show it.
+#[derive(Debug, Clone, Serialize)]
+struct ChannelInfo {
+    id: Channel,
+    label: String,
+    tag: String,
+    version: String,
+    note: String,
+    /// Its PoB2 is on disk (bundled, or downloaded by `npm run fetch-pob2`).
+    available: bool,
+    active: bool,
+}
+
+#[tauri::command]
+fn engine_channels(app: tauri::AppHandle, state: State<'_, AppState>) -> Vec<ChannelInfo> {
+    let active = *state.channel.lock().unwrap();
+    let files = find_engine_files(&app).ok();
+    // engine/pob2.json sits next to bridge.lua, in a checkout and in releases.
+    let pins: serde_json::Value = files
+        .as_ref()
+        .and_then(|p| p.bridge.parent().map(|d| d.join("pob2.json")))
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    Channel::ALL
+        .iter()
+        .map(|&ch| {
+            let pin = &pins["channels"][ch.id()];
+            let text = |k: &str| pin[k].as_str().unwrap_or_default().to_string();
+            let label = text("label");
+            ChannelInfo {
+                id: ch,
+                label: if label.is_empty() { ch.id().to_string() } else { label },
+                tag: text("tag"),
+                version: text("version"),
+                note: text("note"),
+                available: files
+                    .clone()
+                    .map(|p| p.with_channel(ch).pob_dir.join("src").join("Launch.lua").is_file())
+                    .unwrap_or(false),
+                active: ch == active,
+            }
+        })
+        .collect()
+}
+
+/// Switches the engine to the other PoB2 (Stable or Beta), keeps the choice,
+/// and carries the current build over.
+#[tauri::command]
+async fn set_engine_channel(app: tauri::AppHandle, channel: String) -> Result<(), String> {
+    let channel = Channel::parse(&channel).ok_or_else(|| format!("unknown engine: {channel}"))?;
+    let state = app.state::<AppState>();
+    let running = matches!(*state.status.lock().unwrap(), EngineStatus::Ready { channel: c, .. } if c == channel);
+    if running {
+        return Ok(());
+    }
+    let engine = state.engine.clone();
+    let carry = tauri::async_runtime::spawn_blocking(move || {
+        let mut svc = engine.lock().unwrap().take()?;
+        let code = svc.export_pob_code().ok().map(|r| r.pob_code);
+        svc.shutdown();
+        code
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    *state.channel.lock().unwrap() = channel;
+    let mut settings = read_settings(&app);
+    settings["engine_channel"] = serde_json::json!(channel.id());
+    // The switch works for this session even if the choice can't be saved.
+    let _ = write_settings(&app, &settings);
+    start_engine(app.clone(), carry);
+    Ok(())
 }
 
 #[tauri::command]
@@ -96,7 +194,7 @@ fn restart_engine(app: tauri::AppHandle, state: State<'_, AppState>) {
     if let Some(mut svc) = state.engine.lock().unwrap().take() {
         svc.shutdown();
     }
-    start_engine(app);
+    start_engine(app, None);
 }
 
 /// Stops the engine process (before an update replaces its files).
@@ -424,15 +522,22 @@ pub fn run() {
         .manage(AppState {
             engine: Arc::new(Mutex::new(None)),
             status: Arc::new(Mutex::new(EngineStatus::Starting)),
+            channel: Arc::new(Mutex::new(Channel::default())),
         })
         .setup(|app| {
             updater::cleanup();
-            start_engine(app.handle().clone());
+            // The engine picked last time; POB2_CHANNEL (stable/beta) wins in development.
+            let saved = read_settings(app.handle())["engine_channel"].as_str().and_then(Channel::parse);
+            let channel = std::env::var("POB2_CHANNEL").ok().and_then(|v| Channel::parse(&v)).or(saved).unwrap_or_default();
+            *app.state::<AppState>().channel.lock().unwrap() = channel;
+            start_engine(app.handle().clone(), None);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             engine_status,
             restart_engine,
+            engine_channels,
+            set_engine_channel,
             load_pob_code,
             export_pob_code,
             engine_call,

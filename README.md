@@ -84,7 +84,7 @@ In VS Code: **File › Open Folder…** and pick this repo, then open a terminal
 npm run setup
 ```
 
-That installs the npm packages, downloads the pinned Path of Building 2 source into `engine/pob2` (about 800 MB, one time), and builds the engine host. The first build compiles LuaJIT and Tauri and takes a few minutes; later builds are quick.
+That installs the npm packages, downloads both pinned Path of Building 2 versions, Beta into `engine/pob2` and Stable into `engine/pob2-stable` (about 800 MB each, one time), and builds the engine host. The first build compiles LuaJIT and Tauri and takes a few minutes; later builds are quick.
 
 ### 3. Run the app
 
@@ -145,7 +145,7 @@ src-tauri/          Tauri 2 desktop app (Rust); owns the engine process
 crates/engine/      pob-engine: client library + the pob-engine-host executable
 engine/bridge.lua   Runs PoB2 headless; JSON lines over stdin/stdout
 engine/lua/         Build-editor commands, and small stand-ins for PoB's native modules
-engine/pob2.json    The pinned PoB2 version (engine/pob2 is downloaded, not committed)
+engine/pob2.json    The pinned PoB2 versions, Stable and Beta (downloaded into engine/pob2-stable and engine/pob2, not committed)
 engine/tests/       Test fixture and the script that generates it
 ```
 
@@ -153,7 +153,9 @@ The app starts `pob-engine-host` as a child process. The host embeds LuaJIT, loa
 
 ### Updating Path of Building 2
 
-Change `tag`, `commit` and `version` (what PoB reports in its manifest) in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine`. If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
+The app ships two PoB2s and has **Stable** and **Beta** buttons in the header to switch between them (the build comes along; the choice is kept in the app's settings). Stable is the latest PoB2 release; Beta is a newer PoB2 development commit with gems and fixes the release lacks. `npm run dev` and the engine tests use Beta unless `POB2_CHANNEL=stable` is set.
+
+Change a channel's `tag`, `commit` and `version` (what PoB reports in its manifest) in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine` (and `POB2_CHANNEL=stable npm run test:engine` for Stable). After moving Beta, run `python scripts/make-tree-string-ids.py`: older PoB2s (Stable v0.25.0) lack the game's internal passive ids on the 1.0 tree, and `engine/lua/pob_tree_fix.lua` puts them back from that table so .build import and Save to game work on both. If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
 
 ### Making a release
 
@@ -171,7 +173,7 @@ Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `Cargo.toml`
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-The [Release workflow](.github/workflows/release.yml) builds on Windows and Ubuntu 22.04, bundles the engine host and a trimmed copy of the pinned PoB2 (Lua source, data and licence; about 55 MB instead of 800), leaves out anything extracted from game files, installs each package and checks that the app starts its engine, then publishes the installers, portable archives and `SHA256SUMS.txt`. To build the same locally: `npm run fetch-pob2`, `npm run fetch-tree-art`, `cargo build --release -p pob-engine --features host --bin pob-engine-host`, `node scripts/stage-release.mjs`, `npx tauri build --config src-tauri/tauri.release.conf.json`, `node scripts/collect-release.mjs`.
+The [Release workflow](.github/workflows/release.yml) builds on Windows and Ubuntu 22.04, bundles the engine host and trimmed copies of both pinned PoB2s, Stable and Beta (Lua source, data and licence; about 55 MB each instead of 800), leaves out anything extracted from game files, installs each package and checks that the app starts its engine, then publishes the installers, portable archives and `SHA256SUMS.txt`. To build the same locally: `npm run fetch-pob2`, `npm run fetch-tree-art`, `cargo build --release -p pob-engine --features host --bin pob-engine-host`, `node scripts/stage-release.mjs`, `npx tauri build --config src-tauri/tauri.release.conf.json`, `node scripts/collect-release.mjs`.
 
 ## Roadmap
 
