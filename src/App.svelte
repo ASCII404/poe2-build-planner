@@ -240,7 +240,7 @@
 
   async function importBuild() {
     const text = importCode.trim();
-    // A .build file's text pasted in the box: load it like Open .build.
+    // A .build file's text pasted in the box: load it like Import build.
     if (text.startsWith("{")) {
       await loadBuildFile(text);
       if (!error) {
@@ -409,15 +409,15 @@
     {/if}
     <span class="spacer"></span>
     <div class="actions">
-      <button onclick={() => (importOpen = !importOpen)} disabled={status.state !== "ready"} title="Load a build from a link, a Path of Building code or a .build file's text">Import build</button>
-      <button onclick={() => fileInput?.click()} disabled={status.state !== "ready" || busy} title="Open a .build file from the game's Build Planner or a build site">Open .build</button>
+      <button onclick={() => (importOpen = !importOpen)} disabled={status.state !== "ready"} title="Load a build from a link, a Path of Building code or a .build file's text">Paste build</button>
+      <button onclick={() => fileInput?.click()} disabled={status.state !== "ready" || busy} title="Open a .build file from the game's Build Planner or a build site">Import build</button>
       <input bind:this={fileInput} type="file" accept=".build,application/json" hidden onchange={openBuildFile} />
       <button onclick={copyCode} disabled={!result || busy}>{copied ? "Copied" : "Copy PoB code"}</button>
       <input class="build-name" bind:value={buildName} placeholder="Build name" maxlength="80" spellcheck="false" title="The name the build is saved under in the game's Build Planner" onkeydown={(e) => e.key === "Enter" && result && !busy && saveToGame()} />
       <button onclick={saveToGame} disabled={!result || busy} title={`Save this build as a .build file in the game's Build Planner folder${folder?.found && folder.path ? ` (${folder.path})` : ""}. The game picks it up on its own.`}>Save to game</button>
-      <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset</button>
+      <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset build</button>
       <button onclick={() => (gameDataOpen = !gameDataOpen)} title="Item pictures, the Atlas tree and keyword tooltips from your Path of Exile 2 install">Game data</button>
-      <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Updates"}</button>
+      <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Check for update"}</button>
     </div>
     <div class="engine" data-state={status.state} title={status.state === "ready" ? `Path of Building 2 ${status.pob_version}` : ""}>
       <span class="dot"></span>
