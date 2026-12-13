@@ -51,6 +51,7 @@ Everything is included: the app, the engine and Path of Building 2. Nothing else
 Notes for this first version:
 
 - The downloads aren't code-signed yet, so Windows SmartScreen may say it "protected your PC". Choose **More info › Run anyway**. Check the file against `SHA256SUMS.txt` on the release page if you like.
+- **Updates from inside the app**: when a new version is out, the app says so and **Update now** downloads, checks the signature, installs and restarts (Windows installer, AppImage and the portable versions; the .deb links to the download page).
 - The **Atlas tree**, **support gem and item pictures** and **keyword tooltips** are made from the game's own files, so the downloads don't include them. On first start the app offers to **import them from your own Path of Exile 2 install**: it finds the game (Steam on any drive, the standalone client, or Steam's folder on Linux), or you pick the folder, and it takes under a minute. The app only reads the game's files, never changes them, and keeps the result in its own data folder. **Game data** in the toolbar runs it again after a game patch.
 - The app makes no network requests on its own. It only goes online when you import a build from a link.
 
@@ -155,6 +156,14 @@ The app starts `pob-engine-host` as a child process. The host embeds LuaJIT, loa
 Change `tag`, `commit` and `version` (what PoB reports in its manifest) in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine`. If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
 
 ### Making a release
+
+**Update signing (once).** The app's **Update** button only installs downloads signed with the project's key. Make the key on your PC and keep the `.key` file safe (losing it means users must download the next version by hand):
+
+```bash
+npx tauri signer generate -w "$HOME/.tauri/poe2-build-planner.key"
+```
+
+Then in GitHub, **Settings › Secrets and variables › Actions › New repository secret**, add `TAURI_SIGNING_PRIVATE_KEY` (the contents of the `.key` file), `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (the password you chose) and `TAURI_SIGNING_PUBLIC_KEY` (the contents of the `.key.pub` file). Without them, releases still build, and the Update button points to the download page instead.
 
 Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `Cargo.toml`, add `docs/release-notes/vX.Y.Z.md`, then push a tag:
 

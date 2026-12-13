@@ -25,6 +25,8 @@
   import { clearAtlas } from "./lib/atlasStore";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import GameDataBanner from "./components/GameDataBanner.svelte";
+  import UpdateBanner from "./components/UpdateBanner.svelte";
+  import type { UpdateInfo } from "./lib/updates";
   import { prepareTree, searchNodes, type PreparedTree } from "./lib/tree";
   import { TreeArt } from "./lib/treeArt";
   import { describeBuild } from "./lib/stats";
@@ -327,6 +329,8 @@
   // Reset: back to how the app starts, with an empty build, no guide, no
   // Atlas passives and default configuration. Asks first in the page.
   let gameDataOpen = $state(false);
+  let updateOpen = $state(false);
+  let updateInfo = $state<UpdateInfo | null>(null);
   let confirmReset = $state(false);
   let resetCount = $state(0);
   function reset() {
@@ -401,6 +405,7 @@
       <button onclick={saveToGame} disabled={!result || busy} title={`Save this build as a .build file in the game's Build Planner folder${folder?.found && folder.path ? ` (${folder.path})` : ""}. The game picks it up on its own.`}>Save to game</button>
       <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset</button>
       <button onclick={() => (gameDataOpen = !gameDataOpen)} title="Item pictures, the Atlas tree and keyword tooltips from your Path of Exile 2 install">Game data</button>
+      <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Updates"}</button>
     </div>
     <div class="engine" data-state={status.state} title={status.state === "ready" ? `Path of Building 2 ${status.pob_version}` : ""}>
       <span class="dot"></span>
@@ -408,6 +413,7 @@
     </div>
   </header>
 
+  <UpdateBanner bind:open={updateOpen} bind:info={updateInfo} />
   <GameDataBanner bind:open={gameDataOpen} />
   {#if status.state === "failed"}
     <pre class="banner error">{status.error}</pre>

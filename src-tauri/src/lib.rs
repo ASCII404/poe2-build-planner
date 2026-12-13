@@ -6,6 +6,7 @@
 mod build_links;
 mod game_data;
 mod game_folder;
+mod updater;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -94,6 +95,13 @@ fn restart_engine(app: tauri::AppHandle, state: State<'_, AppState>) {
         svc.shutdown();
     }
     start_engine(app);
+}
+
+/// Stops the engine process (before an update replaces its files).
+pub(crate) fn stop_engine(app: &tauri::AppHandle) {
+    if let Some(mut svc) = app.state::<AppState>().engine.lock().unwrap().take() {
+        svc.shutdown();
+    }
 }
 
 /// Runs `f` with the engine on a worker thread, so the UI stays responsive.
@@ -336,16 +344,53 @@ async fn import_game_data(app: tauri::AppHandle, game_dir: String) -> Result<poe
     Ok(summary)
 }
 
+/// Looks for a newer release on GitHub.
+#[tauri::command]
+async fn check_update(app: tauri::AppHandle) -> Result<updater::UpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || updater::check(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Downloads and installs the newest release, then restarts. Only runs when
+/// the user presses "Update now".
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    updater::install(app).await
+}
+
+/// Opens the project's release page in the browser.
+#[tauri::command]
+fn open_release_page(url: String) -> Result<(), String> {
+    if !url.starts_with("https://github.com/ASCII404/poe2-build-planner/") {
+        return Err("Not a release page of this app.".into());
+    }
+    let (opener, args): (&str, Vec<&str>) = if cfg!(target_os = "windows") {
+        ("rundll32", vec!["url.dll,FileProtocolHandler", &url])
+    } else if cfg!(target_os = "macos") {
+        ("open", vec![&url])
+    } else {
+        ("xdg-open", vec![&url])
+    };
+    std::process::Command::new(opener)
+        .args(args)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Couldn't open the browser: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_uri_scheme_protocol("gamedata", |ctx, request| game_data::serve(ctx.app_handle(), &request))
         .manage(AppState {
             engine: Arc::new(Mutex::new(None)),
             status: Arc::new(Mutex::new(EngineStatus::Starting)),
         })
         .setup(|app| {
+            updater::cleanup();
             start_engine(app.handle().clone());
             Ok(())
         })
@@ -360,7 +405,10 @@ pub fn run() {
             build_folder_info,
             set_build_folder,
             game_data_status,
-            import_game_data
+            import_game_data,
+            check_update,
+            install_update,
+            open_release_page
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")
