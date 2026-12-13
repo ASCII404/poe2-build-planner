@@ -83,3 +83,10 @@ export function skillLines(s: SkillDamage): SkillLine[] {
 export function comboTotal(skills: SkillDamage[], fullDps: number): number | undefined {
   return skills.some((s) => s.full_dps) && fullDps > 0 ? fullDps : undefined;
 }
+
+/** What the "Count in build damage" tick does, for its tooltip. */
+export const COUNT_TIP =
+  "Adds this skill to your build's combined damage (Path of Building's \"Include in Full DPS\"). " +
+  "The ticked skills are added together into the Combined damage total in Build overview, and they name the build " +
+  "in its title, like \"Spark + Frost Bomb Stormweaver\". Unticked skills still show their own damage, but are left " +
+  "out of the total and the title.";

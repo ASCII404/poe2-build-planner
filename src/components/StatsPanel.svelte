@@ -1,8 +1,9 @@
 <script lang="ts">
   // Always-visible stats: headline tiles plus PoB's full sidebar. After each
   // change, the tiles show how much each stat moved.
-  import type { CalcResult } from "../lib/engine";
-  import { keyStats, sidebarSections, statDeltas } from "../lib/stats";
+  import { editor, type CalcResult, type SidebarLine, type StatBreakdown } from "../lib/engine";
+  import { breakdownQuery, keyStats, sidebarSections, statDeltas } from "../lib/stats";
+  import BreakdownTip from "./BreakdownTip.svelte";
 
   interface Props {
     result: CalcResult | null;
@@ -14,13 +15,51 @@
   const deltas = $derived(result && previous ? statDeltas(previous.stats, result.stats) : {});
   const sections = $derived(result ? sidebarSections(result.sidebar) : []);
   const negative = (v?: string) => !!v && /^-\d/.test(v.trim());
+
+  // Hovering a stat shows where it comes from (PoB's breakdown). Answers are
+  // kept until the build changes.
+  let cache = new Map<string, StatBreakdown>();
+  $effect(() => { void result; cache = new Map(); hover = null; });
+  let hover = $state<{ title: string; key: string; anchor: { left: number; top: number; bottom: number } } | null>(null);
+  let data = $state.raw<StatBreakdown | null>(null);
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  let showTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function show(e: MouseEvent, title: string, q: { line?: number; stat?: string } | null) {
+    if (!q || !result) return;
+    clearTimeout(hideTimer);
+    clearTimeout(showTimer);
+    const el = e.currentTarget as HTMLElement;
+    const key = JSON.stringify(q);
+    showTimer = setTimeout(() => {
+      const r = el.getBoundingClientRect();
+      hover = { title, key, anchor: { left: r.left, top: r.top, bottom: r.bottom } };
+      const cached = cache.get(key);
+      data = cached ?? null;
+      if (!cached) {
+        const forResult = result;
+        editor.statBreakdown(q).then((d) => {
+          if (forResult !== result) return;
+          cache.set(key, d);
+          if (hover?.key === key) data = d;
+        }).catch(() => { if (hover?.key === key) data = { sections: [] }; });
+      }
+    }, 180);
+  }
+  function leave() {
+    clearTimeout(showTimer);
+    hideTimer = setTimeout(() => (hover = null), 150);
+  }
+  const keep = () => clearTimeout(hideTimer);
+  const rowQuery = (l: SidebarLine) => (l.stat === "TotalDPS" || l.stat === "CombinedDPS" ? { stat: "dps" } : l.line ? { line: l.line } : null);
 </script>
 
 <aside class="stats">
   {#if result}
     <div class="tiles">
       {#each headline as s (s.key)}
-        <div class="tile" data-tone={s.tone}>
+        {@const q = breakdownQuery(s.key, result.sidebar)}
+        <div class="tile" class:explain={!!q} data-tone={s.tone} role="note" onmouseenter={(e) => show(e, s.label, q)} onmouseleave={leave}>
           <div class="value">{s.value}</div>
           <div class="label">
             {s.label}
@@ -37,7 +76,8 @@
           <h4>{section.title}</h4>
           <dl>
             {#each section.lines as line, j (j)}
-              <div class="row">
+              {@const q = rowQuery(line)}
+              <div class="row" class:explain={!!q} role="note" onmouseenter={(e) => show(e, line.label ?? "", q)} onmouseleave={leave}>
                 <dt>{line.label}</dt>
                 <dd class:neg={section.title === "Resistances" && negative(line.value)}>{line.value ?? ""}</dd>
               </div>
@@ -46,6 +86,9 @@
         </section>
       {/each}
     </div>
+    {#if hover}
+      <BreakdownTip title={hover.title} {data} anchor={hover.anchor} onenter={keep} onleave={leave} />
+    {/if}
   {:else}
     <p class="empty">Stats appear here once a build is open.</p>
   {/if}
@@ -75,4 +118,6 @@
   dd { margin: 0; text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   dd.neg { color: var(--bad); }
   .empty { color: var(--muted); }
+  .explain { cursor: help; }
+  .row.explain dt { text-decoration: underline dotted rgba(201, 193, 176, 0.35); text-underline-offset: 3px; }
 </style>

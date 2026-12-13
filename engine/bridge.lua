@@ -200,12 +200,15 @@ end
 local function collectSidebar()
 	local lines = { }
 	local list = build.controls and build.controls.statBox and build.controls.statBox.list or { }
-	for _, line in ipairs(list) do
+	for i, line in ipairs(list) do
 		local label = line[1] and StripEscapes(line[1]) or nil
 		local value = line[2] and StripEscapes(line[2]) or nil
 		if label and label ~= "" then
 			label = label:gsub(":%s*$", "")
-			lines[#lines + 1] = { label = label, value = value }
+			-- `line` = the sidebar line to ask stat_breakdown about;
+			-- `stat` = PoB's breakdown key (usually the output name).
+			lines[#lines + 1] = { label = label, value = value, line = line.breakdown and i or nil,
+				stat = type(line.breakdown) == "string" and line.breakdown or nil }
 		elseif not label and not value then
 			lines[#lines + 1] = { separator = true }
 		end

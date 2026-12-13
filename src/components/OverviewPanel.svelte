@@ -4,11 +4,12 @@
   // with and without it); picking one shows its mods, those changes, and the
   // allocated passives that boost it. Underneath, each skill's damage with
   // the whole build behind it, and the combined damage of the build's combo.
+  import { hideTip, showTip } from "../lib/tooltip.svelte";
   import { editor, type EditorResult, type ItemImpact, type SkillDamage } from "../lib/engine";
   import { gemColor } from "../lib/gems";
   import { BELT_SLOTS, DOLL_SLOTS, dollUnit, impactList, rarityClass } from "../lib/overview";
   import { describeBuild } from "../lib/stats";
-  import { buildLabel, comboTotal, formatNumber, skillDps, skillLines } from "../lib/skillDamage";
+  import { COUNT_TIP, buildLabel, comboTotal, formatNumber, skillDps, skillLines } from "../lib/skillDamage";
   import GemIcon from "./GemIcon.svelte";
   import ItemArt from "./ItemArt.svelte";
   import KeywordText from "./KeywordText.svelte";
@@ -190,7 +191,7 @@
             {/each}
           </div>
           {#if g.index && g.enabled}
-            <label class="count" title="Adds this skill's damage to the build's combined damage (Path of Building's Full DPS) and names it in the build's title">
+            <label class="count" onmouseenter={(e) => showTip(e.currentTarget as HTMLElement, "Count in build damage", COUNT_TIP)} onmouseleave={hideTip}>
               <input type="checkbox" checked={!!g.full_dps} disabled={busy}
                 onchange={(e) => onFullDps(g.index!, (e.currentTarget as HTMLInputElement).checked)} />
               Count in build damage

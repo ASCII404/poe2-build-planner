@@ -20,6 +20,20 @@ export interface SidebarLine {
   label?: string;
   value?: string;
   separator?: boolean;
+  /** Set when PoB can explain the line: pass it to statBreakdown. */
+  line?: number;
+  /** PoB's breakdown key for the line (usually its output name, e.g. "Life"). */
+  stat?: string;
+}
+
+/** One block of PoB's explanation of a stat: calculation lines or a table of modifiers. */
+export type BreakdownSection =
+  | { kind: "text"; title?: string; lines: string[] }
+  | { kind: "table"; title?: string; label?: string; footer?: string; columns: string[]; rows: string[][] };
+
+export interface StatBreakdown {
+  label?: string;
+  sections: BreakdownSection[];
 }
 
 export interface CalcResult {
@@ -375,6 +389,8 @@ export const editor = {
   listGems: () => call<{ gems: GemInfo[] }>("list_gems"),
   supportFit: (group: number) => call<{ names: string[] }>("support_fit", { group }),
   itemImpact: () => call<{ items: ItemImpact[] }>("item_impact"),
+  /** Where a stat comes from: a sidebar line, a stat key ("Life"), or "dps" for the main skill's damage. */
+  statBreakdown: (q: { line?: number; stat?: string; key?: string }) => call<StatBreakdown>("stat_breakdown", q),
   skillDamage: () => call<SkillDamageResult>("skill_damage"),
   setFullDps: (group: number, on: boolean) => call<EditorResult>("set_full_dps", { group, on }),
   setSkills: (groups: SkillGroup[], main_group: number) => call<EditorResult>("set_skills", { groups, main_group }),

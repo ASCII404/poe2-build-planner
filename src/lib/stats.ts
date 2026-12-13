@@ -99,6 +99,16 @@ export function sidebarSections(lines: SidebarLine[]): SidebarSection[] {
   return out;
 }
 
+/**
+ * What to ask the engine to explain a headline stat: the main skill's full
+ * damage breakdown for DPS, otherwise the sidebar line PoB explains it on.
+ */
+export function breakdownQuery(key: string, sidebar: SidebarLine[]): { stat: string } | { line: number } | null {
+  if (key === "TotalDPS" || key === "CombinedDPS" || key === "FullDPS") return { stat: "dps" };
+  const line = sidebar.find((l) => l.stat === key && l.line);
+  return line?.line ? { line: line.line } : null;
+}
+
 export type { CalcResult };
 
 // Stats where a smaller number is better.
