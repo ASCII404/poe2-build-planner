@@ -146,7 +146,6 @@ pub fn is_editing_command(cmd: &str) -> bool {
     matches!(
         cmd,
         "new_build"
-            | "set_level"
             | "set_class"
             | "set_ascendancy"
             | "toggle_node"

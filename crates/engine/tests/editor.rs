@@ -65,6 +65,7 @@ fn edit_a_build_from_scratch() {
     );
     let r = call(&mut e, "set_class", json!({ "class_id": 7 }));
     assert_eq!(r["editor"]["tree"]["class"], "Sorceress");
+    assert_eq!(r["build"]["level"], 1);
     assert_eq!(allocated(&r).len(), 1);
     // No skill picked yet: PoB's fallback punch isn't reported as the main skill.
     assert!(r["build"]["main_skill"].is_null(), "{}", r["build"]["main_skill"]);
@@ -289,10 +290,6 @@ fn edit_a_build_from_scratch() {
         .unwrap_err();
     assert!(err.to_string().contains("couldn't read"), "{err}");
 
-    // Level.
-    let r = call(&mut e, "set_level", json!({ "level": 70 }));
-    assert_eq!(r["build"]["level"], 70);
-
     // Everything survives a PoB-code round trip.
     let code = e.export_pob_code(REQUEST_TIMEOUT).unwrap().pob_code;
     let before = call(&mut e, "get_state", json!({}));
@@ -327,7 +324,8 @@ fn imports_and_exports_build_planner_files() {
     let r = call(&mut e, "import_build_file", json!({ "json": file }));
     assert_eq!(r["build"]["class"], "Shadow");
     assert_eq!(r["build"]["ascendancy"], "Assassin");
-    assert_eq!(r["build"]["level"], 16);
+    // The level follows the guide's few passives, not the stage's level 16.
+    assert_eq!(r["build"]["level"], 5);
     let plan = &r["plan"];
     assert_eq!(plan["name"], "Test Guide - Shadow");
     assert_eq!(plan["stages"].as_array().unwrap().len(), 2, "{plan}");
@@ -384,7 +382,7 @@ fn imports_and_exports_build_planner_files() {
         "import_build_file",
         json!({ "json": file, "level": 5, "steps": 2 }),
     );
-    assert_eq!(r["build"]["level"], 5);
+    assert_eq!(r["build"]["level"], 3);
     assert_eq!(r["plan"]["steps_taken"], 2);
     let names = gem_names(&r);
     assert!(names.contains(&"Viper Strike".to_string()), "{names:?}");
@@ -509,6 +507,12 @@ fn cannot_spend_more_points_than_available() {
     let p = &r["editor"]["tree"]["points"];
     assert!(p["used"].as_u64() <= p["max"].as_u64(), "{p}");
     assert!(p["used"].as_u64() > before["editor"]["tree"]["points"]["used"].as_u64());
+
+    // The level follows the points spent, and the stats use it.
+    let level = r["build"]["level"].as_u64().unwrap();
+    assert!(level > 80, "level {level} with {p}");
+    assert_eq!(r["editor"]["level"], r["build"]["level"]);
+    assert!(stat(&r, "Life") > stat(&before, "Life") + 100.0, "life didn't follow the level");
     e.quit();
 }
 
@@ -528,7 +532,6 @@ fn first_base(e: &mut Engine, query: &str, slot: &str) -> String {
 fn gem_details_crafting_and_quests() {
     let mut e = engine();
     call(&mut e, "new_build", json!({}));
-    call(&mut e, "set_level", json!({ "level": 70 }));
     call(
         &mut e,
         "set_skills",

@@ -55,6 +55,35 @@ export function sidebarGroups(lines: SidebarLine[]): SidebarLine[][] {
   return groups.filter((g) => g.length > 0);
 }
 
+export interface SidebarSection {
+  title: string;
+  lines: SidebarLine[];
+}
+
+// What a block of PoB's sidebar is about, from its first line.
+function sectionTitle(group: SidebarLine[]): string {
+  const label = (group[0]?.label ?? "").toLowerCase();
+  if (/resist/.test(label)) return "Resistances";
+  if (/^(strength|dexterity|intelligence|omniscience)/.test(label)) return "Attributes";
+  if (/movement speed|presence/.test(label)) return "Other";
+  if (/cost/.test(label)) return "Offence";
+  if (/max hit|hit pool|life|mana|energy shield|spirit|evasion|armour|ward|block|damage reduction|ehp|deflect|regen|recovery|leech/.test(label)) return "Defence";
+  if (/damage|dps|attack|cast|crit|hit|accuracy|speed|projectile|area|duration|stun|ailment|ignite|poison|bleed|shock|freeze|chill/.test(label)) return "Offence";
+  return "Other";
+}
+
+/** PoB's sidebar blocks under headings (Offence, Defence, ...); neighbouring blocks with the same heading share it. */
+export function sidebarSections(lines: SidebarLine[]): SidebarSection[] {
+  const out: SidebarSection[] = [];
+  for (const group of sidebarGroups(lines)) {
+    const title = sectionTitle(group);
+    const last = out[out.length - 1];
+    if (last && last.title === title) last.lines.push(...group);
+    else out.push({ title, lines: [...group] });
+  }
+  return out;
+}
+
 export type { CalcResult };
 
 // Stats where a smaller number is better.

@@ -3,6 +3,7 @@
   // slot (uniques and base types), or by pasting its text (in game: hover
   // the item and press Ctrl+C, then paste here).
   import type { EditorState, EquipArgs, ItemChoice } from "../lib/engine";
+  import SlotSilhouette from "./SlotSilhouette.svelte";
   import ItemArt from "./ItemArt.svelte";
   import ItemPicker from "./ItemPicker.svelte";
   import ItemCrafter from "./ItemCrafter.svelte";
@@ -104,7 +105,7 @@
             </div>
           </div>
         {:else}
-          <div class="empty">Empty</div>
+          <div class="empty"><SlotSilhouette slot={s.slot} width={64} height={72} /><span>Empty</span></div>
         {/if}
 
         {#if editing?.slot === s.slot && editing.mode === "paste"}
@@ -141,7 +142,8 @@
   .base { color: var(--muted); font-size: 0.85rem; }
   ul { list-style: none; margin: 0.4rem 0 0; padding: 0; font-size: 0.82rem; color: #9db0d8; }
   li.implicit, li.enchant, li.rune { color: #b9a3e0; }
-  .empty { color: var(--muted); font-size: 0.85rem; }
+  .empty { display: flex; align-items: center; gap: 0.7rem; color: var(--muted); font-size: 0.85rem; }
+  .empty :global(.silhouette) { color: #5a5040; }
   .editor { margin-top: 0.6rem; border-top: 1px solid var(--line); padding-top: 0.6rem; }
   textarea {
     width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line);

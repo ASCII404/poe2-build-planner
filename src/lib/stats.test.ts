@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeBuild, keyStats, sidebarGroups } from "./stats";
+import { describeBuild, keyStats, sidebarGroups, sidebarSections } from "./stats";
 
 describe("keyStats", () => {
   it("prefers combined DPS and formats numbers", () => {
@@ -46,5 +46,24 @@ describe("statDeltas", () => {
     expect(d.FireResist).toEqual({ text: "−10", good: false });
     expect(d.TotalDPS).toBeUndefined();
     expect(d.Mana.text).toBe("+40");
+  });
+});
+
+describe("sidebarSections", () => {
+  it("puts PoB's blocks under headings", () => {
+    const sep = { separator: true };
+    const s = sidebarSections([
+      { label: "Average Damage", value: "5" }, { label: "Attack Rate", value: "1.5" }, sep,
+      { label: "Strength", value: "9" }, { label: "Dexterity", value: "15" }, sep,
+      { label: "Effective Hit Pool", value: "48" }, sep,
+      { label: "Total Life", value: "65" }, sep,
+      { label: "Mana Cost", value: "6" }, sep,
+      { label: "Fire Resistance", value: "-50%" }, sep,
+      { label: "Movement Speed Modifier", value: "+0%" }, sep,
+      { label: "Presence Radius", value: "40" },
+    ]);
+    expect(s.map((x) => [x.title, x.lines.length])).toEqual([
+      ["Offence", 2], ["Attributes", 2], ["Defence", 2], ["Offence", 1], ["Resistances", 1], ["Other", 2],
+    ]);
   });
 });

@@ -26,6 +26,7 @@ return function(ctx)
 	local commands = ctx.commands
 	local getBuild = ctx.build
 	local calcResult = ctx.calcResult
+	local autoLevel = ctx.autoLevel
 
 	local function requireBuild()
 		local build = getBuild()
@@ -36,9 +37,18 @@ return function(ctx)
 	end
 
 	-- Runs PoB's frame loop so it rebuilds and recalculates after a change.
+	-- With the level on Auto, a change of passives can move the level, which
+	-- PoB only notices after calculating: calculate again when it did.
 	local function recalc(build)
+		local level = build.characterLevel
 		build.buildFlag = true
 		runCallback("OnFrame")
+		build = getBuild()
+		if build.characterLevelAutoMode and build.characterLevel ~= level then
+			build.configTab:BuildModList()
+			build.buildFlag = true
+			runCallback("OnFrame")
+		end
 	end
 
 	---------------------------------------------------------------------------
@@ -294,22 +304,6 @@ return function(ctx)
 	---------------------------------------------------------------------------
 	-- Character
 	---------------------------------------------------------------------------
-
-	function commands.set_level(req)
-		local build = requireBuild()
-		local level = tonumber(req.level)
-		if not level or level < 1 or level > 100 then
-			fail("level must be between 1 and 100")
-		end
-		build.characterLevel = math.floor(level)
-		build.characterLevelAutoMode = false
-		if build.controls.characterLevel then
-			build.controls.characterLevel:SetText(tostring(build.characterLevel))
-		end
-		build.configTab:BuildModList()
-		recalc(build)
-		return changed(build)
-	end
 
 	function commands.set_class(req)
 		local build = requireBuild()
@@ -1083,11 +1077,10 @@ return function(ctx)
 		if #groups > 0 then
 			commands.set_skills({ groups = groups, main_group = 1 })
 		end
+		-- The stage's level picked the skills and gear above; the character's
+		-- level itself follows the passives allocated for that stage.
+		autoLevel()
 		build = requireBuild()
-		build.characterLevel = level
-		build.characterLevelAutoMode = false
-		build.configTab:BuildModList()
-		recalc(build)
 
 		local itemNotes = equipGuideItems(build, file.inventory_slots, level, req.items ~= false)
 		build = requireBuild()

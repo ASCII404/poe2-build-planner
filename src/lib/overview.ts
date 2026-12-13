@@ -102,3 +102,15 @@ export function dollUnit(width: number, height: number, min = 40, max = 130): nu
     : Infinity;
   return Math.floor(Math.max(min, Math.min(max, byW, byH)));
 }
+
+/** What kind of item a slot holds, for its empty-slot outline. */
+export function slotKind(slot: string): string {
+  const s = slot.toLowerCase();
+  if (s.startsWith("weapon")) return / 2( |$)/.test(s) ? "offhand" : "weapon";
+  if (s.startsWith("body")) return "body";
+  if (s.startsWith("ring")) return "ring";
+  for (const k of ["helmet", "gloves", "boots", "amulet", "belt", "flask", "charm", "jewel"]) {
+    if (s.startsWith(k)) return k;
+  }
+  return "";
+}

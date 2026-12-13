@@ -241,16 +241,12 @@
   // and unlocks the others.
   const setAscendancy = (id: number) => apply(() => editor.setAscendancy(id));
 
-  function setLevel(e: Event) {
-    const v = parseInt((e.currentTarget as HTMLInputElement).value, 10);
-    if (Number.isFinite(v)) apply(() => editor.setLevel(Math.min(100, Math.max(1, v))));
-  }
 
   // --- Import / export ----------------------------------------------------------
 
   async function importBuild() {
     const text = importCode.trim();
-    // A .build file's text pasted in the box: load it like Open .build.
+    // A .build file's text pasted in the box: load it like Import build.
     if (text.startsWith("{")) {
       await loadBuildFile(text);
       if (!error) {
@@ -471,13 +467,12 @@
 
 <div class="shell">
   <header>
-    <h1>PoE2 Build Planner</h1>
     {#if ed && tree}
       <div class="character">
         <select value={String(ed.tree.class_id)} onchange={setClass} disabled={busy} aria-label="Class">
           {#each tree.data.classes as c (c.id)}<option value={String(c.id)}>{c.name}</option>{/each}
         </select>
-        <label class="inline">Level <input type="number" min="1" max="100" value={ed.level} onchange={setLevel} disabled={busy} /></label>
+        <span class="level" title="Your level follows the passives you allocate (Path of Building's estimate, counting quest passive points)">Level <b>{ed.level}</b></span>
         <span class="points" title="Passive points used / available (from Path of Building)">
           Passives <b>{ed.tree.points.used}{ed.tree.points.max ? ` / ${ed.tree.points.max}` : ""}</b>
           · {ascName ?? "Ascendancy"} <b>{ed.tree.points.ascendancy_used} / {ed.tree.points.ascendancy_max}</b>
@@ -486,16 +481,16 @@
     {/if}
     <span class="spacer"></span>
     <div class="actions">
-      <button onclick={() => (importOpen = !importOpen)} disabled={status.state !== "ready"} title="Load a build from a link, a Path of Building code or a .build file's text">Import build</button>
-      <button onclick={() => fileInput?.click()} disabled={status.state !== "ready" || busy} title="Open a .build file from the game's Build Planner or a build site">Open .build</button>
+      <button onclick={() => (importOpen = !importOpen)} disabled={status.state !== "ready"} title="Load a build from a link, a Path of Building code or a .build file's text">Paste build</button>
+      <button onclick={() => fileInput?.click()} disabled={status.state !== "ready" || busy} title="Open a .build file from the game's Build Planner or a build site">Import build</button>
       <input bind:this={fileInput} type="file" accept=".build,application/json" hidden onchange={openBuildFile} />
       <button onclick={copyCode} disabled={!result || busy}>{copied ? "Copied" : "Copy PoB code"}</button>
       <input class="build-name" bind:value={buildName} placeholder="Build name" maxlength="80" spellcheck="false" title="The name the build is saved under in the game's Build Planner" onkeydown={(e) => e.key === "Enter" && result && !busy && saveToGame()} />
       <button onclick={saveToGame} disabled={!result || busy} title={`Save this build as a .build file in the game's Build Planner folder${folder?.found && folder.path ? ` (${folder.path})` : ""}. The game picks it up on its own.`}>Save to game</button>
       <button class:active={libraryOpen} onclick={() => (libraryOpen = !libraryOpen)} disabled={status.state !== "ready"} title="Save builds in the app and open them again">Your builds</button>
-      <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset</button>
+      <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset build</button>
       <button onclick={() => (gameDataOpen = !gameDataOpen)} title="Item pictures, the Atlas tree and keyword tooltips from your Path of Exile 2 install">Game data</button>
-      <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Updates"}</button>
+      <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Check for update"}</button>
     </div>
     <div class="engine" data-state={status.state} title={status.state === "ready" ? `Path of Building 2 ${status.pob_version}` : ""}>
       <span class="dot"></span>
@@ -728,12 +723,11 @@
   .shell { height: 100vh; display: flex; flex-direction: column; }
   header { flex-wrap: wrap; }
   .character { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .character select, .character input {
+  .character select {
     background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.4rem; font: inherit;
   }
-  .character input { width: 4rem; }
-  .inline { display: flex; align-items: center; gap: 0.3rem; margin: 0; text-transform: none; letter-spacing: 0; font-size: 0.9rem; font-weight: 400; color: var(--muted); }
-  .points { color: var(--muted); font-size: 0.85rem; }
+  .points, .level { color: var(--muted); font-size: 0.9rem; }
+  .level b { color: var(--text); }
   .points b { color: var(--text); }
   .spacer { flex: 1; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
