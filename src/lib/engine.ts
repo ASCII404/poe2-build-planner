@@ -334,7 +334,8 @@ export interface BuildPlan {
   steps_taken: number;
   stages: { from: number; to: number }[];
   /** quest: a quest reward that gives a passive point (no tree node). */
-  steps: { step: number; node?: number; name: string; note?: string; quest?: boolean }[];
+  /** ascendancy: an ascendancy passive; weapon_set: taken for that weapon set only. */
+  steps: { step: number; node?: number; name: string; note?: string; quest?: boolean; ascendancy?: boolean; weapon_set?: number }[];
   items: PlanItem[];
   unresolved: string[];
 }

@@ -46,3 +46,26 @@ const SLOT_NAMES: Record<string, string> = {
 
 /** "Helm1" -> "Helmet"; unknown ids are shown as they are. */
 export const slotName = (id: string | undefined) => (id ? (SLOT_NAMES[id] ?? id) : "Item");
+
+/**
+ * What a guide's steps are made of. A step isn't always a passive point:
+ * quest rewards are listed as steps, ascendancy passives use their own
+ * points, and a weapon set passive is listed once per set it's taken in.
+ */
+export function stepBreakdown(steps: BuildPlan["steps"]): string {
+  let passives = 0;
+  let weaponSet = 0;
+  let ascendancy = 0;
+  let quest = 0;
+  for (const s of steps) {
+    if (s.quest) quest++;
+    else if (s.ascendancy) ascendancy++;
+    else if (s.weapon_set) weaponSet++;
+    else passives++;
+  }
+  const parts = [`${passives} passive${passives === 1 ? "" : "s"}`];
+  if (weaponSet) parts.push(`${weaponSet} weapon set passive${weaponSet === 1 ? "" : "s"}`);
+  if (ascendancy) parts.push(`${ascendancy} ascendancy passive${ascendancy === 1 ? "" : "s"}`);
+  if (quest) parts.push(`${quest} quest reward${quest === 1 ? "" : "s"}`);
+  return parts.join(", ");
+}

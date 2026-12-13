@@ -38,18 +38,10 @@ return function(ctx)
 	end
 
 	-- Runs PoB's frame loop so it rebuilds and recalculates after a change.
-	-- With the level on Auto, a change of passives can move the level, which
-	-- PoB only notices after calculating: calculate again when it did.
+	-- The level follows the passives (see autoLevel in bridge.lua), so a
+	-- change of passives can move it: autoLevel recalculates once more then.
 	local function recalc(build)
-		local level = build.characterLevel
-		build.buildFlag = true
-		runCallback("OnFrame")
-		build = getBuild()
-		if build.characterLevelAutoMode and build.characterLevel ~= level then
-			build.configTab:BuildModList()
-			build.buildFlag = true
-			runCallback("OnFrame")
-		end
+		autoLevel()
 	end
 
 	---------------------------------------------------------------------------
@@ -606,6 +598,16 @@ return function(ctx)
 				local group = { label = g.label or "", enabled = g.enabled ~= false, gemList = gemList,
 					includeInFullDPS = g.full_dps and true or nil }
 				skillsTab:ProcessSocketGroup(group)
+				-- PoE2 support gems have no level or quality: every support has
+				-- one level in PoB's data and no quality stats, and tiers (I, II,
+				-- III) are separate gems. Keep them at 1 / 0 whatever was sent.
+				for _, gem in ipairs(gemList) do
+					local effect = gem.gemData and gem.gemData.grantedEffect
+					if effect and effect.support then
+						gem.level = 1
+						gem.quality = 0
+					end
+				end
 				t_insert(list, group)
 			end
 		end
@@ -1237,7 +1239,10 @@ return function(ctx)
 					t_insert(pending, { node = node, weaponSet = type(p) == "table" and tonumber(p.weapon_set) or 0 })
 				end
 				local note = type(p) == "table" and stripMarkup(p.additional_text) or nil
-				t_insert(steps, { step = i, node = node.id, name = strip(node.dn), note = note })
+				local weaponSet = type(p) == "table" and tonumber(p.weapon_set) or 0
+				t_insert(steps, { step = i, node = node.id, name = strip(node.dn), note = note,
+					ascendancy = node.ascendancyName and true or nil,
+					weapon_set = weaponSet > 0 and weaponSet or nil })
 			end
 		end
 		-- Several passes, in case a node is listed before the one it hangs off.

@@ -279,21 +279,55 @@ local function buildSummary()
 	}
 end
 
--- The character level follows the allocated passives (PoB's "Auto" level:
--- level 1 with no points, then one level per point after the quest points).
--- PoB estimates it after a calculation, so calculate once more when it moved.
+-- The character level follows the allocated passives, counting only the
+-- points that levels give: one per level after level 1. Quest rewards
+-- (+2 passive points each, 24 in all), weapon set points shared between sets
+-- and "+N passive skill points" from items don't raise it. A quest's points
+-- count once the character is at that quest's area level, so the level is
+-- the lowest at which levels plus quests reached so far pay for the passives.
+-- PoB's own Auto level is off: it counts an act's quest points as level
+-- points until the next act.
+local function questPointsBy(level)
+	local points = 0
+	for _, quest in ipairs(data.questRewards or { }) do
+		if quest.questPoints and (quest.AreaLevel or 0) <= level then
+			points = points + quest.questPoints
+		end
+	end
+	return points
+end
+
+local function levelForPassives(b)
+	local used, _, _, _, set1, set2, set3 = b.spec:CountAllocNodes()
+	-- A node taken in each weapon set is paid for once, like PoB counts it.
+	local shared = set1 + set2 + set3 - math.max(set1, set2, set3)
+	local extra = b.calcsTab and b.calcsTab.mainOutput and b.calcsTab.mainOutput.ExtraPoints or 0
+	local points = used - shared - extra
+	for level = 1, 100 do
+		if level - 1 + questPointsBy(level) >= points then
+			return level
+		end
+	end
+	return 100
+end
+
 local function autoLevel()
 	build = main.modes["BUILD"] or build
 	if not build or not build.spec then return end
-	build.characterLevelAutoMode = true
+	build.characterLevelAutoMode = false
 	if build.controls.levelScalingButton then
-		build.controls.levelScalingButton.label = "Auto"
+		build.controls.levelScalingButton.label = "Manual"
 	end
-	local before = build.characterLevel
-	build.configTab:BuildModList()
 	build.buildFlag = true
 	runCallback("OnFrame")
-	if build.characterLevel ~= before then
+	-- Twice at most: "+N passive points" mods are known after a calculation.
+	for _ = 1, 2 do
+		local level = levelForPassives(build)
+		if level == build.characterLevel then break end
+		build.characterLevel = level
+		if build.controls.characterLevel then
+			build.controls.characterLevel:SetText(level)
+		end
 		build.configTab:BuildModList()
 		build.buildFlag = true
 		runCallback("OnFrame")

@@ -3,7 +3,7 @@
   // build site): level stages for skills, passives in the order to take
   // them, and the guide's gear, equipped from its uniques and gear notes.
   import type { BuildPlan } from "../lib/engine";
-  import { noteLines, slotName, stageFor, stageLabel, stageLevel } from "../lib/plan";
+  import { noteLines, slotName, stageFor, stageLabel, stageLevel, stepBreakdown } from "../lib/plan";
 
   interface Props {
     plan: BuildPlan;
@@ -50,9 +50,12 @@
     <section class="steps">
       <h3>
         Passives in order
-        <span class="muted">{Math.min(plan.steps_taken, lastStep)} of {lastStep} taken</span>
+        <span class="muted" title={`The guide's ${plan.steps.length} steps: ${stepBreakdown(plan.steps)}. Steps aren't all passive points: quest rewards give points, ascendancy passives use their own 8, and a weapon set passive is listed once per set.`}>
+          Step {Math.min(plan.steps_taken, lastStep)} of {lastStep}
+        </span>
         {#if !allTaken}<button class="small" disabled={busy} onclick={() => onSteps(undefined)}>Take all</button>{/if}
       </h3>
+      <p class="muted breakdown">{stepBreakdown(plan.steps)}</p>
       <ol>
         {#each plan.steps as step (step.step)}
           <li class:taken={step.step <= plan.steps_taken} class:quest={step.quest}>
@@ -102,6 +105,7 @@
   h2 { margin: 0; font-size: 1.1rem; color: var(--accent); }
   h3 { margin: 0 0 0.4rem; font-size: 0.9rem; display: flex; gap: 0.6rem; align-items: center; }
   .muted { color: var(--muted); font-size: 0.85rem; }
+  .breakdown { margin: 0 0 0.4rem; }
   .link { word-break: break-all; }
   .warn { margin-top: 0.4rem; color: var(--bad); font-size: 0.85rem; }
   .stages { display: flex; gap: 0.4rem; flex-wrap: wrap; }

@@ -486,8 +486,8 @@
         <select value={String(ed.tree.class_id)} onchange={setClass} disabled={busy} aria-label="Class">
           {#each tree.data.classes as c (c.id)}<option value={String(c.id)}>{c.name}</option>{/each}
         </select>
-        <span class="level" title="Your level follows the passives you allocate (Path of Building's estimate, counting quest passive points)">Level <b>{ed.level}</b></span>
-        <span class="points" title="Passive points used / available (from Path of Building)">
+        <span class="level" title="Your level follows the passives you allocate: one point per level after 1. Points from quest rewards (+2 each, 24 in all) and weapon set points don't raise it.">Level <b>{ed.level}</b></span>
+        <span class="points" title="Passive points used / available at level 100: 99 from levels + 24 from quest rewards, plus any &quot;+N passive skill points&quot; mods. Weapon set passives and ascendancy passives (8) are counted separately.">
           Passives <b>{ed.tree.points.used}{ed.tree.points.max ? ` / ${ed.tree.points.max}` : ""}</b>
           · {ascName ?? "Ascendancy"} <b>{ed.tree.points.ascendancy_used} / {ed.tree.points.ascendancy_max}</b>
         </span>

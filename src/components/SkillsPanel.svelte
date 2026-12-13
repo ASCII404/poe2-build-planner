@@ -85,7 +85,7 @@
 
   function addSupport(i: number, name: string) {
     const next = clone();
-    next[i].gems.push({ name, level: 20, quality: 0, enabled: true });
+    next[i].gems.push({ name, level: 1, quality: 0, enabled: true, support: true });
     commit(next);
   }
 
@@ -197,10 +197,16 @@
               <span style="color: {gemColor(gem.color ?? colorOf.get(gem.name))}">{gem.name}</span>
               {#if gem.error}<span class="err">{gem.error}</span>{/if}
             </button>
-            <input type="number" min="1" max="40" value={gem.level} aria-label="Gem level"
-              onchange={(e) => setGem(selIndex, j, "level", num(e, gem.level, 1, 40))} disabled={busy} />
-            <input type="number" min="0" max="23" value={gem.quality} aria-label="Gem quality"
-              onchange={(e) => setGem(selIndex, j, "quality", num(e, gem.quality, 0, 23))} disabled={busy} />
+            {#if gem.support}
+              <!-- PoE2 support gems have no level or quality (tiers are separate gems). -->
+              <span class="na" title="Support gems have no level in Path of Exile 2">–</span>
+              <span class="na" title="Support gems can't have quality in Path of Exile 2">–</span>
+            {:else}
+              <input type="number" min="1" max="40" value={gem.level} aria-label="Gem level"
+                onchange={(e) => setGem(selIndex, j, "level", num(e, gem.level, 1, 40))} disabled={busy} />
+              <input type="number" min="0" max="23" value={gem.quality} aria-label="Gem quality"
+                onchange={(e) => setGem(selIndex, j, "quality", num(e, gem.quality, 0, 23))} disabled={busy} />
+            {/if}
             <label class="switch" title={gem.enabled ? "Turn this gem off" : "Turn this gem on"}>
               <input type="checkbox" checked={gem.enabled}
                 onchange={(e) => setGem(selIndex, j, "enabled", (e.currentTarget as HTMLInputElement).checked)} disabled={busy} />
@@ -292,6 +298,7 @@
   .gem-row:first-of-type { background: rgba(200, 164, 93, 0.06); }
   .gem-row.support .gem-name { padding-left: 0.6rem; }
   .gem-row.disabled { opacity: 0.45; }
+  .gem-row .na { text-align: center; color: var(--muted); }
   .gem-name {
     display: flex; flex-direction: column; min-width: 0; align-items: flex-start; text-align: left;
     background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer;

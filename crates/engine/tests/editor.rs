@@ -592,6 +592,9 @@ fn cannot_spend_more_points_than_available() {
     // The level follows the points spent, and the stats use it.
     let level = r["build"]["level"].as_u64().unwrap();
     assert!(level > 80, "level {level} with {p}");
+    // Only level points raise the level: all 24 quest points are in by then.
+    let used = p["used"].as_u64().unwrap();
+    assert_eq!(level, (used + 1 - 24).min(100), "level {level} with {p}");
     assert_eq!(r["editor"]["level"], r["build"]["level"]);
     assert!(stat(&r, "Life") > stat(&before, "Life") + 100.0, "life didn't follow the level");
     e.quit();
@@ -613,11 +616,18 @@ fn first_base(e: &mut Engine, query: &str, slot: &str) -> String {
 fn gem_details_crafting_and_quests() {
     let mut e = engine();
     call(&mut e, "new_build", json!({}));
-    call(
+    let r = call(
         &mut e,
         "set_skills",
-        json!({ "groups": [{ "gems": [{ "name": "Fireball", "level": 15 }, { "name": "Fire Penetration I", "level": 1 }] }], "main_group": 1 }),
+        json!({ "groups": [{ "gems": [
+            { "name": "Fireball", "level": 15, "quality": 20 },
+            { "name": "Fire Penetration I", "level": 20, "quality": 20 }
+        ] }], "main_group": 1 }),
     );
+    // Skill gems keep level and quality; supports have neither in PoE2.
+    let gems = &r["editor"]["skills"]["groups"][0]["gems"];
+    assert_eq!((gems[0]["level"].as_u64(), gems[0]["quality"].as_u64()), (Some(15), Some(20)), "{gems}");
+    assert_eq!((gems[1]["level"].as_u64(), gems[1]["quality"].as_u64()), (Some(1), Some(0)), "{gems}");
 
     // Gem details: PoB's tooltip lines, and what the gem changes.
     let fireball = call(&mut e, "gem_details", json!({ "group": 1, "gem": 1 }));

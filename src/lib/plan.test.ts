@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noteLines, slotName, stageFor, stageLabel, stageLevel } from "./plan";
+import { noteLines, slotName, stageFor, stageLabel, stageLevel, stepBreakdown } from "./plan";
 
 const stages = [
   { from: 0, to: 15 },
@@ -26,5 +26,18 @@ describe("plan helpers", () => {
   it("names gear slots", () => {
     expect(slotName("Helm1")).toBe("Helmet");
     expect(slotName("Mystery9")).toBe("Mystery9");
+  });
+});
+
+describe("stepBreakdown", () => {
+  it("separates passives, weapon set, ascendancy and quest steps", () => {
+    const steps = [
+      { step: 1, name: "a" },
+      { step: 2, name: "b", weapon_set: 1 },
+      { step: 3, name: "c", weapon_set: 2 },
+      { step: 4, name: "d", ascendancy: true },
+      { step: 5, name: "Passive point from a quest reward", quest: true },
+    ];
+    expect(stepBreakdown(steps)).toBe("1 passive, 2 weapon set passives, 1 ascendancy passive, 1 quest reward");
   });
 });
