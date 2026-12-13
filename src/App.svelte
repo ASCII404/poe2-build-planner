@@ -60,6 +60,10 @@
   let planJson = "";
   let fileInput: HTMLInputElement | undefined = $state();
   let saved = $state.raw<SavedBuildFile | null>(null);
+  // Confirms a pasted build loaded (otherwise a build that looks like the
+  // current one seems to do nothing).
+  let loadedNote = $state<string | null>(null);
+  let loadedTimer: ReturnType<typeof setTimeout> | undefined;
   let showAscendancy = $state(false);
   let search = $state("");
   let importOpen = $state(false);
@@ -256,8 +260,9 @@
       }
       return;
     }
+    loadedNote = null;
     await run(async () => {
-      await loadPobCode(text);
+      const loaded = await loadPobCode(text);
       const state = await editor.getState();
       await ensureTree(state);
       setResult(state, false);
@@ -267,6 +272,13 @@
       libraryId = null;
       if (tab === "guide") tab = "tree";
       showAscendancy = false;
+      const b = loaded.build;
+      const who = [b.level ? `Level ${b.level}` : null, b.class, b.ascendancy && b.ascendancy !== "None" ? `(${b.ascendancy})` : null]
+        .filter(Boolean)
+        .join(" ");
+      loadedNote = `Loaded ${who || "the build"}${b.main_skill ? `, ${b.main_skill}` : ""}.`;
+      clearTimeout(loadedTimer);
+      loadedTimer = setTimeout(() => (loadedNote = null), 8000);
     });
   }
 
@@ -537,6 +549,12 @@
         <button onclick={changeFolder}>Change folder…</button>
         <button class="link" onclick={() => (folderMissing = false)}>Dismiss</button>
       </span>
+    </div>
+  {/if}
+  {#if loadedNote}
+    <div class="banner ok">
+      {loadedNote}
+      <span class="banner-actions"><button class="link" onclick={() => (loadedNote = null)}>Dismiss</button></span>
     </div>
   {/if}
   {#if saved}

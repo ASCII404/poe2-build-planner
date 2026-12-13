@@ -316,7 +316,8 @@ export interface BuildPlan {
   level: number;
   steps_taken: number;
   stages: { from: number; to: number }[];
-  steps: { step: number; node: number; name: string; note?: string }[];
+  /** quest: a quest reward that gives a passive point (no tree node). */
+  steps: { step: number; node?: number; name: string; note?: string; quest?: boolean }[];
   items: PlanItem[];
   unresolved: string[];
 }

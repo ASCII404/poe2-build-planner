@@ -6,6 +6,7 @@
   "passives": [
     { "id": "attack_speed25", "level_interval": [0, 100], "additional_text": "<b>{<m>{Allocation Step #1}}\r\n- Next node: <i>{Attack Damage}" },
     { "id": "attack_speed27", "level_interval": [0, 100] },
+    { "id": "QuestFlagRewardPassiveTattoo3" },
     "attack_damage1",
     { "id": "attack_damage3", "weapon_set": 1 },
     { "id": "AscendancyShadow1Small8" },

@@ -407,7 +407,10 @@ fn imports_and_exports_build_planner_files() {
     let plan = &r["plan"];
     assert_eq!(plan["name"], "Test Guide - Shadow");
     assert_eq!(plan["stages"].as_array().unwrap().len(), 2, "{plan}");
-    assert_eq!(plan["steps"].as_array().unwrap().len(), 5);
+    // Five passives plus poe.ninja's quest-reward entry, which is a step
+    // but not a tree node and not an unmatched entry.
+    assert_eq!(plan["steps"].as_array().unwrap().len(), 6);
+    assert_eq!(plan["steps"][2]["quest"], true, "{plan}");
     assert_eq!(
         plan["steps"][0]["note"],
         "Allocation Step #1\n- Next node: Attack Damage"
@@ -442,8 +445,8 @@ fn imports_and_exports_build_planner_files() {
     assert_eq!(slot("Amulet")["name"], "The Anvil");
     assert_eq!(slot("Flask 1")["rarity"], "MAGIC");
     let full = allocated(&r);
-    assert_eq!(plan["steps_taken"], 5);
-    for step in plan["steps"].as_array().unwrap() {
+    assert_eq!(plan["steps_taken"], 7);
+    for step in plan["steps"].as_array().unwrap().iter().filter(|s| s["quest"].is_null()) {
         assert!(
             full.contains(&step["node"].as_u64().unwrap()),
             "step not allocated: {step}"

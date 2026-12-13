@@ -1208,7 +1208,14 @@ return function(ctx)
 		for i, p in ipairs(file.passives or { }) do
 			local id = type(p) == "string" and p or p.id
 			local node = byString[id]
-			if not node then
+			if not node and type(id) == "string" and id:match("^QuestFlagRewardPassive") then
+				-- poe.ninja's .build files list the quest rewards that give
+				-- passive points (QuestFlagRewardPassiveTattoo3, ...) among the
+				-- passives, to show when each point arrives. They aren't tree
+				-- nodes, and PoB already counts every quest point, so keep them
+				-- as guide steps only.
+				t_insert(steps, { step = i, name = "Passive point from a quest reward", quest = true })
+			elseif not node then
 				t_insert(unresolved, "passive " .. tostring(id))
 			else
 				if not maxSteps or i <= maxSteps then
@@ -1298,7 +1305,7 @@ return function(ctx)
 			link = file.link,
 			description = stripMarkup(file.description),
 			level = level,
-			steps_taken = maxSteps and math.min(maxSteps, #steps) or #steps,
+			steps_taken = maxSteps and math.min(maxSteps, #(file.passives or { })) or #(file.passives or { }),
 			stages = stages,
 			steps = steps,
 			items = itemNotes,

@@ -14,7 +14,9 @@
   let { plan, busy, onStage, onSteps }: Props = $props();
 
   const current = $derived(stageFor(plan.stages, plan.level));
-  const allTaken = $derived(plan.steps_taken >= plan.steps.length);
+  // Steps are numbered by their place in the file (unmatched entries leave gaps).
+  const lastStep = $derived(plan.steps.length ? plan.steps[plan.steps.length - 1].step : 0);
+  const allTaken = $derived(plan.steps_taken >= lastStep);
 </script>
 
 <div class="plan">
@@ -48,12 +50,12 @@
     <section class="steps">
       <h3>
         Passives in order
-        <span class="muted">{plan.steps_taken} of {plan.steps.length} taken</span>
+        <span class="muted">{Math.min(plan.steps_taken, lastStep)} of {lastStep} taken</span>
         {#if !allTaken}<button class="small" disabled={busy} onclick={() => onSteps(undefined)}>Take all</button>{/if}
       </h3>
       <ol>
         {#each plan.steps as step (step.step)}
-          <li class:taken={step.step <= plan.steps_taken}>
+          <li class:taken={step.step <= plan.steps_taken} class:quest={step.quest}>
             <button class="step" disabled={busy} onclick={() => onSteps(step.step)} title="Take the passives up to this step">
               <span class="num">{step.step}</span>
               <span class="name">{step.name}</span>
@@ -108,6 +110,7 @@
   ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
   li { padding: 0.25rem 0.4rem; border-radius: 6px; opacity: 0.6; }
   li.taken { opacity: 1; background: rgba(255, 255, 255, 0.03); }
+  li.quest .name { color: var(--muted); font-style: italic; }
   .step { display: flex; gap: 0.5rem; align-items: baseline; background: none; border: none; padding: 0; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
   .num { color: var(--muted); min-width: 2rem; text-align: right; font-variant-numeric: tabular-nums; }
   .note { margin-left: 2.5rem; color: var(--muted); font-size: 0.8rem; }
