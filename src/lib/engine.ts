@@ -4,7 +4,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type EngineStatus =
   | { state: "starting" }
-  | { state: "ready"; pob_version: string }
+  | { state: "ready"; pob_version: string; game_version?: string | null }
   | { state: "failed"; error: string };
 
 export interface BuildSummary {

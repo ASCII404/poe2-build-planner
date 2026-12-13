@@ -22,7 +22,9 @@
     type SkillGroup,
     type TreeNode,
   } from "./lib/engine";
-  import { clearAtlas } from "./lib/atlasStore";
+  import { ATLAS_STORAGE_KEY, clearAtlas } from "./lib/atlasStore";
+  import { loadSavedBuild, saveToLibrary, type SavedBuildInfo } from "./lib/library";
+  import LibraryBanner from "./components/LibraryBanner.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import GameDataBanner from "./components/GameDataBanner.svelte";
   import UpdateBanner from "./components/UpdateBanner.svelte";
@@ -63,6 +65,10 @@
   let importOpen = $state(false);
   let importCode = $state("");
   let copied = $state(false);
+  // Your builds: the saved build that's open now (Save changes writes over it).
+  let libraryOpen = $state(false);
+  let libraryId = $state<string | null>(null);
+  const gameVersion = $derived(status.state === "ready" ? (status.game_version ?? null) : null);
 
   // Hover tooltip and the path it would allocate.
   let hover = $state<{ node: TreeNode; x: number; y: number } | null>(null);
@@ -258,6 +264,7 @@
       importOpen = false;
       importCode = "";
       plan = null;
+      libraryId = null;
       if (tab === "guide") tab = "tree";
       showAscendancy = false;
     });
@@ -269,7 +276,10 @@
       const next = await editor.importBuildFile(json, level, steps);
       await ensureTree(next);
       setResult(next, plan !== null && json === planJson);
-      if (next.plan && next.plan.name !== plan?.name) buildName = next.plan.name;
+      if (next.plan && next.plan.name !== plan?.name) {
+        buildName = next.plan.name;
+        libraryId = null;
+      }
       plan = next.plan;
       planJson = json;
       showAscendancy = false;
@@ -361,6 +371,7 @@
       plan = null;
       planJson = "";
       buildName = "";
+      libraryId = null;
       importCode = "";
       importOpen = false;
       saved = null;
@@ -375,6 +386,67 @@
       await navigator.clipboard.writeText(await exportPobCode());
       copied = true;
       setTimeout(() => (copied = false), 1500);
+    });
+  }
+
+  // --- Your builds -------------------------------------------------------------------
+
+  function savedAtlas(): number[] {
+    try {
+      const v = JSON.parse(localStorage.getItem(ATLAS_STORAGE_KEY) ?? "[]");
+      return Array.isArray(v) ? v.filter((n) => typeof n === "number") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  const saveBuildToLibrary = (asNew: boolean) =>
+    run<SavedBuildInfo>(async () => {
+      const b = result?.build;
+      const info = await saveToLibrary({
+        id: asNew ? null : libraryId,
+        name: buildName.trim() || plan?.name || "Unnamed build",
+        pob_code: await exportPobCode(),
+        plan_json: plan ? planJson : null,
+        atlas: savedAtlas(),
+        game_version: b?.tree_version ?? gameVersion,
+        pob_version: status.state === "ready" ? status.pob_version : null,
+        class: b?.class,
+        ascendancy: b?.ascendancy,
+        level: b?.level,
+        main_skill: b?.main_skill,
+      });
+      libraryId = info.id;
+      buildName = info.name;
+      return info;
+    });
+
+  async function openSavedBuild(id: string) {
+    await run(async () => {
+      const s = await loadSavedBuild(id);
+      // The guide it was saved with, then the build itself over it.
+      let nextPlan: BuildPlan | null = null;
+      if (s.plan_json) {
+        try {
+          nextPlan = (await editor.importBuildFile(s.plan_json)).plan;
+        } catch {
+          nextPlan = null;
+        }
+      }
+      await loadPobCode(s.pob_code);
+      const state = await editor.getState();
+      await ensureTree(state);
+      setResult(state, false);
+      plan = nextPlan;
+      planJson = nextPlan && s.plan_json ? s.plan_json : "";
+      if (s.atlas) localStorage.setItem(ATLAS_STORAGE_KEY, JSON.stringify(s.atlas));
+      else clearAtlas();
+      resetCount += 1;
+      buildName = s.name;
+      libraryId = s.id;
+      showAscendancy = false;
+      saved = null;
+      if (tab === "guide" && !plan) tab = "tree";
     });
   }
 
@@ -415,6 +487,7 @@
       <button onclick={copyCode} disabled={!result || busy}>{copied ? "Copied" : "Copy PoB code"}</button>
       <input class="build-name" bind:value={buildName} placeholder="Build name" maxlength="80" spellcheck="false" title="The name the build is saved under in the game's Build Planner" onkeydown={(e) => e.key === "Enter" && result && !busy && saveToGame()} />
       <button onclick={saveToGame} disabled={!result || busy} title={`Save this build as a .build file in the game's Build Planner folder${folder?.found && folder.path ? ` (${folder.path})` : ""}. The game picks it up on its own.`}>Save to game</button>
+      <button class:active={libraryOpen} onclick={() => (libraryOpen = !libraryOpen)} disabled={status.state !== "ready"} title="Save builds in the app and open them again">Your builds</button>
       <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset build</button>
       <button onclick={() => (gameDataOpen = !gameDataOpen)} title="Item pictures, the Atlas tree and keyword tooltips from your Path of Exile 2 install">Game data</button>
       <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Check for update"}</button>
@@ -427,6 +500,17 @@
 
   <UpdateBanner bind:open={updateOpen} bind:info={updateInfo} />
   <GameDataBanner bind:open={gameDataOpen} />
+  <LibraryBanner
+    bind:open={libraryOpen}
+    canSave={!!result}
+    {busy}
+    buildName={buildName || plan?.name || ""}
+    currentId={libraryId}
+    {gameVersion}
+    onSave={saveBuildToLibrary}
+    onOpen={openSavedBuild}
+    onForget={() => (libraryId = null)}
+  />
   {#if status.state === "failed"}
     <pre class="banner error">{status.error}</pre>
   {/if}

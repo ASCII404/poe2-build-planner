@@ -9,7 +9,7 @@
 -- engine/lua and <pob2>/runtime/lua.
 --
 -- Protocol (see crates/engine/src/protocol.rs for the typed version):
---   startup  -> {"event":"ready","pob_version":"0.25.0","bridge_version":1}
+--   startup  -> {"event":"ready","pob_version":"0.25.0","bridge_version":1,"game_version":"1_0"}
 --   request  <- {"id":1,"cmd":"load_build","pob_code":"..."}   (or "pob_xml")
 --   response -> {"id":1,"ok":true,"result":{...}}  or  {"id":1,"ok":false,"error":"..."}
 -- Commands: ping, load_build, calculate, export_pob_code, quit.
@@ -348,7 +348,8 @@ if __bridge_library then
 	return { main = main, build = function() return build end, commands = commands, send = send, encodePobCode = encodePobCode, decodePobCode = decodePobCode }
 end
 
-send({ event = "ready", pob_version = launch.versionNumber, bridge_version = BRIDGE_VERSION })
+-- game_version: the newest passive tree (game patch) this PoB knows, e.g. "1_0".
+send({ event = "ready", pob_version = launch.versionNumber, bridge_version = BRIDGE_VERSION, game_version = latestTreeVersion })
 
 for line in io.stdin:lines() do
 	if line:match("%S") then

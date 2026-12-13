@@ -134,6 +134,7 @@ impl Engine {
             ready: ReadyInfo {
                 pob_version: String::new(),
                 bridge_version: 0,
+                game_version: None,
             },
         };
 
