@@ -20,3 +20,9 @@ pob-engine = { path = "../crates/engine" }
 poe2-gamedata = { path = "../crates/gamedata" }
 ureq = "3"
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
+minisign-verify = "0.3.2"
+base64 = "0.23.1"
+zip = "9.9.0"
+flate2 = "1.1.11"
+tar = "0.4.46"

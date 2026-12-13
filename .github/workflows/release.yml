@@ -37,6 +37,9 @@ jobs:
           # Oldest supported Ubuntu, so the AppImage and binaries run on older distros too.
           - os: ubuntu-22.04
     runs-on: ${{ matrix.os }}
+    # The update signing secrets live in the POE2 environment. Pull request
+    # test builds don't use it (they publish nothing and need no signing).
+    environment: ${{ github.event_name != 'pull_request' && 'POE2' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,12 +76,31 @@ jobs:
       - name: Stage the engine and trimmed PoB2
         run: node scripts/stage-release.mjs
       - name: Build the app and installers
+        env:
+          # Compiled into the app: updates must be signed with the matching
+          # private key (repository secrets, see README "Making a release").
+          POE2BP_UPDATER_PUBKEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: npx tauri build --config src-tauri/tauri.release.conf.json
       - name: Smoke test the bundled engine
         shell: bash
         run: node scripts/smoke-release.mjs
       - name: Collect installers and the portable archive
         run: node scripts/collect-release.mjs
+      - name: Sign the downloads for in-app updates
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::warning::No TAURI_SIGNING_PRIVATE_KEY secret: this release can't be installed by the app's Update button."
+            exit 0
+          fi
+          shopt -s nullglob
+          for f in release-out/*-setup.exe release-out/*.AppImage release-out/*-portable.zip release-out/*-portable.tar.gz; do
+            npx tauri signer sign "$f"
+          done
+          ls release-out
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ runner.os }}
@@ -97,6 +119,8 @@ jobs:
         with:
           path: dist-release
           merge-multiple: true
+      - name: Update manifest for the app's Update button
+        run: node scripts/updater-manifest.mjs dist-release "$TAG" "${{ github.repository }}"
       - name: Checksums
         run: cd dist-release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Publish the GitHub release
@@ -106,7 +130,11 @@ jobs:
           notes="docs/release-notes/${TAG}.md"
           [ -f "$notes" ] || notes=/dev/null
           if gh release view "$TAG" >/dev/null 2>&1; then
+            # Rebuilding an existing release: move its tag to the commit the
+            # files were built from, then replace the files and notes.
+            gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release upload "$TAG" dist-release/* --clobber
+            gh release edit "$TAG" --notes-file "$notes"
           else
             gh release create "$TAG" dist-release/* --target "$GITHUB_SHA" --title "PoE2 Build Planner ${TAG}" --notes-file "$notes"
           fi
