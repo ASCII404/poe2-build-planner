@@ -2,6 +2,8 @@
   // Skill groups laid out like Path of Building's Skills tab: the list of
   // groups on the left, the selected group's gems on the right. Every change
   // is sent to the engine, which recalculates.
+  import { hideTip, showTip } from "../lib/tooltip.svelte";
+  import { COUNT_TIP } from "../lib/skillDamage";
   import { editor, type GemInfo, type SkillGroup } from "../lib/engine";
   import { gemColor } from "../lib/gems";
   import GemPicker from "./GemPicker.svelte";
@@ -175,7 +177,7 @@
         <button class="main-btn" class:on={isMain(group)} onclick={() => commit(clone(), pobIndex(group))} disabled={busy || isMain(group)}>
           {isMain(group) ? "★ Main skill" : "☆ Make main skill"}
         </button>
-        <label class="count" title="Adds this skill's damage to the build's combined damage (Path of Building's Full DPS) and names it in the Build overview's title">
+        <label class="count" onmouseenter={(e) => showTip(e.currentTarget as HTMLElement, "Count in build damage", COUNT_TIP)} onmouseleave={hideTip}>
           <input type="checkbox" checked={!!group.full_dps} disabled={busy} onchange={() => toggleFullDps(selIndex)} />
           Count in build damage
         </label>

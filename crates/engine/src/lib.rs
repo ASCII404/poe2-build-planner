@@ -176,6 +176,7 @@ pub fn is_reading_command(cmd: &str) -> bool {
             | "support_fit"
             | "item_impact"
             | "skill_damage"
+            | "stat_breakdown"
             | "gem_details"
             | "craft_options"
             | "craft_preview"

@@ -643,6 +643,118 @@ return function(ctx)
 		return changed(build)
 	end
 
+	-- Runs PoB's breakdown control (what its sidebar and Calcs tab show on
+	-- hover) over `displayData` and returns its sections as plain text lines
+	-- and tables. `title` heads the first section.
+	local function breakdownSections(build, displayData, actorName, title, out)
+		local control = build.controls.breakdown
+		control:SetBreakdownData()
+		local ok = pcall(control.SetBreakdownData, control, displayData, false, actorName)
+		local first = #out + 1
+		if ok then
+			for _, section in ipairs(control.sectionList or { }) do
+				if section.type == "TEXT" then
+					local lines = { }
+					for _, text in ipairs(section.lines or { }) do
+						if type(text) == "string" then t_insert(lines, strip(text)) end
+					end
+					if lines[1] then t_insert(out, { kind = "text", lines = lines }) end
+				elseif section.type == "TABLE" then
+					-- Keep only columns that have something in them.
+					local cols, rows = { }, { }
+					for _, col in ipairs(section.colList or { }) do
+						for _, row in ipairs(section.rowList or { }) do
+							local v = row[col.key]
+							if v ~= nil and v ~= "" then
+								t_insert(cols, col)
+								break
+							end
+						end
+					end
+					for _, row in ipairs(section.rowList or { }) do
+						local cells = { }
+						for i, col in ipairs(cols) do
+							local v = row[col.key]
+							cells[i] = (type(v) == "string" or type(v) == "number") and strip(v) or ""
+						end
+						t_insert(rows, cells)
+					end
+					local labels = { }
+					for i, col in ipairs(cols) do labels[i] = strip(col.label) end
+					if rows[1] then
+						t_insert(out, { kind = "table", label = section.label and strip(section.label) or nil,
+							footer = section.footer and strip(section.footer) or nil, columns = labels, rows = rows })
+					end
+				end
+			end
+		end
+		control:SetBreakdownData()
+		if title and out[first] then out[first].title = title end
+		return out
+	end
+
+	local DAMAGE_TYPES = { "Physical", "Lightning", "Cold", "Fire", "Chaos" }
+	local TYPE_MODS = {
+		Physical = { "PhysicalDamage" }, Lightning = { "LightningDamage", "ElementalDamage" },
+		Cold = { "ColdDamage", "ElementalDamage" }, Fire = { "FireDamage", "ElementalDamage" }, Chaos = { "ChaosDamage" },
+	}
+
+	-- Where the main skill's DPS comes from: hit DPS, average hit, each damage
+	-- type's base and scaling, all increased/more damage modifiers with their
+	-- sources, speed and crit, each from PoB's own breakdowns.
+	local function dpsBreakdown(build)
+		local out = { }
+		local env = build.calcsTab.mainEnv
+		local output = env and env.player and env.player.output or { }
+		local attack = env and env.player.mainSkill and env.player.mainSkill.skillFlags and env.player.mainSkill.skillFlags.attack
+		breakdownSections(build, { { breakdown = "TotalDPS" }, { label = "DPS multiplier", modName = "DPS", cfg = "skill" } }, "player", "Hit DPS", out)
+		breakdownSections(build, { { breakdown = "AverageHit" } }, "player", "Average hit", out)
+		local names = { "Damage" }
+		for _, t in ipairs(DAMAGE_TYPES) do
+			if (output[t .. "Max"] or 0) > 0 then
+				breakdownSections(build, { { breakdown = t } }, "player", t .. " damage", out)
+				for _, n in ipairs(TYPE_MODS[t]) do
+					local seen = false
+					for _, m in ipairs(names) do if m == n then seen = true end end
+					if not seen then t_insert(names, n) end
+				end
+			end
+		end
+		breakdownSections(build, { { label = "Damage modifiers", modName = names, cfg = "skill" } }, "player", "Damage modifiers", out)
+		breakdownSections(build, { { breakdown = "Speed" }, { label = "Speed modifiers", modName = "Speed", cfg = "skill" } }, "player",
+			attack and "Attack speed" or "Cast speed", out)
+		breakdownSections(build, { { breakdown = "CritChance" }, { label = "Crit chance modifiers", modName = "CritChance", cfg = "skill" } }, "player", "Crit chance", out)
+		breakdownSections(build, { { label = "Crit damage modifiers", modName = "CritMultiplier", cfg = "skill" } }, "player", "Crit damage", out)
+		return out
+	end
+
+	-- Where a number in the stats sidebar comes from, as PoB explains it.
+	-- `line` is a sidebar line's `line` from calculate; `stat` finds the first
+	-- line with that breakdown key; `key` is any Calcs-tab breakdown (e.g.
+	-- "Lightning"); stat "dps" explains the main skill's damage in full.
+	function commands.stat_breakdown(req)
+		local build = requireBuild()
+		if req.stat == "dps" then
+			return { label = "DPS", sections = dpsBreakdown(build) }
+		end
+		local list = build.controls.statBox and build.controls.statBox.list or { }
+		local index = tonumber(req.line)
+		local line = index and list[index]
+		if not line and type(req.stat) == "string" then
+			for _, l in ipairs(list) do
+				if l.breakdown == req.stat then line = l break end
+			end
+		end
+		if not line and type(req.key) == "string" then
+			line = { breakdown = req.key, actorName = req.minion and "minion" or "player", req.key }
+		end
+		if not line or not line.breakdown then
+			return { sections = { } }
+		end
+		local data = build:GetSidebarBreakdown(line.breakdown, line.modNames, line.ignoredSections, line.actorName)
+		return { label = (strip(line[1] or ""):gsub(":%s*$", "")), sections = breakdownSections(build, data, line.actorName, nil, { }) }
+	end
+
 	-- Numbers worth showing for one calculated skill; missing ones are left out.
 	local SKILL_KEYS = {
 		"TotalDPS", "CombinedDPS", "AverageHit", "AverageDamage", "Speed", "HitChance",

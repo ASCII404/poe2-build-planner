@@ -207,6 +207,34 @@ fn edit_a_build_from_scratch() {
         .map(|s| s["name"].as_str().unwrap())
         .collect();
     assert!(parts.contains(&"Fireball") && parts.contains(&"Spark"), "{parts:?}");
+    // Stat explanations: PoB's own breakdown of the main skill's damage and
+    // of a sidebar line.
+    let bd = call(&mut e, "stat_breakdown", json!({ "stat": "dps" }));
+    let titles: Vec<&str> = bd["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["title"].as_str())
+        .collect();
+    assert!(titles.contains(&"Hit DPS") && titles.contains(&"Average hit"), "{bd}");
+    assert!(titles.contains(&"Fire damage"), "{titles:?}");
+    let life = call(&mut e, "stat_breakdown", json!({ "stat": "Life" }));
+    assert_eq!(life["label"], "Total Life");
+    assert!(life["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s["kind"] == "table" && s["rows"].as_array().unwrap().len() > 0), "{life}");
+    let line = r["sidebar"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["stat"] == "FireResist")
+        .unwrap()["line"]
+        .clone();
+    let fire = call(&mut e, "stat_breakdown", json!({ "line": line }));
+    assert_eq!(fire["label"], "Fire Resistance");
+
     // Computing every skill doesn't move the main skill.
     let r = call(&mut e, "calculate", json!({}));
     assert_eq!(r["build"]["main_skill"], "Fireball");

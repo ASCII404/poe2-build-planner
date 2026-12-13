@@ -60,6 +60,7 @@ Build-editor commands (`engine/lua/bridge_editor.lua`). Each editing command ret
 | `set_skills` | `groups: [{label?, enabled?, full_dps?, gems: [{name, level?, quality?, enabled?}]}]`, `main_group` | replaces the skill groups (groups granted by items or passives are kept) |
 | `set_main_skill` | `group` | same |
 | `set_full_dps` | `group`, `on` | counts the group in PoB's Full DPS (the build's combined damage), or stops counting it; works for granted groups too |
+| `stat_breakdown` | `line` (a sidebar line's `line`), or `stat` (a breakdown key like `Life`, or `dps` for the main skill's full damage breakdown), or `key` (any Calcs-tab breakdown) | PoB's explanation of the number: `sections` of `{kind:"text", lines}` or `{kind:"table", label?, columns, rows}`, with `title` on composite ones; changes nothing |
 | `skill_damage` | | every enabled skill group calculated as the main skill with the rest of the build as it is: `skills: [{group, name, kind, main?, full_dps?, part?, stats, minion?, minion_stats?}]`, plus `full_dps` (PoB's combined total) and `full_dps_skills` (its breakdown); changes nothing |
 | `equip_item` | `text` (item text, as Ctrl+C in game copies it) or `unique` (name), optional `slot` | same |
 | `unequip_item` | `slot` | same |
@@ -73,7 +74,7 @@ A calc result has:
 
 - `build`: `name`, `class`, `ascendancy`, `level`, `tree_version`, `main_skill`
 - `stats`: raw numbers from PoB's main output under PoB's own names (`Life`, `EnergyShield`, `Spirit`, `TotalDPS`, `CombinedDPS`, `TotalEHP`, `FireResist`, ...)
-- `sidebar`: PoB's stat sidebar as `{label, value}` lines, with `{separator:true}` between groups
+- `sidebar`: PoB's stat sidebar as `{label, value, line?, stat?}` lines (`line` set when PoB can explain it), with `{separator:true}` between groups
 
 The spec's `apply_change` is covered by the editing commands above; the app computes stat changes by comparing results.
 
