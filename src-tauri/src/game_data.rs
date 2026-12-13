@@ -85,14 +85,8 @@ struct Progress {
 /// Imports from `game_dir` (a folder the player picked or that was found).
 /// Blocking; run it off the UI thread.
 pub fn import(app: &tauri::AppHandle, game_dir: &Path) -> Result<poe2_gamedata::Summary, String> {
-    let game_dir = detect::normalize(game_dir).ok_or_else(|| {
-        format!(
-            "{} isn't a Path of Exile 2 folder. Pick the folder that has the game's Bundles2 folder in it.",
-            game_dir.display()
-        )
-    })?;
     let out = data_dir(app).ok_or("Couldn't find the app's data folder.")?;
-    let send = |step: &str, fraction: f32| {
+    import_to(&out, game_dir, &|step: &str, fraction: f32| {
         let _ = app.emit(
             "game-data-progress",
             Progress {
@@ -100,21 +94,35 @@ pub fn import(app: &tauri::AppHandle, game_dir: &Path) -> Result<poe2_gamedata::
                 fraction,
             },
         );
-    };
+    })
+}
+
+/// The import itself, into `out` (the app's `game-data` folder).
+pub fn import_to(
+    out: &Path,
+    game_dir: &Path,
+    send: &dyn Fn(&str, f32),
+) -> Result<poe2_gamedata::Summary, String> {
+    let game_dir = detect::normalize(game_dir).ok_or_else(|| {
+        format!(
+            "{} isn't a Path of Exile 2 folder. Pick the folder that has the game's Bundles2 folder in it.",
+            game_dir.display()
+        )
+    })?;
     send("Getting the latest table layout", 0.0);
     let bundled = Schema::from_json(BUNDLED_SCHEMA)?;
     let latest = latest_schema();
     send("Reading the game's file index", 0.01);
     let run = |schema: &Schema| -> Result<poe2_gamedata::Summary, String> {
         let mut files = Bundles::open(&game_dir)?;
-        poe2_gamedata::import(&mut files, schema, &out, &mut |step, f| send(step, f))
+        poe2_gamedata::import(&mut files, schema, out, &mut |step, f| send(step, f))
     };
     let summary = match &latest {
         Some(schema) => run(schema).or_else(|_| run(&bundled))?,
         None => run(&bundled)?,
     };
     // Note when and from where, for the status line.
-    if let Some(mut info) = read_info(&out) {
+    if let Some(mut info) = read_info(out) {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -124,6 +132,105 @@ pub fn import(app: &tauri::AppHandle, game_dir: &Path) -> Result<poe2_gamedata::
         let _ = std::fs::write(out.join("info.json"), info.to_string());
     }
     Ok(summary)
+}
+
+/// The app's identifier (tauri.conf.json), which names its data folder.
+pub const IDENTIFIER: &str = "dev.poe2buildplanner.desktop";
+
+/// The app's local data folder without a running app (Tauri uses the OS
+/// local data folder + the identifier): %LOCALAPPDATA% on Windows,
+/// $XDG_DATA_HOME or ~/.local/share on Linux.
+fn local_data_dir() -> Option<PathBuf> {
+    let env = |k: &str| {
+        std::env::var_os(k)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    let base = if cfg!(target_os = "windows") {
+        env("LOCALAPPDATA")
+    } else if cfg!(target_os = "macos") {
+        env("HOME").map(|h| h.join("Library/Application Support"))
+    } else {
+        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))
+    }?;
+    Some(base.join(IDENTIFIER))
+}
+
+fn home_dir() -> Option<PathBuf> {
+    let var = if cfg!(target_os = "windows") {
+        "USERPROFILE"
+    } else {
+        "HOME"
+    };
+    std::env::var_os(var)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
+
+/// `--import-game-data [--if-missing] [<game folder>]`: the import without a
+/// window, run by the Windows installer right after it installs the app.
+/// Finds the game by itself when no folder is given. Logs to
+/// `game-data-import.log` in the data folder. Returns the exit code.
+pub fn headless(args: &[String]) -> i32 {
+    let if_missing = args.iter().any(|a| a == "--if-missing");
+    let picked = args
+        .iter()
+        .find(|a| !a.starts_with("--"))
+        .map(PathBuf::from);
+    let Some(base) = local_data_dir() else {
+        return 2;
+    };
+    let _ = std::fs::create_dir_all(&base);
+    let log_path = base.join("game-data-import.log");
+    let log = |line: &str| {
+        use std::io::Write;
+        println!("{line}");
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log_path)
+        {
+            let _ = writeln!(f, "{line}");
+        }
+    };
+    let out = base.join("game-data");
+    if if_missing && read_info(&out).is_some() {
+        log("Game data is already imported; nothing to do.");
+        return 0;
+    }
+    let Some(game_dir) = picked.or_else(|| detect::find(home_dir().as_deref())) else {
+        log("Path of Exile 2 wasn't found. The app will ask for the folder when it starts.");
+        return 0;
+    };
+    log(&format!(
+        "Importing game data from {} (read-only)…",
+        game_dir.display()
+    ));
+    let last = std::cell::Cell::new(-1i32);
+    match import_to(&out, &game_dir, &|step, f| {
+        let pct = (f * 100.0) as i32;
+        if pct / 10 != last.get() / 10 {
+            last.set(pct);
+            println!("{pct}% {step}");
+        }
+    }) {
+        Ok(s) => {
+            log(&format!(
+                "Imported {} item pictures, {} gem pictures, {} Atlas passives and {} keyword explanations.",
+                s.bases + s.uniques,
+                s.gems,
+                s.atlas_nodes,
+                s.keywords
+            ));
+            0
+        }
+        Err(e) => {
+            log(&format!(
+                "The import didn't work: {e}. The app will offer it again when it starts."
+            ));
+            1
+        }
+    }
 }
 
 /// Serves `gamedata://localhost/<path>` (`http://gamedata.localhost/<path>`
@@ -188,6 +295,13 @@ fn percent_decode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::percent_decode;
+
+    #[test]
+    fn identifier_matches_the_config() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"], super::IDENTIFIER);
+    }
 
     #[test]
     fn decodes_paths() {
