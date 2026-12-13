@@ -11,7 +11,6 @@
   import { buildLabel, comboTotal, formatNumber, skillDps, skillLines } from "../lib/skillDamage";
   import GemIcon from "./GemIcon.svelte";
   import ItemArt from "./ItemArt.svelte";
-  import SlotSilhouette from "./SlotSilhouette.svelte";
   import KeywordText from "./KeywordText.svelte";
   import NotCounted from "./NotCounted.svelte";
   import { itemPicture } from "../lib/itemArt.svelte";
@@ -133,7 +132,6 @@
             <span class="iname">{it.name}</span>
             {#if top}<span class="badge" class:bad={!top.good}>{top.label} {top.text}</span>{/if}
           {:else}
-            <SlotSilhouette slot={s.slot} width={Math.round(s.w * UNIT * 0.62)} height={Math.round(s.h * UNIT * 0.62)} />
             <span class="slabel">{s.label}</span>
           {/if}
         </button>
@@ -144,8 +142,7 @@
       {#each BELT_SLOTS as slot (slot)}
         {@const it = slots.get(slot)}
         <button class="mini {rarityClass(it?.rarity)}" class:empty={!it} class:selected={selected === slot} onclick={() => (selected = slot)} title={it?.name ?? `${slot}: empty`}>
-          {#if it}<ItemArt item={it} maxW={Math.round(UNIT * 0.8)} maxH={Math.round(UNIT * 1.05)} />
-          {:else}<SlotSilhouette {slot} width={Math.round(UNIT * 0.6)} height={Math.round(UNIT * 0.9)} />{/if}
+          {#if it}<ItemArt item={it} maxW={Math.round(UNIT * 0.8)} maxH={Math.round(UNIT * 1.05)} />{/if}
           <span>{it ? it.name : shortName(slot)}</span>
         </button>
       {/each}
@@ -312,9 +309,6 @@
   .slot:hover .iname, .slot.selected .iname { opacity: 1; }
   .slot.noart .iname { position: static; opacity: 1; white-space: normal; background: none; font-size: 1.05em; }
   .slabel { font-size: 1em; color: #6c6455; }
-  .slot.empty :global(.silhouette), .mini.empty :global(.silhouette) { color: #4d4537; }
-  .slot.empty :global(.silhouette) { position: absolute; inset: 0; margin: auto; }
-  .slot.empty .slabel { position: absolute; left: 0; right: 0; bottom: 0.3em; }
   .badge {
     position: absolute; top: 3px; right: 3px; z-index: 1; font-size: 0.92em; padding: 0.05em 0.3em; border-radius: 3px;
     background: rgba(18, 32, 14, 0.88); color: var(--good); white-space: nowrap;

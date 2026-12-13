@@ -390,6 +390,13 @@
       if (hovered && onContext) onContext(hovered, e.clientX, e.clientY);
     };
 
+    // PixiJS only follows window resizes. The host also changes size when its
+    // tab is shown again or the window is maximised while another tab is
+    // open, so follow the host itself.
+    const sizeWatch = new ResizeObserver(() => {
+      if (app && host.clientWidth > 0 && host.clientHeight > 0) app.resize();
+    });
+
     pixi
       .init({ resizeTo: host, background: COLORS.background, antialias: true, autoDensity: true, resolution: window.devicePixelRatio || 1 })
       .then(() => {
@@ -419,6 +426,7 @@
         host.addEventListener("pointerleave", onLeave);
         host.addEventListener("wheel", onWheel, { passive: false });
         host.addEventListener("contextmenu", onCtx);
+        sizeWatch.observe(host);
       })
       .catch((err) => {
         failed = `Couldn't start the tree renderer (WebGL): ${err}`;
@@ -426,6 +434,7 @@
 
     return () => {
       destroyed = true;
+      sizeWatch.disconnect();
       host.removeEventListener("pointerdown", onDown);
       host.removeEventListener("pointermove", onMove);
       host.removeEventListener("pointerup", onUp);

@@ -67,19 +67,34 @@ function sectionTitle(group: SidebarLine[]): string {
   if (/^(strength|dexterity|intelligence|omniscience)/.test(label)) return "Attributes";
   if (/movement speed|presence/.test(label)) return "Other";
   if (/cost/.test(label)) return "Offence";
-  if (/max hit|hit pool|life|mana|energy shield|spirit|evasion|armour|ward|block|damage reduction|ehp|deflect|regen|recovery|leech/.test(label)) return "Defence";
+  if (/max hit|hit pool|life|mana|energy shield|spirit|evasion|armour|ward|block|damage reduction|ehp|deflect|regen|recovery|leech|darkness/.test(label)) return "Defence";
   if (/damage|dps|attack|cast|crit|hit|accuracy|speed|projectile|area|duration|stun|ailment|ignite|poison|bleed|shock|freeze|chill/.test(label)) return "Offence";
   return "Other";
 }
 
-/** PoB's sidebar blocks under headings (Offence, Defence, ...); neighbouring blocks with the same heading share it. */
+/**
+ * PoB's sidebar blocks under headings (Offence, Defence, ...), each heading
+ * once, where it first comes up. PoB lists some stats twice in a row under
+ * one name (Unreserved Spirit as an amount and as a percentage): those
+ * share a line, "50 · 25%".
+ */
 export function sidebarSections(lines: SidebarLine[]): SidebarSection[] {
   const out: SidebarSection[] = [];
   for (const group of sidebarGroups(lines)) {
     const title = sectionTitle(group);
-    const last = out[out.length - 1];
-    if (last && last.title === title) last.lines.push(...group);
-    else out.push({ title, lines: [...group] });
+    let section = out.find((s) => s.title === title);
+    if (!section) out.push((section = { title, lines: [] }));
+    for (const line of group) {
+      const prev = section.lines[section.lines.length - 1];
+      if (prev && prev.label === line.label) {
+        section.lines[section.lines.length - 1] = {
+          ...prev,
+          value: [prev.value, line.value].filter((v) => v !== undefined && v !== "").join(" · "),
+        };
+      } else {
+        section.lines.push(line);
+      }
+    }
   }
   return out;
 }

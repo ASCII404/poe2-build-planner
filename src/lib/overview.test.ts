@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dollUnit, impactList, slotKind } from "./overview";
+import { dollUnit, impactList } from "./overview";
 
 describe("impactList", () => {
   it("shows DPS as a share of the build's DPS without the item, first", () => {
@@ -33,19 +33,5 @@ describe("dollUnit", () => {
     expect(dollUnit(0, 0)).toBe(40);
     expect(dollUnit(200, 200)).toBe(40);
     expect(dollUnit(10000, 10000)).toBe(130);
-  });
-});
-
-describe("slotKind", () => {
-  it("names what each slot holds", () => {
-    expect(slotKind("Weapon 1")).toBe("weapon");
-    expect(slotKind("Weapon 2")).toBe("offhand");
-    expect(slotKind("Weapon 1 Swap")).toBe("weapon");
-    expect(slotKind("Weapon 2 Swap")).toBe("offhand");
-    expect(slotKind("Body Armour")).toBe("body");
-    expect(slotKind("Ring 2")).toBe("ring");
-    expect(slotKind("Flask 1")).toBe("flask");
-    expect(slotKind("Charm 3")).toBe("charm");
-    expect(slotKind("Something")).toBe("");
   });
 });

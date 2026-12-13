@@ -73,7 +73,7 @@
     display: grid;
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
     gap: 0.5rem;
-    padding: 0 0.5rem 0.5rem;
+    padding: 3.2rem 0.5rem 0.5rem;
   }
   .card {
     position: relative;
