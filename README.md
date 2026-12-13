@@ -22,7 +22,7 @@
 ## Features
 
 - **Live stats from the real engine.** Every click is recalculated by [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), running locally and headless. Each headline number shows how much your last change moved it.
-- **Passive tree in the game's own art**, from GGG's official export: click to allocate along the shortest path, hover to preview what a passive would change, search, ascendancy view, and attribute choice on "+5 to any Attribute" nodes.
+- **Passive tree in the game's own art**, from GGG's official export: click to allocate along the shortest path, hover to preview what a passive would change, search, every ascendancy of your class side by side (taking a passive in one locks the others until you reset it), and attribute choice on "+5 to any Attribute" nodes.
 - **Skills like Path of Building**: skill groups, a gem picker with icons and tags, supports that fit the skill, gem details with their effect on your build, level and quality, main skill.
 - **Items**: pick any unique or base, paste an item from the game (Ctrl+C), or craft one with real mod tiers and rolls, and see what it changes before you equip it.
 - **Build overview**: your gear laid out like the in-game inventory, with what each item adds to the build and which passives boost it.
