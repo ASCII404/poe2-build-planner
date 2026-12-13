@@ -752,10 +752,17 @@
   .summary { margin-left: auto; color: var(--muted); font-size: 0.85rem; padding-bottom: 0.4rem; }
   .panel { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
   .panel.hidden { display: none; }
-  .tree-tools { display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 1rem; }
+  /* The tree fills the whole tab; its toolbar floats on top of it. */
+  .tree-tools {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+    display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 1rem; pointer-events: none;
+  }
+  .tree-tools > * { pointer-events: auto; }
+  .tree-tools .spacer { pointer-events: none; }
+  .tree-tools .muted { background: rgba(10, 12, 20, 0.75); padding: 0.15rem 0.45rem; border-radius: 4px; }
   .tree-tools input { width: 260px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font: inherit; }
   .tree-tools button.active { border-color: var(--accent); color: var(--accent); }
-  .tree-area { flex: 1; position: relative; min-height: 0; }
+  .tree-area { position: absolute; inset: 0; }
   .tree-layer { position: absolute; inset: 0; }
   .tree-layer.hidden { display: none; }
   .legend { position: absolute; left: 0.8rem; bottom: 0.6rem; color: var(--muted); font-size: 0.75rem; pointer-events: none; }

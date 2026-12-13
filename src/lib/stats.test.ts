@@ -63,7 +63,23 @@ describe("sidebarSections", () => {
       { label: "Presence Radius", value: "40" },
     ]);
     expect(s.map((x) => [x.title, x.lines.length])).toEqual([
-      ["Offence", 2], ["Attributes", 2], ["Defence", 2], ["Offence", 1], ["Resistances", 1], ["Other", 2],
+      ["Offence", 3], ["Attributes", 2], ["Defence", 2], ["Resistances", 1], ["Other", 2],
+    ]);
+  });
+
+  it("shows each heading once and joins a stat PoB lists twice", () => {
+    const sep = { separator: true };
+    const s = sidebarSections([
+      { label: "Effective Hit Pool", value: "48" }, sep,
+      { label: "Total Darkness", value: "100" }, sep,
+      { label: "Movement Speed Modifier", value: "+0%" }, sep,
+      { label: "Total Spirit", value: "100" },
+      { label: "Unreserved Spirit", value: "-20" },
+      { label: "Unreserved Spirit", value: "-20%" },
+    ]);
+    expect(s.map((x) => x.title)).toEqual(["Defence", "Other"]);
+    expect(s[0].lines.map((l) => [l.label, l.value])).toEqual([
+      ["Effective Hit Pool", "48"], ["Total Darkness", "100"], ["Total Spirit", "100"], ["Unreserved Spirit", "-20 · -20%"],
     ]);
   });
 });

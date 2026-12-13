@@ -125,13 +125,20 @@
 {/if}
 
 <style>
-  .atlas { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  .tools { display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 1rem; }
+  .atlas { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+  /* The tree fills the whole tab; its toolbar floats on top of it. */
+  .tools {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+    display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 1rem; pointer-events: none;
+  }
+  .tools > * { pointer-events: auto; }
+  .tools .spacer { pointer-events: none; }
+  .tools .muted, .tools .points { background: rgba(10, 12, 20, 0.75); padding: 0.15rem 0.45rem; border-radius: 4px; }
   .tools input { width: 280px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font: inherit; }
   .spacer { flex: 1; }
   .points { color: var(--muted); font-size: 0.85rem; }
   .points b { color: var(--text); }
-  .area { flex: 1; position: relative; min-height: 0; }
+  .area { position: absolute; inset: 0; }
   .legend { position: absolute; left: 0.8rem; bottom: 0.6rem; color: var(--muted); font-size: 0.75rem; pointer-events: none; }
   .muted { color: var(--muted); font-size: 0.85rem; }
   .pad { padding: 1rem; }
