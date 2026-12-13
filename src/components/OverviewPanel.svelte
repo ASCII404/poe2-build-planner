@@ -214,7 +214,7 @@
         {#if defenceText(impact?.defences)}<div class="def">{defenceText(impact?.defences)}</div>{/if}
         <div class="mods">
           {#each item.lines as l, i (i)}
-            <div class="mod {l.kind}"><KeywordText text={l.text} />{#if l.unsupported}<NotCounted />{/if}</div>
+            <div class="mod {l.kind}"><KeywordText text={l.text} />{#if l.unsupported}<NotCounted />{:else if l.extension}<NotCounted kind={l.extension} />{/if}</div>
           {/each}
         </div>
       </div>

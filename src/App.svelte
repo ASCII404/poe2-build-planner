@@ -28,6 +28,7 @@
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import GameDataBanner from "./components/GameDataBanner.svelte";
   import UpdateBanner from "./components/UpdateBanner.svelte";
+  import NotCounted from "./components/NotCounted.svelte";
   import type { UpdateInfo } from "./lib/updates";
   import { prepareTree, searchNodes, type PreparedTree } from "./lib/tree";
   import { TreeArt } from "./lib/treeArt";
@@ -705,7 +706,7 @@
   <div class="tooltip" style="left: {Math.min(hover.x + 16, window.innerWidth - 340)}px; top: {Math.min(hover.y + 16, window.innerHeight - 260)}px">
     <div class="tt-name">{attributeName(hover.node.id) ? `${hover.node.name} (${attributeName(hover.node.id)})` : hover.node.name}</div>
     <div class="tt-type">{hover.node.type === "Normal" ? "" : hover.node.type}{hover.node.ascendancy ? ` · ${hover.node.ascendancy}` : ""}</div>
-    {#each hover.node.stats as s, i (i)}<div class="tt-stat">{s}</div>{/each}
+    {#each hover.node.stats as s, i (i)}{@const st = hover.node.stat_status?.[i]}<div class="tt-stat" class:tt-uncounted={st === "unsupported"}>{s}{#if st}<NotCounted kind={st} />{/if}</div>{/each}
     {#if hover.node.ascendancy && hover.node.ascendancy !== ascName}
       {@const card = ascCards.find((c) => c.name === hover?.node.ascendancy)}
       <div class="tt-note">
@@ -793,6 +794,7 @@
   .tt-name { font-weight: 600; color: var(--accent); }
   .tt-type { color: var(--muted); font-size: 0.75rem; margin-bottom: 0.3rem; }
   .tt-stat { color: #9db0d8; }
+  .tt-uncounted { opacity: 0.75; }
   .tt-changes { margin-top: 0.45rem; border-top: 1px solid var(--line); padding-top: 0.35rem; }
   .tt-head { color: var(--muted); }
   .pos { color: var(--good); }

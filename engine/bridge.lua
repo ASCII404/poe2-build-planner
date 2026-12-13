@@ -70,6 +70,20 @@ end
 
 dofile("_SimpleGraphic.def.lua")
 
+-- Our own modifier rules (engine/lua/pob_extensions.lua) go in right after
+-- PoB defines its modifier parser, so the passive tree, items and jewels are
+-- all read with them.
+local pobExtensions = require("pob_extensions")
+local rawLoadModule = LoadModule
+function LoadModule(name, ...)
+	if name == "Modules/ModTools" or name == "Modules/ModTools.lua" then
+		local results = { rawLoadModule(name, ...) }
+		pobExtensions.install()
+		return unpack(results)
+	end
+	return rawLoadModule(name, ...)
+end
+
 function GetVirtualScreenSize()
 	return 1920, 1080
 end
@@ -378,6 +392,31 @@ require("bridge_editor")({
 
 -- Dev scripts (engine/tests/make_fixture.lua) load this file for the setup
 -- above and then drive PoB themselves.
+-- Our modifier rules (engine/lua/pob_extensions.lua): for each rule, whether
+-- it reads its example line, and whether PoB now reads that line itself (then
+-- the rule is no longer needed).
+function commands.extension_rules()
+	local rules = { }
+	for _, r in ipairs(pobExtensions.rules) do
+		local entry = { id = r.id, kind = r.kind, source = r.source, example = r.example }
+		if r.example then
+			local list, extra = pobExtensions.pobParse(r.example)
+			entry.pob_reads = (list and not extra) and true or false
+			local matched, mods = pobExtensions.match(r.example)
+			entry.matches = matched == r
+			local texts = { }
+			for _, m in ipairs(matched == r and mods or { }) do
+				table.insert(texts, modLib.formatMod(m))
+			end
+			entry.mods = texts
+			local full, fullExtra = modLib.parseMod(r.example)
+			entry.read = (full and not fullExtra) and true or false
+		end
+		table.insert(rules, entry)
+	end
+	return { rules = rules }
+end
+
 if __bridge_library then
 	return { main = main, build = function() return build end, commands = commands, send = send, encodePobCode = encodePobCode, decodePobCode = decodePobCode }
 end

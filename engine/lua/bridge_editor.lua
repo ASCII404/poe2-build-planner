@@ -5,6 +5,7 @@
 -- Loaded by bridge.lua with require("bridge_editor")(ctx).
 
 local t_insert = table.insert
+local pobExtensions = require("pob_extensions")
 
 -- Slots shown in the editor, in display order.
 local GEAR_SLOTS = {
@@ -77,8 +78,20 @@ return function(ctx)
 					end
 				end
 				local stats = { }
-				for _, line in ipairs(node.sd or { }) do
+				-- Per line: "unsupported" (PoB leaves it out of the stats),
+				-- "extension" (counted by our own rules) or "info" (changes
+				-- nothing that is calculated); absent when PoB reads it.
+				local status, anyStatus = { }, false
+				local treeNode = tree.nodes[id] or node
+				for i, line in ipairs(node.sd or { }) do
 					t_insert(stats, strip(line))
+					local s = pobExtensions.status(line)
+					local parsed = treeNode.mods and treeNode.mods[i]
+					if not s and parsed and not parsed.combined and (not parsed.list or parsed.extra) then
+						s = "unsupported"
+					end
+					status[i] = s or false
+					anyStatus = anyStatus or s ~= nil
 				end
 				local options
 				if node.isAttribute and node.options then
@@ -94,6 +107,7 @@ return function(ctx)
 					name = strip(node.dn or node.name),
 					type = node.type,
 					stats = stats,
+					stat_status = anyStatus and status or nil,
 					ascendancy = node.ascendancyName,
 					group = gid,
 					orbit = node.o,
@@ -233,7 +247,8 @@ return function(ctx)
 					local text = itemLib.applyRange(ml.line, ml.range or main.defaultItemAffixQuality, ml.valueScalar or 1)
 					-- PoB couldn't read the line, so it doesn't count in the stats.
 					t_insert(lines, { text = strip(text), kind = (key:gsub("ModLines", "")),
-						unsupported = ml.extra and true or nil })
+						unsupported = ml.extra and true or nil,
+						extension = pobExtensions.status(ml.line) or pobExtensions.status(text) })
 				end
 			end
 		end

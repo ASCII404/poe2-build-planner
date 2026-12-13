@@ -54,6 +54,21 @@ export const onEngineStatus = (cb: (s: EngineStatus) => void): Promise<UnlistenF
 // Build editor (engine/lua/bridge_editor.lua)
 // ---------------------------------------------------------------------------
 
+/** How a line of text counts in the stats (see engine/lua/pob_extensions.lua):
+ * "unsupported" PoB leaves it out, "extension" our own rules count it,
+ * "info" it changes nothing that is calculated. */
+export type LineStatus = "unsupported" | "extension" | "info";
+
+/** A line of an item's text. */
+export interface ItemLine {
+  text: string;
+  kind: string;
+  /** PoB couldn't read it, so it isn't in the stats. */
+  unsupported?: boolean;
+  /** Read by our own rules instead of PoB. */
+  extension?: "extension" | "info";
+}
+
 export interface TreeNode {
   id: number;
   x: number;
@@ -61,6 +76,8 @@ export interface TreeNode {
   name?: string;
   type: "Normal" | "Notable" | "Keystone" | "Socket" | "ClassStart" | "AscendClassStart" | string;
   stats: string[];
+  /** Per line of stats, when any line isn't plainly read by PoB; false = read by PoB. */
+  stat_status?: (LineStatus | false)[];
   ascendancy?: string;
   group?: number;
   orbit?: number;
@@ -116,7 +133,7 @@ export interface ItemInfo {
   name: string;
   base: string;
   rarity: string;
-  lines: { text: string; kind: string; unsupported?: boolean }[];
+  lines: ItemLine[];
   raw: string;
   /** Set for items made in the crafter, so they can be edited again. */
   craft?: CraftSpec;
@@ -188,7 +205,7 @@ export interface CraftSpec {
 export interface CraftPreview {
   name: string;
   text: string;
-  lines: { text: string; kind: string; unsupported?: boolean }[];
+  lines: ItemLine[];
   level_req?: number;
   invalid?: string;
   /** The crafted item compared to what the slot holds now. */

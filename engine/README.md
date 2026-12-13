@@ -67,6 +67,7 @@ Build-editor commands (`engine/lua/bridge_editor.lua`). Each editing command ret
 | `search_uniques` | `query`, optional `slot`, `limit` | matching unique items |
 | `import_build_file` | `json` (a `.build` file's text), optional `level`, `steps` | calc result + `editor` + `plan` (name, author, link, description, level stages, passive steps with notes, gear notes, anything PoB couldn't match) |
 | `export_build_file` | optional `name`, `author`, `description` | `{"json","file_name"}`, made by PoB's own `.build` exporter |
+| `extension_rules` | | our own modifier rules (below): `rules: [{id, kind, source, example, matches, read, pob_reads, mods}]`; changes nothing |
 
 `.build` files are the game's Build Planner format (see GGG's [developer docs](https://www.pathofexile.com/developer/docs/game)); build sites offer guides in it. Passives are allocated in the file's order (`steps` stops after the first N), skills come from the stage that contains `level` (default: the last stage), and gear slots are notes only, because the format has no item data. The app writes exported files to `Documents/My Games/Path of Exile 2/BuildPlanner` only when you press **Export to game**.
 
@@ -77,6 +78,17 @@ A calc result has:
 - `sidebar`: PoB's stat sidebar as `{label, value, line?, stat?}` lines (`line` set when PoB can explain it), with `{separator:true}` between groups
 
 The spec's `apply_change` is covered by the editing commands above; the app computes stat changes by comparing results.
+
+## Our own modifier rules (extending PoB's data)
+
+PoB turns each line of text on passives, items and jewels into modifiers. Lines it can't read add nothing to the stats (about 600 different passive tree lines in PoB2 v0.25). `lua/pob_extensions.lua` wraps PoB's `modLib.parseMod` as soon as PoB loads it, before the tree is read, and asks the rules in `lua/ext_rules_*.lua` about **only the lines PoB couldn't read**. So a rule never changes how PoB reads a line, and once a PoB update reads a line itself, PoB's reading is used.
+
+- A `rule` maps a line onto mechanics PoB already calculates (skill types, conditions, existing stat names). An `info` rule marks a line that changes nothing PoB calculates (pickup range, choosing a reward), so the app doesn't show it as missing.
+- Don't add a rule for a mechanic PoB doesn't model (Archon, Glory, Shades, Remnants, Slow Magnitude, ...): a wrong number is worse than "not in stats".
+- Each rule has an `example` from the game. `crates/engine/tests/extensions.rs` checks that every rule reads its example and that PoB alone still can't; after bumping the PoB2 pin, a failing check names the rule to delete.
+- The tree data's `stat_status` and item lines' `extension` field tell the app how each line counts: `unsupported` (PoB leaves it out), `extension` (counted by our rules) or `info`.
+
+To find lines worth a rule, run `get_tree` and look for `stat_status` entries that are `"unsupported"`.
 
 ## Rules
 

@@ -98,7 +98,7 @@
               {#if s.item.base && s.item.base !== s.item.name}<div class="base">{s.item.base}</div>{/if}
               <ul>
                 {#each s.item.lines as l, i (i)}
-                  <li class={l.kind}><KeywordText text={l.text} />{#if l.unsupported}<NotCounted />{/if}</li>
+                  <li class={l.kind}><KeywordText text={l.text} />{#if l.unsupported}<NotCounted />{:else if l.extension}<NotCounted kind={l.extension} />{/if}</li>
                 {/each}
               </ul>
             </div>
