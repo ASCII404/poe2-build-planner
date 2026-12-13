@@ -39,6 +39,8 @@
   import FloatingTip from "./components/FloatingTip.svelte";
   import { hideTip } from "./lib/tooltip.svelte";
   import PlanPanel from "./components/PlanPanel.svelte";
+  import AscendancyBoard from "./components/AscendancyBoard.svelte";
+  import { ascendancyCards, ascendancyClick } from "./lib/ascendancy";
   import AtlasPanel from "./components/AtlasPanel.svelte";
 
   let status = $state<EngineStatus>({ state: "starting" });
@@ -72,14 +74,14 @@
   const allocated = $derived(new Set(ed?.tree.allocated ?? []));
   const currentClass = $derived(tree?.data.classes.find((c) => c.id === ed?.tree.class_id) ?? null);
   const ascName = $derived(ed?.tree.ascendancy ?? null);
-  const ascView = $derived(tree && ascName ? tree.ascendancies.get(ascName) ?? null : null);
-  const viewNodes = $derived(showAscendancy && ascView ? ascView.nodes : tree?.main ?? []);
-  const viewEdges = $derived(showAscendancy && ascView ? ascView.edges : tree?.mainEdges ?? []);
-  const highlight = $derived(searchNodes(viewNodes, search));
+  // Every ascendancy of the class, shown side by side in the ascendancy view.
+  const ascCards = $derived(tree ? ascendancyCards(tree, currentClass, ascName, allocated) : []);
+  const ascNodes = $derived(ascCards.flatMap((c) => c.nodes));
+  const highlight = $derived(searchNodes(showAscendancy ? ascNodes : tree?.main ?? [], search));
   // GGG's tree art, if downloaded (npm run fetch-tree-art).
   let treeArt = $state.raw<TreeArt | null>(null);
   const ascArt = $derived(currentClass?.ascendancies.find((a) => a.name === ascName)?.art);
-  const centreArt = $derived(showAscendancy ? ascView?.art : (ascArt ?? currentClass?.art));
+  const centreArt = $derived(ascArt ?? currentClass?.art);
   const startNode = $derived(tree && currentClass ? tree.byId.get(currentClass.start_node) : undefined);
   const pathSet = $derived(new Set(preview && !preview.allocated && hover && preview.id === hover.node.id ? preview.path : []));
   const attributeName = (id: number) => {
@@ -150,6 +152,27 @@
 
   function toggle(node: TreeNode) {
     if (busy) return;
+    if (node.ascendancy) {
+      // Another ascendancy's passive: choose that ascendancy first (unless
+      // it's locked because points are spent in the chosen one).
+      const click = ascendancyClick(node, ascCards);
+      if (click.kind === "locked") return;
+      if (click.kind === "choose") {
+        apply(async () => {
+          const chosen = await editor.setAscendancy(click.id);
+          if (!click.take) return chosen;
+          try {
+            return await editor.toggleNode(node.id);
+          } catch (e) {
+            setResult(chosen);
+            throw e;
+          }
+        }).then(() => {
+          if (hover) requestPreview(hover.node);
+        });
+        return;
+      }
+    }
     if (node.type === "ClassStart" || node.type === "AscendClassStart") return;
     attrMenu = null;
     apply(() => editor.toggleNode(node.id)).then(() => {
@@ -181,7 +204,8 @@
     hover = { node, x, y };
     if (changed) {
       preview = null;
-      requestPreview(node);
+      // Another ascendancy's passive can't be reached until it's chosen.
+      if (!node.ascendancy || node.ascendancy === ascName) requestPreview(node);
     }
   }
 
@@ -207,12 +231,9 @@
     apply(() => editor.setClass(id));
   }
 
-  function setAscendancy(e: Event) {
-    const id = Number((e.currentTarget as HTMLSelectElement).value);
-    apply(() => editor.setAscendancy(id)).then(() => {
-      if (id) showAscendancy = true;
-    });
-  }
+  // Choose an ascendancy, or 0 to clear it: clearing removes its passives
+  // and unlocks the others.
+  const setAscendancy = (id: number) => apply(() => editor.setAscendancy(id));
 
   function setLevel(e: Event) {
     const v = parseInt((e.currentTarget as HTMLInputElement).value, 10);
@@ -384,14 +405,10 @@
         <select value={String(ed.tree.class_id)} onchange={setClass} disabled={busy} aria-label="Class">
           {#each tree.data.classes as c (c.id)}<option value={String(c.id)}>{c.name}</option>{/each}
         </select>
-        <select value={String(ed.tree.ascendancy_id ?? 0)} onchange={setAscendancy} disabled={busy} aria-label="Ascendancy">
-          <option value="0">No ascendancy</option>
-          {#each currentClass?.ascendancies ?? [] as a (a.id)}<option value={String(a.id)}>{a.name}</option>{/each}
-        </select>
         <label class="inline">Level <input type="number" min="1" max="100" value={ed.level} onchange={setLevel} disabled={busy} /></label>
         <span class="points" title="Passive points used / available (from Path of Building)">
           Passives <b>{ed.tree.points.used}{ed.tree.points.max ? ` / ${ed.tree.points.max}` : ""}</b>
-          · Ascendancy <b>{ed.tree.points.ascendancy_used} / {ed.tree.points.ascendancy_max}</b>
+          · {ascName ?? "Ascendancy"} <b>{ed.tree.points.ascendancy_used} / {ed.tree.points.ascendancy_max}</b>
         </span>
       </div>
     {/if}
@@ -491,27 +508,50 @@
             {#if search.trim().length >= 2}<span class="muted">{highlight.size} found</span>{/if}
             <span class="spacer"></span>
             <button class:active={!showAscendancy} onclick={() => (showAscendancy = false)}>Main tree</button>
-            <button class:active={showAscendancy} onclick={() => (showAscendancy = true)} disabled={!ascView} title={ascView ? "" : "Pick an ascendancy first"}>
-              {ascName ?? "Ascendancy"}
+            <button class:active={showAscendancy} onclick={() => (showAscendancy = true)} title="Every ascendancy of your class, side by side">
+              Ascendancies
+            </button>
+            <button onclick={() => setAscendancy(0)} disabled={busy || !ascName} title="Remove your ascendancy passives and unlock every ascendancy again">
+              Reset ascendancy
             </button>
           </div>
           <div class="tree-area">
-            <TreeView
-              nodes={viewNodes}
-              edges={viewEdges}
-              {allocated}
-              {highlight}
-              path={pathSet}
-              art={treeArt}
-              {centreArt}
-              centreRing={!showAscendancy}
-              {startNode}
-              fitKey={showAscendancy ? `asc:${ascName}` : "main"}
-              onToggle={toggle}
-              {onHover}
-              {onContext}
-            />
-            <div class="legend">Click a passive to allocate or remove it · drag to move · scroll to zoom · right-click "+5 to any Attribute" to choose one</div>
+            <div class="tree-layer" class:hidden={showAscendancy}>
+              <TreeView
+                nodes={tree.main}
+                edges={tree.mainEdges}
+                {allocated}
+                {highlight}
+                path={pathSet}
+                art={treeArt}
+                {centreArt}
+                centreRing
+                {startNode}
+                fitKey="main"
+                onToggle={toggle}
+                {onHover}
+                {onContext}
+              />
+              <div class="legend">Click a passive to allocate or remove it · drag to move · scroll to zoom · right-click "+5 to any Attribute" to choose one</div>
+            </div>
+            {#if showAscendancy}
+              {#key currentClass?.id}
+                <AscendancyBoard
+                  cards={ascCards}
+                  {allocated}
+                  {highlight}
+                  path={pathSet}
+                  art={treeArt}
+                  {busy}
+                  pointsUsed={ed?.tree.points.ascendancy_used ?? 0}
+                  pointsMax={ed?.tree.points.ascendancy_max ?? 8}
+                  onToggle={toggle}
+                  onPick={setAscendancy}
+                  onReset={() => setAscendancy(0)}
+                  {onHover}
+                />
+              {/key}
+            {/if}
           </div>
         {:else}
           <p class="muted pad">Loading the passive tree…</p>
@@ -568,7 +608,12 @@
     <div class="tt-name">{attributeName(hover.node.id) ? `${hover.node.name} (${attributeName(hover.node.id)})` : hover.node.name}</div>
     <div class="tt-type">{hover.node.type === "Normal" ? "" : hover.node.type}{hover.node.ascendancy ? ` · ${hover.node.ascendancy}` : ""}</div>
     {#each hover.node.stats as s, i (i)}<div class="tt-stat">{s}</div>{/each}
-    {#if preview && preview.id === hover.node.id}
+    {#if hover.node.ascendancy && hover.node.ascendancy !== ascName}
+      {@const card = ascCards.find((c) => c.name === hover?.node.ascendancy)}
+      <div class="tt-note">
+        {card?.state === "locked" ? `Locked: reset your ascendancy to build ${hover.node.ascendancy} instead.` : `Click to choose ${hover.node.ascendancy}.`}
+      </div>
+    {:else if preview && preview.id === hover.node.id}
       {#if !preview.reachable}
         <div class="tt-note">Not connected to your tree yet.</div>
       {:else if preview.changes.length}
@@ -632,6 +677,8 @@
   .tree-tools input { width: 260px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font: inherit; }
   .tree-tools button.active { border-color: var(--accent); color: var(--accent); }
   .tree-area { flex: 1; position: relative; min-height: 0; }
+  .tree-layer { position: absolute; inset: 0; }
+  .tree-layer.hidden { display: none; }
   .legend { position: absolute; left: 0.8rem; bottom: 0.6rem; color: var(--muted); font-size: 0.75rem; pointer-events: none; }
   .muted { color: var(--muted); font-size: 0.85rem; }
   .pad { padding: 1rem; }

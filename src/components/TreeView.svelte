@@ -268,6 +268,7 @@
 
   // Scale that shows the whole tree; zooming out stops a little past it.
   let fitScale = 0.05;
+  let needsFit = false;
 
   function fit() {
     if (!app || !world || !nodes.length) return;
@@ -285,6 +286,9 @@
     const pad = 300;
     const w = app.renderer.width / app.renderer.resolution;
     const h = app.renderer.height / app.renderer.resolution;
+    // Not laid out yet (hidden): fit again once it has a size.
+    needsFit = w < 2 || h < 2;
+    if (needsFit) return;
     const scale = Math.min(w / (maxX - minX + pad * 2), h / (maxY - minY + pad * 2));
     fitScale = scale;
     treeBounds = { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
@@ -405,7 +409,7 @@
         world.addChild(centre, base, live, nodeLayer, overlay);
         pixi.stage.addChild(backdrop, world);
         pixi.ticker.add(syncBackdrop);
-        pixi.renderer.on("resize", () => keepInView());
+        pixi.renderer.on("resize", () => (needsFit ? fit() : keepInView()));
         drawBackdrop();
         drawBase();
         fit();
