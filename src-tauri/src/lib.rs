@@ -5,6 +5,7 @@
 
 mod build_links;
 mod game_data;
+mod library;
 mod game_folder;
 mod updater;
 
@@ -19,7 +20,7 @@ use tauri::{Emitter, Manager, State};
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum EngineStatus {
     Starting,
-    Ready { pob_version: String },
+    Ready { pob_version: String, game_version: Option<String> },
     Failed { error: String },
 }
 
@@ -76,6 +77,7 @@ fn start_engine(app: tauri::AppHandle) {
                     &status,
                     EngineStatus::Ready {
                         pob_version: info.pob_version,
+                        game_version: info.game_version,
                     },
                 );
             }
@@ -379,6 +381,34 @@ fn open_release_page(url: String) -> Result<(), String> {
         .map_err(|e| format!("Couldn't open the browser: {e}"))
 }
 
+// --- Your builds (saved in the app) -------------------------------------------
+
+#[tauri::command]
+fn list_saved_builds(app: tauri::AppHandle) -> Result<Vec<library::SavedBuildInfo>, String> {
+    Ok(library::list(&library::library_dir(&app)?))
+}
+
+#[tauri::command]
+fn save_to_library(app: tauri::AppHandle, build: library::SaveRequest) -> Result<library::SavedBuildInfo, String> {
+    let version = app.package_info().version.to_string();
+    library::save(&library::library_dir(&app)?, build, &version)
+}
+
+#[tauri::command]
+fn load_saved_build(app: tauri::AppHandle, id: String) -> Result<library::SavedBuild, String> {
+    library::load(&library::library_dir(&app)?, &id)
+}
+
+#[tauri::command]
+fn rename_saved_build(app: tauri::AppHandle, id: String, name: String) -> Result<library::SavedBuildInfo, String> {
+    library::rename(&library::library_dir(&app)?, &id, &name)
+}
+
+#[tauri::command]
+fn delete_saved_build(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    library::delete(&library::library_dir(&app)?, &id)
+}
+
 /// Command-line modes that run without a window (the Windows installer
 /// imports game data this way). Returns the exit code, or None to start the app.
 pub fn headless(args: &[String]) -> Option<i32> {
@@ -414,7 +444,12 @@ pub fn run() {
             import_game_data,
             check_update,
             install_update,
-            open_release_page
+            open_release_page,
+            list_saved_builds,
+            save_to_library,
+            load_saved_build,
+            rename_saved_build,
+            delete_saved_build
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")
