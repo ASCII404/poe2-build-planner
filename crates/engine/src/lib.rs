@@ -174,6 +174,7 @@ pub fn is_reading_command(cmd: &str) -> bool {
             | "search_uniques"
             | "search_items"
             | "filter_info"
+            | "check_item"
             | "support_fit"
             | "item_impact"
             | "skill_damage"

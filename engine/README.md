@@ -66,6 +66,7 @@ Build-editor commands (`engine/lua/bridge_editor.lua`). Each editing command ret
 | `unequip_item` | `slot` | same |
 | `search_uniques` | `query`, optional `slot`, `limit` | matching unique items |
 | `filter_info` | none | each equipped item's base and kind, with every base of that kind (for the item filter) |
+| `check_item` | `text` (an item as Ctrl+C in the game copies it) | `{name, base, rarity, lines, level_req, stats, slots: [{slot, current?, changes, deltas}]}`: the item against the build in every slot it fits; changes nothing |
 | `import_build_file` | `json` (a `.build` file's text), optional `level`, `steps` | calc result + `editor` + `plan` (name, author, link, description, level stages, passive steps with notes, gear notes, anything PoB couldn't match) |
 | `export_build_file` | optional `name`, `author`, `description` | `{"json","file_name"}`, made by PoB's own `.build` exporter |
 | `extension_rules` | | our own modifier rules (below): `rules: [{id, kind, source, example, matches, read, pob_reads, mods}]`; changes nothing |

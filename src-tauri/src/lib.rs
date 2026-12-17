@@ -7,6 +7,7 @@ mod build_links;
 mod game_data;
 mod library;
 mod game_folder;
+mod item_check;
 mod item_filter;
 mod updater;
 
@@ -33,8 +34,8 @@ pub enum EngineStatus {
     Failed { error: String, channel: Channel },
 }
 
-struct AppState {
-    engine: Arc<Mutex<Option<EngineService>>>,
+pub(crate) struct AppState {
+    pub(crate) engine: Arc<Mutex<Option<EngineService>>>,
     status: Arc<Mutex<EngineStatus>>,
     /// The PoB2 the engine runs (Stable or Beta), kept in settings.json.
     channel: Arc<Mutex<Channel>>,
@@ -470,6 +471,67 @@ fn open_filter_folder(app: tauri::AppHandle) -> Result<(), String> {
     open_in_file_manager(&dir)
 }
 
+#[derive(Serialize)]
+struct ItemCheckSettings {
+    /// The hotkey in use, None when it's off.
+    hotkey: Option<String>,
+    default_hotkey: &'static str,
+    /// Why the saved hotkey couldn't be used, if it couldn't.
+    error: Option<String>,
+}
+
+fn item_check_settings_now(app: &tauri::AppHandle, error: Option<String>) -> ItemCheckSettings {
+    ItemCheckSettings {
+        hotkey: app.state::<item_check::CheckState>().hotkey.lock().unwrap().clone(),
+        default_hotkey: item_check::DEFAULT_HOTKEY,
+        error,
+    }
+}
+
+#[tauri::command]
+fn item_check_settings(app: tauri::AppHandle) -> ItemCheckSettings {
+    let wanted = item_check::hotkey_from_settings(&read_settings(&app));
+    let active = app.state::<item_check::CheckState>().hotkey.lock().unwrap().clone();
+    let error = match (&wanted, &active) {
+        (Some(w), None) => Some(format!("{w} couldn't be used as the hotkey. Another program may already use it; pick another.")),
+        _ => None,
+    };
+    item_check_settings_now(&app, error)
+}
+
+/// Sets the item check hotkey ("" or none turns it off) and keeps it.
+#[tauri::command]
+fn set_item_check_hotkey(app: tauri::AppHandle, hotkey: Option<String>) -> Result<ItemCheckSettings, String> {
+    let hotkey = hotkey.map(|h| h.trim().to_string()).filter(|h| !h.is_empty());
+    if let Some(h) = &hotkey {
+        item_check::parse_hotkey(h)?;
+    }
+    item_check::register(&app, hotkey.clone())?;
+    let mut settings = read_settings(&app);
+    settings["item_check_hotkey"] = serde_json::json!(hotkey.unwrap_or_default());
+    write_settings(&app, &settings)?;
+    Ok(item_check_settings_now(&app, None))
+}
+
+/// The last item check, for the item check window when it opens.
+#[tauri::command]
+fn last_item_check(app: tauri::AppHandle) -> item_check::CheckResult {
+    app.state::<item_check::CheckState>().last.lock().unwrap().clone()
+}
+
+/// Same as pressing the hotkey: checks the item on the clipboard now.
+#[tauri::command]
+fn run_item_check(app: tauri::AppHandle) {
+    item_check::on_hotkey(&app);
+}
+
+#[tauri::command]
+fn hide_item_check(app: tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window(item_check::WINDOW) {
+        let _ = w.hide();
+    }
+}
+
 /// Whether game data (item pictures, Atlas tree, keywords) was imported, and
 /// the install it comes from or would come from.
 #[tauri::command]
@@ -571,6 +633,17 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        item_check::on_hotkey(app);
+                    }
+                })
+                .build(),
+        )
+        .manage(item_check::CheckState::default())
         .register_uri_scheme_protocol("gamedata", |ctx, request| game_data::serve(ctx.app_handle(), &request))
         .manage(AppState {
             engine: Arc::new(Mutex::new(None)),
@@ -584,6 +657,10 @@ pub fn run() {
             let channel = std::env::var("POB2_CHANNEL").ok().and_then(|v| Channel::parse(&v)).or(saved).unwrap_or_default();
             *app.state::<AppState>().channel.lock().unwrap() = channel;
             start_engine(app.handle().clone(), None);
+            // The item check hotkey; if another program has it, the app
+            // still starts and the setting says so.
+            let hotkey = item_check::hotkey_from_settings(&read_settings(app.handle()));
+            let _ = item_check::register(app.handle(), hotkey);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -600,6 +677,11 @@ pub fn run() {
             read_filter,
             save_filter,
             open_filter_folder,
+            item_check_settings,
+            set_item_check_hotkey,
+            last_item_check,
+            run_item_check,
+            hide_item_check,
             build_folder_info,
             set_build_folder,
             game_data_status,

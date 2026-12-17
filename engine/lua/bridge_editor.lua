@@ -1182,6 +1182,52 @@ return function(ctx)
 		return { items = result }
 	end
 
+	-- Item check: an item's text (as Ctrl+C in the game copies it) against
+	-- the build, for every gear slot it fits. Changes nothing.
+	-- {text} -> {name, base, rarity, lines, level_req, stats, slots = {{slot, current?, changes, deltas}}}
+	function commands.check_item(req)
+		local build = requireBuild()
+		local itemsTab = build.itemsTab
+		local text = type(req.text) == "string" and req.text:gsub("\r\n", "\n") or ""
+		if not text:match("%S") then
+			fail("copy an item first: hover it in the game and press Ctrl+C")
+		end
+		local ok, item = pcall(function() return new("Item"):Item(text) end)
+		if not ok or not item or not item.base then
+			fail("that doesn't look like an item. Hover the item in the game, press Ctrl+C, then the hotkey")
+		end
+		local result = {
+			name = strip(item.title or item.name or item.baseName),
+			base = item.baseName,
+			rarity = item.rarity,
+			lines = itemLines(item),
+			level_req = item.requirements and item.requirements.level or nil,
+			slots = { },
+		}
+		local calcFunc, calcBase = build.calcsTab:GetMiscCalculator(build)
+		-- The build's stats now, so changes can be shown as percentages.
+		result.stats = { }
+		for _, key in ipairs(ctx.stat_keys or { }) do
+			local v = calcBase and calcBase[key]
+			if type(v) == "number" and v == v and math.abs(v) ~= math.huge then result.stats[key] = v end
+		end
+		for _, slotName in ipairs(GEAR_SLOTS) do
+			local slot = itemsTab.slots[slotName]
+			if slot and not slotName:match("Swap$") and itemsTab:IsItemValidForSlot(item, slotName) then
+				local current = slot.selItemId and slot.selItemId ~= 0 and itemsTab.items[slot.selItemId] or nil
+				local entry = { slot = slotName, current = current and strip(current.title or current.name) or nil, changes = { }, deltas = { } }
+				if calcFunc then
+					local okCalc, withItem = pcall(calcFunc, { repSlotName = slotName, repItem = item })
+					if okCalc and withItem then
+						entry.changes, entry.deltas = compareOutputs(build, calcBase, withItem, "")
+					end
+				end
+				t_insert(result.slots, entry)
+			end
+		end
+		return result
+	end
+
 	-- Loads a .build file as the current build: class and ascendancy,
 	-- passives in the file's order, and the skills for one level stage.
 	-- `level` picks the stage (default: the last one). Gear is equipped from

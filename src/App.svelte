@@ -50,6 +50,7 @@
   import { ascendancyCards, ascendancyClick } from "./lib/ascendancy";
   import AtlasPanel from "./components/AtlasPanel.svelte";
   import ItemFilterPanel from "./components/ItemFilterPanel.svelte";
+  import ItemCheckBanner from "./components/ItemCheckBanner.svelte";
 
   let status = $state<EngineStatus>({ state: "starting" });
   // Stable and Beta Path of Building 2: the engine buttons in the header.
@@ -396,6 +397,8 @@
   // Atlas passives and default configuration. Asks first in the page.
   let gameDataOpen = $state(false);
   let updateOpen = $state(false);
+  let itemCheckOpen = $state(false);
+  let itemCheckKey = $state<string | null>(null);
   let updateInfo = $state<UpdateInfo | null>(null);
   let confirmReset = $state(false);
   let resetCount = $state(0);
@@ -557,6 +560,7 @@
       <button onclick={saveToGame} disabled={!result || busy} title={`Save this build as a .build file in the game's Build Planner folder${folder?.found && folder.path ? ` (${folder.path})` : ""}. The game picks it up on its own.`}>Save to game</button>
       <button class:active={libraryOpen} onclick={() => (libraryOpen = !libraryOpen)} disabled={status.state !== "ready"} title="Save builds in the app and open them again">Your builds</button>
       <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset build</button>
+      <button class:active={itemCheckOpen} onclick={() => (itemCheckOpen = !itemCheckOpen)} title={`Copy an item in the game, press ${itemCheckKey ?? "the hotkey"}, see if it's an upgrade`}>Item check</button>
       <button onclick={() => (gameDataOpen = !gameDataOpen)} title="Item pictures, the Atlas tree and keyword tooltips from your Path of Exile 2 install">Game data</button>
       <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Check for update"}</button>
     </div>
@@ -581,6 +585,7 @@
   </header>
 
   <UpdateBanner bind:open={updateOpen} bind:info={updateInfo} />
+  <ItemCheckBanner bind:open={itemCheckOpen} bind:hotkey={itemCheckKey} />
   <GameDataBanner bind:open={gameDataOpen} />
   <LibraryBanner
     bind:open={libraryOpen}

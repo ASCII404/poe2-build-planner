@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permissions for the main window",
-  "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "windows": ["main", "check"],
+  "permissions": ["core:default", "core:window:allow-start-dragging", "dialog:allow-open"]
 }

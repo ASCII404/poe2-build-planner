@@ -792,3 +792,28 @@ fn filter_info_lists_gear_bases_and_their_kind() {
     assert!(levels.windows(2).all(|w| w[0] >= w[1]), "{levels:?}");
     e.quit();
 }
+
+#[test]
+fn check_item_compares_a_copied_item_in_every_slot_it_fits() {
+    let mut e = engine();
+    call(&mut e, "new_build", json!({}));
+    // As Ctrl+C copies it in the game.
+    let text = "Item Class: Rings\r\nRarity: Rare\r\nGale Loop\r\nRuby Ring\r\n--------\r\nRequires: Level 20\r\n--------\r\nItem Level: 45\r\n--------\r\n+25% to Fire Resistance (implicit)\r\n--------\r\n+40 to maximum Life\r\n+25% to Cold Resistance\r\n";
+    let r = call(&mut e, "check_item", json!({ "text": text }));
+    assert_eq!(r["base"], "Ruby Ring", "{r}");
+    assert_eq!(r["name"], "Gale Loop", "{r}");
+    let slots: Vec<&str> = r["slots"].as_array().unwrap().iter().map(|s| s["slot"].as_str().unwrap()).collect();
+    assert_eq!(slots, vec!["Ring 1", "Ring 2"], "{r}");
+    let ring = &r["slots"][0];
+    assert!(ring["deltas"]["Life"].as_f64().unwrap() > 30.0, "{ring}");
+    assert!(ring["deltas"]["ColdResist"].as_f64().unwrap() > 20.0, "{ring}");
+    assert!(!ring["changes"].as_array().unwrap().is_empty(), "{ring}");
+    assert!(r["stats"]["Life"].as_f64().unwrap() > 0.0, "{r}");
+    // Nothing was equipped.
+    let state = call(&mut e, "get_state", json!({}));
+    assert!(state["editor"]["items"]["slots"].as_array().unwrap().iter().all(|s| s["item"].is_null()), "{state}");
+    // Not an item: a plain message.
+    let bad = e.request("check_item", json!({ "text": "hello" }), std::time::Duration::from_secs(30));
+    assert!(bad.is_err());
+    e.quit();
+}
