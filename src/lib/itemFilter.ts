@@ -82,6 +82,8 @@ export interface FilterBlock {
   comment: string;
   conditions: string[];
   style: FilterStyle;
+  /** Minimap icon size, 0 (largest) to 2; by kind when left out. */
+  iconSize?: number;
 }
 
 const quote = (s: string) => `"${s.replace(/"/g, "")}"`;
@@ -149,7 +151,7 @@ export function blockText(b: FilterBlock): string {
   lines.push(`SetBackgroundColor ${rgb(s.background, 240)}`);
   if (s.sound >= 1 && s.sound <= 16) lines.push(`PlayAlertSound ${Math.round(s.sound)} 300`);
   if (s.beam) lines.push(`PlayEffect ${s.beam}`);
-  if (s.icon) lines.push(`MinimapIcon ${b.kind === "similar" ? 2 : b.kind === "exact" ? 1 : 0} ${s.icon} ${s.shape}`);
+  if (s.icon) lines.push(`MinimapIcon ${b.iconSize ?? (b.kind === "similar" ? 2 : b.kind === "exact" ? 1 : 0)} ${s.icon} ${s.shape}`);
   return lines.map((l, i) => (i === 0 ? l : `\t${l}`)).join("\n");
 }
 

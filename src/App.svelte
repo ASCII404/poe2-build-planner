@@ -670,7 +670,7 @@
         <button class:active={tab === "atlas"} onclick={() => (tab = "atlas")}>Atlas tree</button>
         <button class:active={tab === "overview"} onclick={() => (tab = "overview")}>Build overview</button>
         {#if plan}<button class:active={tab === "guide"} onclick={() => (tab = "guide")}>Guide</button>{/if}
-        <button class:active={tab === "filter"} onclick={() => (tab = "filter")}>Item filter</button>
+        <button class:active={tab === "filter"} onclick={() => (tab = "filter")}>Loot filter</button>
         {#if result}<span class="summary">{describeBuild(result.build)}</span>{/if}
       </nav>
 
