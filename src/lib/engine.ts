@@ -385,6 +385,35 @@ export const setBuildFolder = (path: string | null) => invoke<BuildFolderInfo>("
 /** Opens the game's BuildPlanner folder in the file manager. */
 export const openBuildFolder = () => invoke<void>("open_build_folder");
 
+/** A filter in the game's folder, or one followed on the website (OnlineFilters/…). */
+export interface FilterFile {
+  name: string;
+  label: string;
+  online: boolean;
+  size: number;
+  modified: number;
+  /** Made by this app. */
+  ours: boolean;
+}
+export interface FilterFolder {
+  folder?: string;
+  found: boolean;
+  files: FilterFile[];
+  error?: string;
+}
+export interface WrittenFilter {
+  name: string;
+  path: string;
+  folder: string;
+  replaced: boolean;
+}
+/** The game's item filter folder and the filters in it. */
+export const filterFolder = () => invoke<FilterFolder>("filter_folder");
+export const readFilter = (name: string) => invoke<string>("read_filter", { name });
+/** Writes a filter into the game's folder (never over a file this app didn't make). */
+export const saveFilter = (name: string, text: string) => invoke<WrittenFilter>("save_filter", { name, text });
+export const openFilterFolder = () => invoke<void>("open_filter_folder");
+
 const call = <T>(cmd: string, args: Record<string, unknown> = {}) => invoke<T>("engine_call", { cmd, args });
 
 /** One skill group calculated as the main skill, with the rest of the build as it is. */
@@ -425,6 +454,8 @@ export const editor = {
   listGems: () => call<{ gems: GemInfo[] }>("list_gems"),
   supportFit: (group: number) => call<{ names: string[] }>("support_fit", { group }),
   itemImpact: () => call<{ items: ItemImpact[] }>("item_impact"),
+  /** The build's gear bases and every base of the same kind, for the item filter. */
+  filterInfo: () => call<{ items: import("./itemFilter").FilterGear[] }>("filter_info"),
   /** Where a stat comes from: a sidebar line, a stat key ("Life"), or "dps" for the main skill's damage. */
   statBreakdown: (q: { line?: number; stat?: string; key?: string }) => call<StatBreakdown>("stat_breakdown", q),
   skillDamage: () => call<SkillDamageResult>("skill_damage"),

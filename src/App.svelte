@@ -49,6 +49,7 @@
   import AscendancyBoard from "./components/AscendancyBoard.svelte";
   import { ascendancyCards, ascendancyClick } from "./lib/ascendancy";
   import AtlasPanel from "./components/AtlasPanel.svelte";
+  import ItemFilterPanel from "./components/ItemFilterPanel.svelte";
 
   let status = $state<EngineStatus>({ state: "starting" });
   // Stable and Beta Path of Building 2: the engine buttons in the header.
@@ -62,7 +63,7 @@
   let gems = $state.raw<GemInfo[]>([]);
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let tab = $state<"tree" | "atlas" | "skills" | "items" | "config" | "overview" | "guide">("tree");
+  let tab = $state<"tree" | "atlas" | "skills" | "items" | "config" | "overview" | "guide" | "filter">("tree");
   // A guide loaded from a .build file, and the file's text to reload stages.
   let plan = $state.raw<BuildPlan | null>(null);
   // The name the build is saved under (file name in the game's folder).
@@ -664,6 +665,7 @@
         <button class:active={tab === "atlas"} onclick={() => (tab = "atlas")}>Atlas tree</button>
         <button class:active={tab === "overview"} onclick={() => (tab = "overview")}>Build overview</button>
         {#if plan}<button class:active={tab === "guide"} onclick={() => (tab = "guide")}>Guide</button>{/if}
+        <button class:active={tab === "filter"} onclick={() => (tab = "filter")}>Item filter</button>
         {#if result}<span class="summary">{describeBuild(result.build)}</span>{/if}
       </nav>
 
@@ -752,6 +754,12 @@
           <OverviewPanel {result} {busy} active={tab === "overview"} onGoToItems={() => (tab = "items")} onFullDps={setFullDps} />
         {/if}
       </div>
+
+      {#if result}
+        <div class="panel" class:hidden={tab !== "filter"}>
+          <ItemFilterPanel stamp={result} active={tab === "filter"} buildName={buildName || plan?.name || ""} />
+        </div>
+      {/if}
 
       {#if plan}
         <div class="panel" class:hidden={tab !== "guide"}>

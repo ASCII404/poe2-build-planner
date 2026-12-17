@@ -173,6 +173,7 @@ pub fn is_reading_command(cmd: &str) -> bool {
             | "list_gems"
             | "search_uniques"
             | "search_items"
+            | "filter_info"
             | "support_fit"
             | "item_impact"
             | "skill_damage"

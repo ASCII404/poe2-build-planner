@@ -7,6 +7,7 @@ mod build_links;
 mod game_data;
 mod library;
 mod game_folder;
+mod item_filter;
 mod updater;
 
 use std::path::PathBuf;
@@ -403,6 +404,10 @@ async fn save_build_file(
 fn open_build_folder(app: tauri::AppHandle) -> Result<(), String> {
     let dir = build_planner_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
+    open_in_file_manager(&dir)
+}
+
+fn open_in_file_manager(dir: &std::path::Path) -> Result<(), String> {
     let opener = if cfg!(target_os = "windows") {
         "explorer"
     } else if cfg!(target_os = "macos") {
@@ -411,10 +416,58 @@ fn open_build_folder(app: tauri::AppHandle) -> Result<(), String> {
         "xdg-open"
     };
     std::process::Command::new(opener)
-        .arg(&dir)
+        .arg(dir)
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("Couldn't open {}: {e}", dir.display()))
+}
+
+/// The game's item filter folder and the filters in it (its own and the
+/// ones followed on the website).
+#[derive(Serialize)]
+struct FilterFolder {
+    folder: Option<String>,
+    found: bool,
+    files: Vec<item_filter::FilterFile>,
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn filter_folder(app: tauri::AppHandle) -> FilterFolder {
+    match build_planner_dir(&app) {
+        Ok(bp) => {
+            let game = item_filter::game_dir(&bp);
+            FilterFolder {
+                folder: Some(game.display().to_string()),
+                found: game.is_dir(),
+                files: item_filter::list(&game),
+                error: None,
+            }
+        }
+        Err(e) => FilterFolder { folder: None, found: false, files: vec![], error: Some(e) },
+    }
+}
+
+/// Reads one listed filter, to put the build's rules on top of it.
+#[tauri::command]
+fn read_filter(app: tauri::AppHandle, name: String) -> Result<String, String> {
+    let game = item_filter::game_dir(&build_planner_dir(&app)?);
+    item_filter::read(&game, &name)
+}
+
+/// Writes the made filter into the game's folder. Only runs when the player
+/// clicks Save; a file this app didn't make is never replaced.
+#[tauri::command]
+fn save_filter(app: tauri::AppHandle, name: String, text: String) -> Result<item_filter::WrittenFilter, String> {
+    let game = item_filter::game_dir(&build_planner_dir(&app)?);
+    item_filter::write(&game, &name, &text)
+}
+
+/// Opens the game's filter folder. Only runs when the player clicks it.
+#[tauri::command]
+fn open_filter_folder(app: tauri::AppHandle) -> Result<(), String> {
+    let dir = item_filter::game_dir(&build_planner_dir(&app)?);
+    open_in_file_manager(&dir)
 }
 
 /// Whether game data (item pictures, Atlas tree, keywords) was imported, and
@@ -543,6 +596,10 @@ pub fn run() {
             engine_call,
             save_build_file,
             open_build_folder,
+            filter_folder,
+            read_filter,
+            save_filter,
+            open_filter_folder,
             build_folder_info,
             set_build_folder,
             game_data_status,

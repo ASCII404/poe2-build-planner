@@ -772,3 +772,23 @@ fn gem_details_crafting_and_quests() {
         .unwrap();
     assert_eq!(venom["value"], choice);
 }
+
+#[test]
+fn filter_info_lists_gear_bases_and_their_kind() {
+    let mut e = engine();
+    call(&mut e, "new_build", json!({}));
+    let id = first_base(&mut e, "Quarterstaff", "Weapon 1");
+    call(&mut e, "equip_item", json!({ "slot": "Weapon 1", "base_id": id }));
+    let r = call(&mut e, "filter_info", json!({}));
+    let items = r["items"].as_array().unwrap();
+    let staff = items.iter().find(|i| i["slot"] == "Weapon 1").unwrap_or_else(|| panic!("{r}"));
+    assert_eq!(staff["kind"], "Staff: Warstaff", "{staff}");
+    let similar = staff["similar"].as_array().unwrap();
+    assert!(similar.len() > 5, "{staff}");
+    // Highest level first, every one a quarterstaff, the equipped base among them.
+    assert!(similar.iter().any(|s| s["name"] == staff["base"]), "{staff}");
+    assert!(similar.iter().all(|s| s["name"].as_str().unwrap().contains("Quarterstaff")), "{staff}");
+    let levels: Vec<u64> = similar.iter().map(|s| s["level"].as_u64().unwrap()).collect();
+    assert!(levels.windows(2).all(|w| w[0] >= w[1]), "{levels:?}");
+    e.quit();
+}

@@ -1404,6 +1404,46 @@ return function(ctx)
 		return { items = results, total = total }
 	end
 
+	-- What the item filter needs from the build: each equipped item's base,
+	-- its kind as PoB lists bases ("Helmet: Evasion/Energy Shield"), and
+	-- every base of that same kind with its required level, so the filter can
+	-- show all of them. -> {items = {{slot, name, base, rarity, kind, similar}}}
+	function commands.filter_info()
+		local build = requireBuild()
+		local catalog = allBases(build)
+		local items = { }
+		for _, slotName in ipairs(GEAR_SLOTS) do
+			local slot = build.itemsTab.slots[slotName]
+			local item = slot and slot.selItemId and slot.selItemId ~= 0 and build.itemsTab.items[slot.selItemId] or nil
+			if item and item.baseName then
+				local rec = catalog.byName[item.baseName]
+				local entry = {
+					slot = slotName,
+					name = strip(item.title or item.name or item.baseName),
+					base = item.baseName,
+					rarity = item.rarity,
+					kind = rec and rec.typeName or nil,
+				}
+				if rec then
+					local similar, seen = { }, { }
+					for _, other in ipairs(build.data.itemBaseLists[rec.typeName] or { }) do
+						if not other.base.hidden and not seen[other.name] then
+							seen[other.name] = true
+							t_insert(similar, { name = other.name, level = other.base.req and other.base.req.level or 0 })
+						end
+					end
+					table.sort(similar, function(a, b)
+						if a.level ~= b.level then return a.level > b.level end
+						return a.name < b.name
+					end)
+					entry.similar = similar
+				end
+				t_insert(items, entry)
+			end
+		end
+		return { items = items }
+	end
+
 	function commands.search_uniques(req)
 		local build = requireBuild()
 		waitForUniques()
