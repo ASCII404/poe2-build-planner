@@ -475,7 +475,7 @@
   .group { padding: 0.6rem 0.5rem 0.25rem; font-size: 0.66rem; opacity: 0.8; }
   .cat-row { min-height: 2.6rem; padding: 0.3rem 0.5rem; border: 1px solid transparent; border-radius: 4px; font-size: 0.9rem; }
   .cat-row:nth-of-type(even) { background: rgba(0, 0, 0, 0.18); }
-  .cat-row.selected { border-color: var(--accent); background: var(--panel-2); }
+  .cat-row.selected { border-color: var(--accent); background: var(--selected); }
   .cat-row.selected .cat-name { font-weight: 600; }
   .cat-row.off .label-preview { opacity: 0.4; }
   .cat-row button { justify-self: end; }

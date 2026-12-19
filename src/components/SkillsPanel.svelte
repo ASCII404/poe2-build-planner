@@ -269,7 +269,7 @@
     padding: 0.45rem 0.55rem; font: inherit; cursor: pointer; margin-bottom: 0.15rem;
   }
   .group-row:hover { background: var(--panel-2); }
-  .group-row.selected { background: var(--panel-2); border-color: var(--accent); }
+  .group-row.selected { background: var(--selected); border-color: var(--accent); }
   .group-row.off { opacity: 0.5; }
   .group-row.granted { cursor: default; }
   .gname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -295,7 +295,7 @@
   }
   .gem-head { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: var(--panel); }
   .gem-row { border-top: 1px solid var(--line); }
-  .gem-row:first-of-type { background: rgba(230, 80, 27, 0.06); }
+  .gem-row:first-of-type { background: rgba(116, 10, 3, 0.22); }
   .gem-row.support .gem-name { padding-left: 0.6rem; }
   .gem-row.disabled { opacity: 0.45; }
   .gem-row .na { text-align: center; color: var(--muted); }

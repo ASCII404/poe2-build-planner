@@ -338,7 +338,7 @@
   .calc { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 0.4rem; }
   .combo {
     display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem;
-    padding: 0.55rem 0.8rem; border-radius: 8px; border: 1px solid var(--accent); background: rgba(230, 80, 27, 0.08);
+    padding: 0.55rem 0.8rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--selected);
   }
   .combo > b { font-size: 1.2rem; color: var(--accent); white-space: nowrap; }
   .combo.none { border-color: var(--line); background: var(--panel); }

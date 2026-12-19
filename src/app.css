@@ -1,5 +1,5 @@
 :root {
-  --bg: #160605;
+  --bg: #1d0604;
   --panel: #280905;
   --panel-2: #3a0e08;
   --line: #5c1a10;
@@ -13,6 +13,8 @@
   --red: #c3110c;
   --deep: #740a03;
   --ink: #280905;
+  /* Big selected or highlighted areas: the deep red, see-through. */
+  --selected: rgba(116, 10, 3, 0.38);
   /* Cool complements for information next to the warm reds. */
   --info: #5fb8c9;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -57,7 +59,7 @@ header {
   gap: 1rem;
   padding: 0.9rem 1.5rem;
   border-bottom: 1px solid var(--deep);
-  background: linear-gradient(180deg, #3a0c06 0%, var(--panel) 100%);
+  background: linear-gradient(180deg, #5a0904 0%, var(--panel) 100%);
 }
 
 h1 {
@@ -143,15 +145,16 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+/* Big filled buttons use the deep red; the bright reds are only their edge. */
 button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #1c0503;
+  background: var(--deep);
+  border-color: var(--red);
+  color: #fff1e8;
   font-weight: 600;
 }
 button.primary:hover:not(:disabled) {
-  background: var(--accent-hot);
-  border-color: var(--accent-hot);
+  background: #8f0d04;
+  border-color: var(--accent);
 }
 ::selection {
   background: var(--deep);

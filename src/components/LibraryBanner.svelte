@@ -229,7 +229,7 @@
   .sub { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.88rem; }
   .head-actions { display: flex; gap: 0.5rem; flex: none; }
   .head-actions button { font-size: 0.9rem; padding: 0.4rem 0.8rem; }
-  .box { background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .box { background: var(--panel); border: 1px solid var(--deep); border-radius: 8px; padding: 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; }
   .bar { display: flex; align-items: center; gap: 0.6rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--line); }
   .spacer { flex: 1; }
   .muted { color: var(--muted); font-size: 0.85rem; }
@@ -245,7 +245,7 @@
   select { background: var(--panel-2); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
   li { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
-  li.current { border-color: var(--accent); background: var(--panel-2); }
+  li.current { border-color: var(--accent); background: var(--selected); }
   .lvl {
     flex: none; width: 2.9rem; height: 2.2rem; display: grid; place-items: center; border-radius: 4px; border: 1px solid var(--line);
     background: var(--panel-2); font-weight: 600; font-size: 1rem; font-variant-numeric: tabular-nums;
