@@ -295,7 +295,7 @@
   }
   .gem-head { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: var(--panel); }
   .gem-row { border-top: 1px solid var(--line); }
-  .gem-row:first-of-type { background: rgba(200, 164, 93, 0.06); }
+  .gem-row:first-of-type { background: rgba(230, 80, 27, 0.06); }
   .gem-row.support .gem-name { padding-left: 0.6rem; }
   .gem-row.disabled { opacity: 0.45; }
   .gem-row .na { text-align: center; color: var(--muted); }

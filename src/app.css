@@ -1,13 +1,20 @@
 :root {
-  --bg: #15130f;
-  --panel: #1f1c17;
-  --panel-2: #29251e;
-  --line: #3a342a;
-  --text: #e8e1d3;
-  --muted: #a39a88;
-  --accent: #c8a45d;
-  --good: #7fbf6a;
-  --bad: #e06c5a;
+  --bg: #160605;
+  --panel: #280905;
+  --panel-2: #3a0e08;
+  --line: #5c1a10;
+  --text: #f2e3da;
+  --muted: #b8958a;
+  --accent: #e6501b;
+  --good: #8fcf6a;
+  --bad: #ff4d5e;
+  /* The palette's reds, for depth and hover states. */
+  --accent-hot: #ff6a2e;
+  --red: #c3110c;
+  --deep: #740a03;
+  --ink: #280905;
+  /* Cool complements for information next to the warm reds. */
+  --info: #5fb8c9;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 15px;
   color: var(--text);
@@ -49,8 +56,8 @@ header {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.9rem 1.5rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
+  border-bottom: 1px solid var(--deep);
+  background: linear-gradient(180deg, #3a0c06 0%, var(--panel) 100%);
 }
 
 h1 {
@@ -139,8 +146,19 @@ button:disabled {
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #1a160f;
+  color: #1c0503;
   font-weight: 600;
+}
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hot);
+  border-color: var(--accent-hot);
+}
+::selection {
+  background: var(--deep);
+  color: var(--text);
+}
+* {
+  scrollbar-color: var(--deep) transparent;
 }
 button.link {
   border: none;

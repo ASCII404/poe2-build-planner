@@ -29,7 +29,7 @@
 <style>
   .art {
     display: inline-block; flex: none; border-radius: 4px;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 0 2px color-mix(in srgb, var(--c) 55%, #3a342a);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 0 2px color-mix(in srgb, var(--c) 55%, #5c1a10);
   }
   .art.support { border-radius: 50%; }
   .fallback { display: inline-grid; place-items: center; flex: none; width: var(--s); height: var(--s); }

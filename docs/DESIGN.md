@@ -1,5 +1,7 @@
 # PoE2 Build Planner: current design, for Figma
 
+**2026-12-20: the app was rethemed to a red palette** (`#280905`, `#740A03`, `#C3110C`, `#E6501B`). Section 1's core table has the new values; the hard-coded tints elsewhere in this file still show the old gold/brown ones, which now map to their red equivalents in the code.
+
 This file describes the desktop app's look as it is in the code today (main, commit `deb6248`), so it can be rebuilt in Figma and edited there. Every value comes from `src/app.css` and the `<style>` blocks in `src/App.svelte` and `src/components/*.svelte`.
 
 **Units.** The app's root font size is **15px**, so `1rem = 15px`. All sizes below are given in px (rounded to the nearest whole px; the exact rem value is in brackets where it matters). Build the Figma file at **1x** on a **1440 × 900** frame, the app window's default size (minimum 1000 × 640).
@@ -14,17 +16,17 @@ Make these Figma colour variables (one "Dark" mode). The first nine are the app'
 
 | Token | Hex | Used for |
 |---|---|---|
-| `bg` | `#15130F` | Window background, inputs, text areas, cards inside panels |
-| `panel` | `#1F1C17` | Header bar, side panels, cards, banners, modals |
-| `panel-2` | `#29251E` | Buttons, stat tiles, hovered / selected list rows |
-| `line` | `#3A342A` | Every 1px border and divider |
-| `text` | `#E8E1D3` | Body text |
-| `muted` | `#A39A88` | Secondary text, labels, hints, inactive tabs |
-| `accent` | `#C8A45D` | Gold: title, primary button, active / selected borders, section headings, tooltips' border |
-| `good` | `#7FBF6A` | Positive changes, "upgrade", engine ready dot |
-| `bad` | `#E06C5A` | Negative changes, errors, danger buttons, "downgrade" |
+| `bg` | `#160605` | Window background, inputs, text areas, cards inside panels |
+| `panel` | `#280905` | Header bar, side panels, cards, banners, modals |
+| `panel-2` | `#3A0E08` | Buttons, stat tiles, hovered / selected list rows |
+| `line` | `#5C1A10` | Every 1px border and divider |
+| `text` | `#F2E3DA` | Body text |
+| `muted` | `#B8958A` | Secondary text, labels, hints, inactive tabs |
+| `accent` | `#E6501B` | Ember orange: title, primary button, active / selected borders, section headings, tooltips' border |
+| `good` | `#8FCF6A` | Positive changes, "upgrade", engine ready dot |
+| `bad` | `#FF4D5E` | Negative changes, errors, danger buttons, "downgrade" |
 
-On-accent text (text on a gold primary button): `#1A160F`.
+On-accent text (text on an orange primary button): `#1C0503`. Extra palette colours: `accent-hot` `#FF6A2E` (primary hover), `red` `#C3110C`, `deep` `#740A03` (header border, selection, scrollbars), `ink` `#280905`, and a cool complement `info` `#5FB8C9`. The header bar is a vertical gradient `#3A0C06` → `panel`, and the active tab has a 2px `accent` top line.
 
 ### Game text colours (item rarity and mods)
 

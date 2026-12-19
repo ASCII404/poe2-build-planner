@@ -59,7 +59,7 @@
 <style>
   .bd {
     position: fixed; z-index: 10000; width: max-content; min-width: 18rem; max-width: min(46rem, 60vw); max-height: 82vh; overflow: auto;
-    background: #0e0d0b; border: 1px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.8rem;
+    background: #140403; border: 1px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.8rem;
     color: var(--text); font-size: 0.8rem; line-height: 1.4; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
   }
   .head { color: var(--accent); font-weight: 700; font-size: 0.9rem; margin-bottom: 0.3rem; }

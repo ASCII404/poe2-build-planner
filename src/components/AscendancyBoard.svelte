@@ -84,7 +84,7 @@
     border: 1px solid var(--line);
     border-radius: 8px;
     overflow: hidden;
-    background: #0b0b0d;
+    background: #100403;
   }
   .card.chosen { border-color: var(--accent); }
   .card-head {
