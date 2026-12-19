@@ -186,6 +186,12 @@
       return true;
     });
 
+  // A tab click also closes Your builds, which covers the tabs' panels.
+  function go(next: typeof tab) {
+    tab = next;
+    libraryOpen = false;
+  }
+
   // --- Tree -----------------------------------------------------------------
 
   function toggle(node: TreeNode) {
@@ -587,17 +593,6 @@
   <UpdateBanner bind:open={updateOpen} bind:info={updateInfo} />
   <ItemCheckBanner bind:open={itemCheckOpen} bind:hotkey={itemCheckKey} />
   <GameDataBanner bind:open={gameDataOpen} />
-  <LibraryBanner
-    bind:open={libraryOpen}
-    canSave={!!result}
-    {busy}
-    buildName={buildName || plan?.name || ""}
-    currentId={libraryId}
-    {gameVersion}
-    onSave={saveBuildToLibrary}
-    onOpen={openSavedBuild}
-    onForget={() => (libraryId = null)}
-  />
   {#if status.state === "failed"}
     <pre class="banner error">{status.error}</pre>
   {/if}
@@ -662,17 +657,31 @@
 
   <div class="body">
     <section class="workspace">
-      <nav class="tabs">
-        <button class:active={tab === "tree"} onclick={() => (tab = "tree")}>Passive tree</button>
-        <button class:active={tab === "skills"} onclick={() => (tab = "skills")}>Skills</button>
-        <button class:active={tab === "items"} onclick={() => (tab = "items")}>Items</button>
-        <button class:active={tab === "config"} onclick={() => (tab = "config")}>Configuration</button>
-        <button class:active={tab === "atlas"} onclick={() => (tab = "atlas")}>Atlas tree</button>
-        <button class:active={tab === "overview"} onclick={() => (tab = "overview")}>Build overview</button>
-        {#if plan}<button class:active={tab === "guide"} onclick={() => (tab = "guide")}>Guide</button>{/if}
-        <button class:active={tab === "filter"} onclick={() => (tab = "filter")}>Loot filter</button>
+      <nav class="tabs" class:covered={libraryOpen}>
+        <button class:active={tab === "tree"} onclick={() => go("tree")}>Passive tree</button>
+        <button class:active={tab === "skills"} onclick={() => go("skills")}>Skills</button>
+        <button class:active={tab === "items"} onclick={() => go("items")}>Items</button>
+        <button class:active={tab === "config"} onclick={() => go("config")}>Configuration</button>
+        <button class:active={tab === "atlas"} onclick={() => go("atlas")}>Atlas tree</button>
+        <button class:active={tab === "overview"} onclick={() => go("overview")}>Build overview</button>
+        {#if plan}<button class:active={tab === "guide"} onclick={() => go("guide")}>Guide</button>{/if}
+        <button class:active={tab === "filter"} onclick={() => go("filter")}>Loot filter</button>
         {#if result}<span class="summary">{describeBuild(result.build)}</span>{/if}
       </nav>
+
+      <div class="panels">
+      <LibraryBanner
+        bind:open={libraryOpen}
+        canSave={!!result}
+        {busy}
+        buildName={buildName || plan?.name || ""}
+        currentId={libraryId}
+        {gameVersion}
+        onSave={saveBuildToLibrary}
+        onOpen={openSavedBuild}
+        onForget={() => (libraryId = null)}
+        onImport={() => fileInput?.click()}
+      />
 
       <div class="panel" class:hidden={tab !== "tree"}>
         {#if tree}
@@ -771,6 +780,7 @@
           <PlanPanel {plan} {busy} onStage={planStage} onSteps={planSteps} />
         </div>
       {/if}
+      </div>
     </section>
 
     <StatsPanel {result} {previous} />
@@ -849,6 +859,8 @@
   .tabs button { border-radius: 6px 6px 0 0; border-bottom: none; background: transparent; color: var(--muted); }
   .tabs button.active { background: var(--panel); color: var(--text); border-color: var(--line); }
   .summary { margin-left: auto; color: var(--muted); font-size: 0.85rem; padding-bottom: 0.4rem; }
+  .panels { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+  .tabs.covered button.active { background: transparent; color: var(--muted); border-color: var(--line); }
   .panel { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
   .panel.hidden { display: none; }
   /* The tree fills the whole tab; its toolbar floats on top of it. */

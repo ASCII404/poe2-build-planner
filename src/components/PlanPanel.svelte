@@ -17,112 +17,159 @@
   // Steps are numbered by their place in the file (unmatched entries leave gaps).
   const lastStep = $derived(plan.steps.length ? plan.steps[plan.steps.length - 1].step : 0);
   const allTaken = $derived(plan.steps_taken >= lastStep);
+  const takenCount = $derived(Math.min(plan.steps_taken, lastStep));
+  const stepKind = (s: BuildPlan["steps"][number]) =>
+    s.ascendancy ? "Ascendancy" : s.weapon_set ? `Weapon set ${s.weapon_set}` : "";
 </script>
 
 <div class="plan">
-  <section class="head">
-    <h2>{plan.name}</h2>
-    {#if plan.author}<div class="muted">by {plan.author}</div>{/if}
-    {#if plan.link}<div class="muted link" title="Guide link from the file">{plan.link}</div>{/if}
-    {#if plan.unresolved.length}
-      <div class="warn">
-        Couldn't match {plan.unresolved.length} entr{plan.unresolved.length === 1 ? "y" : "ies"} with Path of Building's data:
-        {plan.unresolved.join(", ")}
-      </div>
-    {/if}
-  </section>
+  <div class="head">
+    <div class="title">
+      <h2>{plan.name}</h2>
+      <p class="sub">
+        {#if plan.author}by {plan.author}{/if}{#if plan.author && plan.link} · {/if}{#if plan.link}<span class="link" title="Guide link from the file">{plan.link}</span>{/if}
+        {#if !plan.author && !plan.link}A guide loaded from a .build file.{/if}
+      </p>
+    </div>
+    <span class="loaded">Guide loaded</span>
+  </div>
 
-  {#if plan.stages.length > 1}
-    <section>
-      <h3>Skills by level</h3>
-      <div class="stages">
-        {#each plan.stages as stage (stage.from)}
-          <button class:active={stage === current} disabled={busy} onclick={() => onStage(stageLevel(stage))}>
-            {stageLabel(stage)}
-          </button>
-        {/each}
-      </div>
-      <p class="muted">Picking a stage loads its skills and sets your level to the start of it.</p>
-    </section>
+  {#if plan.unresolved.length}
+    <div class="warn">
+      Couldn't match {plan.unresolved.length} entr{plan.unresolved.length === 1 ? "y" : "ies"} with Path of Building's data:
+      {plan.unresolved.join(", ")}
+    </div>
   {/if}
 
+  {#if plan.stages.length > 1}
+    <div class="stages" role="group" aria-label="Skills by level">
+      {#each plan.stages as stage (stage.from)}
+        <button class:active={stage === current} disabled={busy} onclick={() => onStage(stageLevel(stage))}>
+          {stageLabel(stage)}
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  <section class="stage-banner">
+    <div class="stage-text">
+      <div class="eyebrow">{current ? stageLabel(current) : `Level ${plan.level}`} · Skills and passives</div>
+      <div>
+        {#if plan.stages.length > 1}Picking a stage loads its skills and sets your level to the start of it. Then take the passives in order.{:else}Take the guide's passives in order, then check the gear it recommends.{/if}
+      </div>
+    </div>
+    <div class="stage-side">
+      <span class="count" title={`The guide's ${plan.steps.length} steps: ${stepBreakdown(plan.steps)}. Steps aren't all passive points: quest rewards give points, ascendancy passives use their own 8, and a weapon set passive is listed once per set.`}>
+        {takenCount} / {lastStep} steps taken
+      </span>
+      {#if !allTaken}<button class="small" disabled={busy} onclick={() => onSteps(undefined)}>Take all</button>{/if}
+    </div>
+  </section>
+
   <div class="columns">
-    <section class="steps">
-      <h3>
-        Passives in order
-        <span class="muted" title={`The guide's ${plan.steps.length} steps: ${stepBreakdown(plan.steps)}. Steps aren't all passive points: quest rewards give points, ascendancy passives use their own 8, and a weapon set passive is listed once per set.`}>
-          Step {Math.min(plan.steps_taken, lastStep)} of {lastStep}
-        </span>
-        {#if !allTaken}<button class="small" disabled={busy} onclick={() => onSteps(undefined)}>Take all</button>{/if}
-      </h3>
-      <p class="muted breakdown">{stepBreakdown(plan.steps)}</p>
+    <section class="card">
+      <h3>Passive steps</h3>
+      <p class="hint">Allocation order · {stepBreakdown(plan.steps)}</p>
       <ol>
         {#each plan.steps as step (step.step)}
-          <li class:taken={step.step <= plan.steps_taken} class:quest={step.quest}>
-            <button class="step" disabled={busy} onclick={() => onSteps(step.step)} title="Take the passives up to this step">
-              <span class="num">{step.step}</span>
-              <span class="name">{step.name}</span>
+          {@const taken = step.step <= plan.steps_taken}
+          <li>
+            <button class="step" class:taken class:quest={step.quest} disabled={busy} onclick={() => onSteps(step.step)} title="Take the passives up to this step">
+              <span class="num">{String(step.step).padStart(2, "0")}</span>
+              <span class="step-text">
+                <span class="name">{step.name}</span>
+                {#each noteLines(step.note) as line, i (i)}<span class="note">{line}</span>{/each}
+                {#if stepKind(step)}<span class="note">{stepKind(step)}</span>{/if}
+              </span>
+              {#if taken}<span class="taken-tag">Taken</span>{/if}
             </button>
-            {#each noteLines(step.note) as line, i (i)}<div class="note">{line}</div>{/each}
           </li>
         {/each}
       </ol>
     </section>
 
-    <section class="notes">
+    <section class="card">
+      <h3>Gear and skills</h3>
+      <p class="hint">
+        Uniques are equipped by name. For other slots the guide names a base and its stat priorities, so a "Guide Recommended" rare is
+        made from them (best tier for item level 82, middle roll). Change it in Items with "Edit mods".
+      </p>
       {#if plan.description}
-        <h3>Guide notes</h3>
-        <pre>{plan.description}</pre>
+        <div class="gear">
+          <div class="eyebrow muted">Guide notes</div>
+          <pre>{plan.description}</pre>
+        </div>
       {/if}
-      {#if plan.items.length}
-        <h3>Gear</h3>
-        <p class="muted">
-          Uniques are equipped by name. For other slots the guide only names a base and its stat priorities, so a
-          "Guide Recommended" rare is made from them (best tier for item level 82, middle roll). Change it in Items with
-          "Edit mods".
-        </p>
-        {#each plan.items as item, i (i)}
-          <div class="item">
-            <div class="slot">
-              {item.equipped ?? slotName(item.slot)}{item.unique ? ` · ${item.unique}` : item.base ? ` · ${item.base}` : ""}
-              {#if item.kind === "unique"}<span class="tag ok">equipped</span>{/if}
-              {#if item.kind === "recommended"}<span class="tag ok">recommended craft equipped</span>{/if}
-            </div>
-            {#if item.problem}<div class="warn">Not equipped: {item.problem}</div>{/if}
-            {#if item.missed?.length}
-              <div class="muted small-text">Not added (trade filters or not on this base): {item.missed.join(" · ")}</div>
-            {/if}
-            {#if item.note}<pre>{item.note}</pre>{/if}
+      {#each plan.items as item, i (i)}
+        <div class="gear">
+          <div class="eyebrow muted">
+            {item.equipped ?? slotName(item.slot)}
+            {#if item.kind === "unique"}<span class="tag ok">equipped</span>{/if}
+            {#if item.kind === "recommended"}<span class="tag ok">recommended craft equipped</span>{/if}
           </div>
-        {/each}
-      {/if}
+          <div class="gear-name" class:unique={!!item.unique} class:rare={!item.unique}>{item.unique ?? item.base ?? slotName(item.slot)}</div>
+          {#if item.problem}<div class="warn">Not equipped: {item.problem}</div>{/if}
+          {#if item.missed?.length}
+            <div class="note">Not added (trade filters or not on this base): {item.missed.join(" · ")}</div>
+          {/if}
+          {#if item.note}<pre>{item.note}</pre>{/if}
+        </div>
+      {:else}
+        {#if !plan.description}<p class="hint">This guide doesn't list any gear.</p>{/if}
+      {/each}
     </section>
   </div>
 </div>
 
 <style>
-  .plan { flex: 1; overflow: auto; padding: 0.8rem 1rem; display: flex; flex-direction: column; gap: 0.8rem; }
-  h2 { margin: 0; font-size: 1.1rem; color: var(--accent); }
-  h3 { margin: 0 0 0.4rem; font-size: 0.9rem; display: flex; gap: 0.6rem; align-items: center; }
-  .muted { color: var(--muted); font-size: 0.85rem; }
-  .breakdown { margin: 0 0 0.4rem; }
+  .plan { flex: 1; overflow: auto; padding: 1.3rem 1.3rem 1.5rem; display: flex; flex-direction: column; gap: 0.9rem; }
+  .head { display: flex; align-items: flex-start; gap: 1rem; }
+  .title { flex: 1; min-width: 0; }
+  h2 { margin: 0; font-size: 1.35rem; font-weight: 600; color: var(--accent); }
+  .sub { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.88rem; }
   .link { word-break: break-all; }
-  .warn { margin-top: 0.4rem; color: var(--bad); font-size: 0.85rem; }
-  .stages { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-  .stages button.active { border-color: var(--accent); color: var(--accent); }
-  .columns { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(260px, 1fr); gap: 1rem; min-height: 0; }
-  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
-  li { padding: 0.25rem 0.4rem; border-radius: 6px; opacity: 0.6; }
-  li.taken { opacity: 1; background: rgba(255, 255, 255, 0.03); }
-  li.quest .name { color: var(--muted); font-style: italic; }
-  .step { display: flex; gap: 0.5rem; align-items: baseline; background: none; border: none; padding: 0; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
-  .num { color: var(--muted); min-width: 2rem; text-align: right; font-variant-numeric: tabular-nums; }
-  .note { margin-left: 2.5rem; color: var(--muted); font-size: 0.8rem; }
-  .small { padding: 0.15rem 0.5rem; font-size: 0.8rem; }
-  pre { white-space: pre-wrap; font: inherit; font-size: 0.82rem; color: var(--text); margin: 0 0 0.6rem; }
-  .item { margin-bottom: 0.5rem; }
-  .slot { font-weight: 600; font-size: 0.85rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-  .tag { font-size: 0.7rem; font-weight: 500; padding: 0.05rem 0.4rem; border-radius: 999px; border: 1px solid var(--border, #444); }
-  .tag.ok { color: var(--good, #7c6); border-color: currentColor; }
-  .small-text { font-size: 0.78rem; margin: 0.15rem 0; }
+  .loaded { flex: none; padding: 0.4rem 0.8rem; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); font-weight: 600; font-size: 0.9rem; }
+  .warn { color: var(--bad); font-size: 0.85rem; }
+  .stages { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+  .stages button { font-weight: 600; font-size: 0.9rem; padding: 0.4rem 0.7rem; }
+  .stages button.active { background: var(--accent); border-color: var(--accent); color: #1a160f; opacity: 1; }
+  .stage-banner {
+    display: flex; align-items: center; gap: 1rem; padding: 0.7rem 0.85rem; border-radius: 6px;
+    background: var(--panel); border: 1px solid var(--accent); font-size: 0.92rem;
+  }
+  .stage-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+  .eyebrow { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); display: flex; gap: 0.5rem; align-items: center; }
+  .eyebrow.muted { color: var(--muted); }
+  .stage-side { display: flex; align-items: center; gap: 0.6rem; flex: none; }
+  .count { color: var(--accent); font-weight: 600; font-size: 0.82rem; }
+  .columns { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(260px, 0.68fr); gap: 1rem; align-items: start; }
+  @media (max-width: 1100px) { .columns { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem 0.8rem 0.9rem; min-width: 0; }
+  h3 { margin: 0; font-size: 1.1rem; font-weight: 600; color: var(--text); text-transform: none; letter-spacing: 0; }
+  .hint { color: var(--muted); font-size: 0.82rem; margin: 0.35rem 0 0.7rem; }
+  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+  .step {
+    width: 100%; display: flex; align-items: center; gap: 0.6rem; text-align: left; padding: 0.5rem 0.6rem;
+    background: var(--bg); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; cursor: pointer;
+  }
+  .step:hover:not(:disabled) { border-color: var(--line); }
+  .step.taken { background: var(--panel-2); }
+  .num {
+    flex: none; width: 1.55rem; height: 1.55rem; display: grid; place-items: center; border-radius: 4px;
+    border: 1px solid var(--line); color: var(--muted); font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .taken .num { border-color: var(--accent); color: var(--accent); }
+  .step-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+  .name { font-weight: 600; font-size: 0.92rem; }
+  .quest .name { color: var(--muted); font-style: italic; }
+  .note { color: var(--muted); font-size: 0.82rem; }
+  .taken-tag { flex: none; color: var(--good); font-size: 0.78rem; font-weight: 600; }
+  .gear { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0.55rem 0.6rem; margin-top: 0.5rem; }
+  .gear-name { font-weight: 600; font-size: 0.95rem; margin-top: 0.2rem; }
+  .gear-name.unique { color: #c07a3c; }
+  .gear-name.rare { color: #d9c55a; }
+  .small { padding: 0.15rem 0.55rem; font-size: 0.8rem; }
+  pre { white-space: pre-wrap; font: inherit; font-size: 0.85rem; color: var(--text); margin: 0.25rem 0 0; }
+  .tag { font-size: 0.68rem; font-weight: 500; padding: 0.02rem 0.4rem; border-radius: 999px; border: 1px solid currentColor; text-transform: none; letter-spacing: 0; }
+  .tag.ok { color: var(--good); }
 </style>
