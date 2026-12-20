@@ -47,6 +47,7 @@ pub fn convert(
         r"(?i)amulet|ring|belt|glove|boot|body|armour|helmet|shield|buckler|quiver|bow|wand|staff|mace|sword|axe|dagger|claw|spear|flail|sceptre|focus|talisman|flask|charm|jewel|gem|trap",
     )
     .unwrap();
+    let extra_base = Regex::new(r"(?i)/Incursion/(Arm|Leg)\d|/AssassinCoins/").unwrap();
     let gem_bases: BTreeSet<usize> = t
         .get("SkillGems")
         .iter()
@@ -77,7 +78,10 @@ pub fn convert(
                 )
             })
             .unwrap_or_default();
-        if gem_bases.contains(&i) || wanted_class.is_match(&cls_name) {
+        // Transcendent Limbs and Prospero's Coins: their classes have
+        // names of their own, so match them by base id.
+        let extra = text(base, "Id").is_some_and(|id| extra_base.is_match(id));
+        if gem_bases.contains(&i) || wanted_class.is_match(&cls_name) || extra {
             if let Some(p) = dds(idx(base, "ItemVisualIdentity")) {
                 wanted.insert(p);
             }

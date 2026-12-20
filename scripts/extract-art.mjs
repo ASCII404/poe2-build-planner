@@ -45,6 +45,7 @@ const TABLES = [
 ];
 
 // Item classes the planner shows: gear, flasks, charms, jewels and gems.
+const EXTRA_BASE = /\/Incursion\/(Arm|Leg)\d|\/AssassinCoins\//i;
 const WANTED_CLASS = /amulet|ring|belt|glove|boot|body|armour|helmet|shield|buckler|quiver|bow|wand|staff|mace|sword|axe|dagger|claw|spear|flail|sceptre|focus|talisman|flask|charm|jewel|gem|trap/i;
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -195,7 +196,8 @@ const gemBases = new Set((tables.SkillGems ?? []).map((g) => g.BaseItemType).fil
 for (const [i, base] of (tables.BaseItemTypes ?? []).entries()) {
   const cls = classes[base.ItemClass];
   const clsName = `${cls?.Id ?? ""} ${cls?.Name ?? ""}`;
-  if (!gemBases.has(i) && !WANTED_CLASS.test(clsName)) continue;
+  // Transcendent Limbs and Prospero's Coins have classes of their own: match them by base id.
+  if (!gemBases.has(i) && !WANTED_CLASS.test(clsName) && !EXTRA_BASE.test(base.Id ?? "")) continue;
   const dds = ddsOf(base.ItemVisualIdentity);
   if (dds) wanted.add(dds);
 }
