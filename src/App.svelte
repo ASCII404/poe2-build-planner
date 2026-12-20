@@ -581,7 +581,7 @@
             disabled={!ch.available || busy || switching || status.state === "starting"}
             onclick={() => switchEngine(ch)}
             title={`${ch.label}: Path of Building 2 ${ch.version}${ch.tag ? ` (${ch.tag})` : ""}. ${ch.note}${ch.available ? (ch.active ? " In use now." : " Click to switch; your build comes along.") : " Not downloaded: run npm run fetch-pob2."}`}
-          >{ch.label}</button>
+          >{ch.label} engine</button>
         {/each}
       </div>
     {/if}
