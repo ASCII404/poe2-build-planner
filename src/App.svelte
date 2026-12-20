@@ -54,7 +54,7 @@
   import ItemFilterPanel from "./components/ItemFilterPanel.svelte";
   import ItemCheckBanner from "./components/ItemCheckBanner.svelte";
   import DevNote from "./components/DevNote.svelte";
-  import { DEV_BUILD, devInfo } from "./lib/flavour.svelte";
+  import { devInfo } from "./lib/flavour.svelte";
 
   let status = $state<EngineStatus>({ state: "starting" });
   // Stable and Beta Path of Building 2: the engine buttons in the header.
@@ -602,16 +602,6 @@
       <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Check for update"}</button>
     </div>
     <div class="engine-box">
-    {#if DEV_BUILD}
-      <button
-        class="dev-badge"
-        class:off={!devInfo.show}
-        onclick={() => devInfo.toggle()}
-        title={devInfo.show
-          ? "Dev build: developer notes are shown. Click to see the app as players do."
-          : "Dev build, previewing what players see. Click to show developer notes again."}
-      >{devInfo.show ? "DEV" : "DEV (player view)"}</button>
-    {/if}
     {#if channels.length > 1}
       <div class="engine-switch" role="group" aria-label="Path of Building 2 engine">
         {#each channels as ch (ch.id)}
@@ -976,11 +966,6 @@
   .no-guide p { color: var(--muted); line-height: 1.5; }
   .no-guide-actions { display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem; }
   footer :global(.dev-note) { margin-left: 0.5rem; }
-  .dev-badge {
-    padding: 0.1rem 0.5rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
-    color: #b9a3e3; border: 1px dashed #5b4a7a; background: rgba(91, 74, 122, 0.18);
-  }
-  .dev-badge.off { color: var(--muted); border-color: var(--line); background: transparent; font-weight: 500; }
   .engine-switch { display: flex; }
   .engine-switch button { padding: 0.35rem 0.75rem; font-size: 0.85rem; border-radius: 0; }
   .engine-switch button:first-child { border-radius: 6px 0 0 6px; }

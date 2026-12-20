@@ -11,30 +11,5 @@ declare const __DEV_BUILD__: boolean;
 /** True in the dev build (npm run dev, or a package built with the devbuild mode). */
 export const DEV_BUILD: boolean = typeof __DEV_BUILD__ !== "undefined" ? __DEV_BUILD__ : import.meta.env.DEV;
 
-const KEY = "poe2bp.devInfo";
-
-function stored(): boolean {
-  try {
-    return localStorage.getItem(KEY) !== "off";
-  } catch {
-    return true;
-  }
-}
-
-class DevInfo {
-  /** Show developer notes now: always false in the user build; in the dev build,
-   *  on unless turned off to preview what players see. */
-  show = $state(DEV_BUILD && stored());
-
-  toggle() {
-    if (!DEV_BUILD) return;
-    this.show = !this.show;
-    try {
-      localStorage.setItem(KEY, this.show ? "on" : "off");
-    } catch {
-      /* private mode: the choice lasts until restart */
-    }
-  }
-}
-
-export const devInfo = new DevInfo();
+/** Developer notes are shown in the dev build and never in the user build. */
+export const devInfo = { show: DEV_BUILD } as const;

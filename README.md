@@ -161,7 +161,7 @@ Change a channel's `tag`, `commit` and `version` (what PoB reports in its manife
 
 The app comes in two flavours from the same code. The **user build** is what players download: it shows only what a player needs. The **dev build** also shows developer notes: which engine and commit ran, which lines the planner's own rules count ("counted by planner"), source-checkout commands, and anything else wrapped in `<DevNote>` or gated on `devInfo.show` (`src/lib/flavour.svelte.ts`). New notes meant for developers, including ones an AI assistant adds while working on the app, go behind that gate so players never see them.
 
-- `npm run dev` is always the dev build. A **DEV** button in the header switches the notes off to preview what players see, and back on.
+- `npm run dev` is always the dev build.
 - `npm run build:ui` / `npx tauri build --config src-tauri/tauri.release.conf.json` make the user build; `npm run build:ui:dev` / `npm run build:dev` make the dev build (Vite mode `devbuild`, `src-tauri/tauri.devbuild.conf.json`).
 - The Release workflow builds the user build by default. A tag containing `-dev` (`v0.2.0-dev.1`), or flavour **dev** when run by hand, makes the dev build and publishes it as a pre-release, so the app's Update button never offers it to players.
 
