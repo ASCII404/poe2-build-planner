@@ -1153,7 +1153,21 @@ return function(ctx)
 	-- The interludes (and the epilogue after them) are one part; the
 	-- endgame starts after them. Players are often a few levels above or
 	-- below these, so they only name a guide's stages.
-	local function campaignActs()
+	local function campaignActs(build)
+		-- Newer PoB2 (PoE2 1.0) has no quest table; its build keeps a table
+		-- of the level each act starts at (the last entry is the endgame).
+		if not data.questRewards and build and type(build.acts) == "table" and build.acts[2] then
+			local acts = { }
+			for i, act in ipairs(build.acts) do
+				local nextAct = build.acts[i + 1]
+				local from = math.max(1, tonumber(act.level) or 1)
+				local to = nextAct and (tonumber(nextAct.level) or 101) - 1 or 100
+				if to >= from then
+					t_insert(acts, { name = nextAct and ("Act " .. i) or "Endgame", from = from, to = to })
+				end
+			end
+			return acts
+		end
 		local parts, order = { }, { }
 		for _, quest in ipairs(data.questRewards or { }) do
 			local act, level = tonumber(quest.Act), tonumber(quest.AreaLevel)
@@ -1509,7 +1523,7 @@ return function(ctx)
 			level = level,
 			steps_taken = maxSteps and math.min(maxSteps, #(file.passives or { })) or #(file.passives or { }),
 			stages = stages,
-			acts = campaignActs(),
+			acts = campaignActs(build),
 			steps = steps,
 			items = itemNotes,
 			unresolved = unresolved,
