@@ -135,7 +135,7 @@
   .stages button.active { background: var(--deep); border-color: var(--accent); color: #eee7de; opacity: 1; }
   .stage-banner {
     display: flex; align-items: center; gap: 1rem; padding: 0.7rem 0.85rem; border-radius: 6px;
-    background: linear-gradient(90deg, rgba(94, 16, 108, 0.35), var(--panel)); border: 1px solid var(--red); font-size: 0.92rem;
+    background: linear-gradient(90deg, rgba(157, 80, 25, 0.35), var(--panel)); border: 1px solid var(--red); font-size: 0.92rem;
   }
   .stage-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
   .eyebrow { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); display: flex; gap: 0.5rem; align-items: center; }

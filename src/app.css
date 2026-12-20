@@ -8,13 +8,13 @@
   --accent: #ffa319;
   --good: #6ebc51;
   --bad: #f09190;
-  /* Palette extras: bright amber hover, rose and deep plum for depth. */
+  /* Palette extras: bright amber hover, rust orange and dark orange for depth. */
   --accent-hot: #ffd21c;
-  --red: #b1385c;
-  --deep: #5e106c;
+  --red: #c7723e;
+  --deep: #9d5019;
   --ink: #1c1b21;
-  /* Big selected or highlighted areas: the deep plum, see-through. */
-  --selected: rgba(94, 16, 108, 0.24);
+  /* Big selected or highlighted areas: the dark orange, see-through. */
+  --selected: rgba(157, 80, 25, 0.24);
   /* Cool complement for information. */
   --info: #7aa3e6;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -145,7 +145,7 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
-/* Big filled buttons use the deep plum; the bright colours are only their edge. */
+/* Big filled buttons use the dark orange; the bright colours are only their edge. */
 button.primary {
   background: var(--deep);
   border-color: var(--red);
@@ -153,7 +153,7 @@ button.primary {
   font-weight: 600;
 }
 button.primary:hover:not(:disabled) {
-  background: #872b59;
+  background: #ac4d00;
   border-color: var(--accent);
 }
 ::selection {
