@@ -31,6 +31,21 @@ pub struct GameDataStatus {
     pub game_dir: Option<String>,
     pub summary: Option<serde_json::Value>,
     pub imported_at: Option<u64>,
+    /// The game was patched since the import (its file index changed), so
+    /// the app imports again by itself.
+    pub stale: bool,
+}
+
+/// What changes when the game is patched: its file index's size and time.
+fn game_fingerprint(game_dir: &Path) -> Option<String> {
+    let meta = std::fs::metadata(game_dir.join("Bundles2").join("_.index.bin")).ok()?;
+    let secs = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    Some(format!("{}-{secs}", meta.len()))
 }
 
 fn read_info(dir: &Path) -> Option<serde_json::Value> {
@@ -45,8 +60,17 @@ pub fn status(app: &tauri::AppHandle, saved_game_dir: Option<String>) -> GameDat
         .or_else(|| {
             detect::find(app.path().home_dir().ok().as_deref()).map(|p| p.display().to_string())
         });
+    // Stale only when we know both: the import's fingerprint (imports made by
+    // older versions have none) and the same game folder's current one.
+    let stale = info.as_ref().is_some_and(|i| {
+        let (Some(was), Some(dir)) = (i["game_fingerprint"].as_str(), i["game_dir"].as_str()) else {
+            return false;
+        };
+        game_fingerprint(Path::new(dir)).is_some_and(|now| now != was)
+    });
     GameDataStatus {
         imported: info.is_some(),
+        stale,
         game_dir,
         summary: info.as_ref().map(|i| i["summary"].clone()),
         imported_at: info.as_ref().and_then(|i| i["imported_at"].as_u64()),
@@ -129,6 +153,7 @@ pub fn import_to(
             .unwrap_or(0);
         info["imported_at"] = serde_json::json!(now);
         info["game_dir"] = serde_json::json!(game_dir.display().to_string());
+        info["game_fingerprint"] = serde_json::json!(game_fingerprint(&game_dir));
         let _ = std::fs::write(out.join("info.json"), info.to_string());
     }
     Ok(summary)
@@ -295,6 +320,18 @@ fn percent_decode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::percent_decode;
+
+    #[test]
+    fn fingerprint_changes_when_the_game_is_patched() {
+        let g = std::env::temp_dir().join(format!("ea-fp-{}", std::process::id()));
+        std::fs::create_dir_all(g.join("Bundles2")).unwrap();
+        assert_eq!(super::game_fingerprint(&g), None);
+        std::fs::write(g.join("Bundles2").join("_.index.bin"), b"old").unwrap();
+        let before = super::game_fingerprint(&g).unwrap();
+        std::fs::write(g.join("Bundles2").join("_.index.bin"), b"patched").unwrap();
+        assert_ne!(super::game_fingerprint(&g).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&g);
+    }
 
     #[test]
     fn identifier_matches_the_config() {

@@ -1,5 +1,20 @@
 ; Installer hooks (bundle.windows.nsis.installerHooks in tauri.release.conf.json).
 
+; No questions: the installer always runs as if started with /P (passive). It
+; skips the welcome, licence, folder and Start menu pages and shows only its
+; progress bar: installs for the current user into the default folder, adds
+; Start menu and desktop shortcuts, replaces an older version by itself, then
+; starts the app. Tauri's template reads /P in .onInit; this sets the same flag
+; in .onGUIInit, which runs after it and before the first page. The define has
+; to come before the first page (here, at the top); the function uses the
+; template's $PassiveMode, so it's declared later, where the pages are.
+!define MUI_CUSTOMFUNCTION_GUIINIT ExileAtlasNoQuestions
+!macro NSIS_HOOK_PREFINISHPAGE
+  Function ExileAtlasNoQuestions
+    StrCpy $PassiveMode 1
+  FunctionEnd
+!macroend
+
 ; Right after installing: find Path of Exile 2 and import item pictures, the
 ; Atlas tree and keyword tooltips from it (read-only), so they're ready on
 ; first start. Skipped when already imported (updates). Never fails the
@@ -40,5 +55,15 @@
     Delete "$SMPROGRAMS\PoE2 Build Planner.lnk"
     Delete "$DESKTOP\PoE2 Build Planner.lnk"
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PoE2 Build Planner"
+  ${EndIf}
+
+  ; Start the app (there's no finish page to offer it). Not for silent
+  ; installs, and not when the Update button runs this (/UPDATE) or asks for
+  ; a restart itself (/R): the template starts it then.
+  ${GetOptions} $CMDLINE "/R" $3
+  ${If} ${Errors}
+  ${AndIfNot} ${Silent}
+  ${AndIf} $UpdateMode <> 1
+    nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" ""
   ${EndIf}
 !macroend

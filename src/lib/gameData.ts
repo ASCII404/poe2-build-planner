@@ -21,6 +21,8 @@ export interface GameDataStatus {
   game_dir: string | null;
   summary: GameDataSummary | null;
   imported_at: number | null;
+  /** The game was patched since the import: the app imports again by itself. */
+  stale: boolean;
 }
 
 let base = "/";

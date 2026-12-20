@@ -25,7 +25,6 @@
     "fetch-tree-art": "node scripts/fetch-tree-art.mjs"
   },
   "dependencies": {
-    "@fontsource/cinzel": "^5.3.1",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "pixi.js": "^8.23.0"

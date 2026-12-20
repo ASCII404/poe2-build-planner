@@ -539,7 +539,7 @@ async fn game_data_status(app: tauri::AppHandle) -> game_data::GameDataStatus {
     let saved = read_settings(&app)["game_install"].as_str().map(String::from);
     tauri::async_runtime::spawn_blocking(move || game_data::status(&app, saved))
         .await
-        .unwrap_or(game_data::GameDataStatus { imported: false, game_dir: None, summary: None, imported_at: None })
+        .unwrap_or(game_data::GameDataStatus { imported: false, game_dir: None, summary: None, imported_at: None, stale: false })
 }
 
 /// Reads item pictures, the Atlas tree and keyword texts from the player's

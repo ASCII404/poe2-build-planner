@@ -2,7 +2,9 @@
   // Item and support gem pictures, the Atlas tree and keyword explanations
   // come from the player's own Path of Exile 2 install: the downloads can't
   // include the game's files. This asks once, imports on request (read-only)
-  // and reloads the app to use the new files.
+  // and reloads the app to use the new files. When the game is found, none of
+  // this needs a click: the first start imports by itself, and so does the
+  // first start after a game patch. Only a game that can't be found asks.
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -24,9 +26,17 @@
   let fraction = $state(0);
   let error = $state<string | null>(null);
   let done = $state<GameDataSummary | null>(null);
+  /** Re-importing after a game patch: the app is in use, so don't reload by itself. */
+  let refresh = $state(false);
 
   onMount(async () => {
     if (!status) return; // not in the app
+    if (status.imported && status.stale && status.game_dir) {
+      refresh = true;
+      open = true;
+      run(status.game_dir);
+      return;
+    }
     if (status.imported || localStorage.getItem(DISMISSED) || (await hasBundledGameData())) return;
     open = true;
     // First start with the game found (portable copies, Linux; the Windows
@@ -46,7 +56,7 @@
     try {
       done = await importGameData(dir);
       status = await refreshGameDataStatus();
-      setTimeout(() => location.reload(), 1500);
+      if (!refresh) setTimeout(() => location.reload(), 1500);
     } catch (e) {
       error = String(e);
     } finally {
@@ -74,7 +84,19 @@
 
 {#if open}
   <div class="banner gamedata">
-    {#if running}
+    {#if running && refresh}
+      <div>
+        Path of Exile 2 was updated: getting its new item pictures, Atlas tree and keyword tooltips (read-only)… {step}
+        <span class="muted">({Math.round(fraction * 100)}%)</span>
+      </div>
+      <progress max="1" value={fraction}></progress>
+    {:else if done && refresh}
+      <span>
+        Updated for the new game patch. It's used from the next start,
+        <button class="link" onclick={() => location.reload()}>or reload now</button>.
+        <button class="link" onclick={() => (open = false)}>Close</button>
+      </span>
+    {:else if running}
       <div>
         Getting item pictures, the inventory panel, the Atlas tree and keyword tooltips from your Path of Exile 2 install (read-only, nothing in the game changes):
         {step}… <span class="muted">({Math.round(fraction * 100)}%)</span>

@@ -50,7 +50,7 @@ Get the latest version from **[Releases](https://github.com/ASCII404/poe2-build-
 
 Exile Atlas was called **PoE2 Build Planner** up to v0.1.2 (those downloads keep the old file names). Updating from it keeps your builds and settings: the Windows installer removes the old copy's shortcuts and Apps & features entry, and the portable download still contains `PoE2 Build Planner.exe` (the same app) so the old Update button can install it.
 
-Everything is included: the app, the engine and Path of Building 2. Nothing else to install on Windows 10/11 (they already have WebView2). The `.deb` and the tarball use your system's WebKitGTK 4.1 (`sudo apt install libwebkit2gtk-4.1-0`); the AppImage brings what it needs.
+Everything is included: the app, the engine and Path of Building 2. The Windows installer asks nothing: it installs, finds Path of Exile 2, reads the item pictures, Atlas tree and keyword tooltips from your own game files (read-only), and starts the app. After a game patch the app reads them again by itself. Only if the game can't be found does it ask for the folder. Nothing else to install on Windows 10/11 (they already have WebView2). The `.deb` and the tarball use your system's WebKitGTK 4.1 (`sudo apt install libwebkit2gtk-4.1-0`); the AppImage brings what it needs.
 
 Notes for this first version:
 
