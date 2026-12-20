@@ -117,7 +117,7 @@
   });
 
   $effect(() => {
-    if (!fileName) fileName = `${buildName.trim() || "My build"} - Build Planner`;
+    if (!fileName) fileName = "custom_filter";
   });
 
   const baseFile = $derived(folder?.files.find((f) => f.name === baseName));

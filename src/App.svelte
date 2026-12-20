@@ -52,6 +52,8 @@
   import AtlasPanel from "./components/AtlasPanel.svelte";
   import ItemFilterPanel from "./components/ItemFilterPanel.svelte";
   import ItemCheckBanner from "./components/ItemCheckBanner.svelte";
+  import DevNote from "./components/DevNote.svelte";
+  import { DEV_BUILD, devInfo } from "./lib/flavour.svelte";
 
   let status = $state<EngineStatus>({ state: "starting" });
   // Stable and Beta Path of Building 2: the engine buttons in the header.
@@ -574,6 +576,16 @@
       <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Check for update"}</button>
     </div>
     <div class="engine-box">
+    {#if DEV_BUILD}
+      <button
+        class="dev-badge"
+        class:off={!devInfo.show}
+        onclick={() => devInfo.toggle()}
+        title={devInfo.show
+          ? "Dev build: developer notes are shown. Click to see the app as players do."
+          : "Dev build, previewing what players see. Click to show developer notes again."}
+      >{devInfo.show ? "DEV" : "DEV (player view)"}</button>
+    {/if}
     {#if channels.length > 1}
       <div class="engine-switch" role="group" aria-label="Path of Building 2 engine">
         {#each channels as ch (ch.id)}
@@ -581,7 +593,7 @@
             class:active={ch.active}
             disabled={!ch.available || busy || switching || status.state === "starting"}
             onclick={() => switchEngine(ch)}
-            title={`${ch.label}: Path of Building 2 ${ch.version}${ch.tag ? ` (${ch.tag})` : ""}. ${ch.note}${ch.available ? (ch.active ? " In use now." : " Click to switch; your build comes along.") : " Not downloaded: run npm run fetch-pob2."}`}
+            title={`${ch.label}: Path of Building 2 ${ch.version}${devInfo.show && ch.tag ? ` (${ch.tag})` : ""}. ${ch.note}${ch.available ? (ch.active ? " In use now." : " Click to switch; your build comes along.") : devInfo.show ? " Not downloaded: run npm run fetch-pob2." : " Not included in this copy of the app."}`}
           >{ch.label} engine</button>
         {/each}
       </div>
@@ -667,7 +679,7 @@
         <button class:active={tab === "config"} onclick={() => go("config")}>Configuration</button>
         <button class:active={tab === "atlas"} onclick={() => go("atlas")}>Atlas tree</button>
         <button class:active={tab === "overview"} onclick={() => go("overview")}>Build overview</button>
-        {#if plan}<button class:active={tab === "guide"} onclick={() => go("guide")}>Guide</button>{/if}
+        <button class:active={tab === "guide"} onclick={() => go("guide")}>Guide</button>
         <button class:active={tab === "filter"} onclick={() => go("filter")}>Loot filter</button>
         {#if result}<span class="summary">{describeBuild(result.build)}</span>{/if}
       </nav>
@@ -807,11 +819,23 @@
         </div>
       {/if}
 
-      {#if plan}
-        <div class="panel" class:hidden={tab !== "guide"}>
+      <div class="panel" class:hidden={tab !== "guide"}>
+        {#if plan}
           <PlanPanel {plan} {busy} onStage={planStage} onSteps={planSteps} />
-        </div>
-      {/if}
+        {:else}
+          <div class="no-guide">
+            <h2>No guide loaded</h2>
+            <p>
+              A guide is a build saved as a <b>.build</b> file, from the game's Build Planner or a build site. It brings level stages
+              for your skills and gear, and the passives in the order to take them.
+            </p>
+            <div class="no-guide-actions">
+              <button class="primary" onclick={() => fileInput?.click()} disabled={status.state !== "ready" || busy}>Load a guide…</button>
+              <button onclick={() => (importOpen = true)} disabled={status.state !== "ready"}>Paste a .build file's text</button>
+            </div>
+          </div>
+        {/if}
+      </div>
       </div>
     </section>
 
@@ -821,6 +845,9 @@
   <footer>
     This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
     Calculations by Path of Building Community (PoE2), MIT licence.
+    <DevNote>
+      Dev build · engine {status.state === "ready" ? `PoB2 ${status.pob_version}${status.channel ? ` ${status.channel}` : ""}` : status.state}{channels.find((c) => c.active)?.tag ? ` @ ${channels.find((c) => c.active)?.tag}` : ""}{gameVersion ? ` · game ${gameVersion}` : ""} · tab {tab}
+    </DevNote>
   </footer>
 </div>
 
@@ -909,6 +936,16 @@
   .stage-pick button { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
   .stage-pick select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.4rem; font: inherit; }
   .engine-box { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
+  .no-guide { max-width: 34rem; margin: 3rem auto; padding: 0 1.5rem; text-align: center; }
+  .no-guide h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
+  .no-guide p { color: var(--muted); line-height: 1.5; }
+  .no-guide-actions { display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem; }
+  footer :global(.dev-note) { margin-left: 0.5rem; }
+  .dev-badge {
+    padding: 0.1rem 0.5rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
+    color: #b9a3e3; border: 1px dashed #5b4a7a; background: rgba(91, 74, 122, 0.18);
+  }
+  .dev-badge.off { color: var(--muted); border-color: var(--line); background: transparent; font-weight: 500; }
   .engine-switch { display: flex; }
   .engine-switch button { padding: 0.35rem 0.75rem; font-size: 0.85rem; border-radius: 0; }
   .engine-switch button:first-child { border-radius: 6px 0 0 6px; }

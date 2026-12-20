@@ -157,6 +157,14 @@ The app ships two PoB2s and has **Stable** and **Beta** buttons in the header to
 
 Change a channel's `tag`, `commit` and `version` (what PoB reports in its manifest) in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine` (and `POB2_CHANNEL=stable npm run test:engine` for Stable). Stable only ever moves to a newer Path of Building 2 release: it runs PoB2 exactly as its community built it, with none of our own rules. Beta is a newer PoB2 dev commit plus our own calculations (`engine/lua/ext_rules_*.lua`). If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
 
+### Dev build and user build
+
+The app comes in two flavours from the same code. The **user build** is what players download: it shows only what a player needs. The **dev build** also shows developer notes: which engine and commit ran, which lines the planner's own rules count ("counted by planner"), source-checkout commands, and anything else wrapped in `<DevNote>` or gated on `devInfo.show` (`src/lib/flavour.svelte.ts`). New notes meant for developers, including ones an AI assistant adds while working on the app, go behind that gate so players never see them.
+
+- `npm run dev` is always the dev build. A **DEV** button in the header switches the notes off to preview what players see, and back on.
+- `npm run build:ui` / `npx tauri build --config src-tauri/tauri.release.conf.json` make the user build; `npm run build:ui:dev` / `npm run build:dev` make the dev build (Vite mode `devbuild`, `src-tauri/tauri.devbuild.conf.json`).
+- The Release workflow builds the user build by default. A tag containing `-dev` (`v0.2.0-dev.1`), or flavour **dev** when run by hand, makes the dev build and publishes it as a pre-release, so the app's Update button never offers it to players.
+
 ### Making a release
 
 **Update signing (once).** The app's **Update** button only installs downloads signed with the project's key. Make the key on your PC and keep the `.key` file safe (losing it means users must download the next version by hand):

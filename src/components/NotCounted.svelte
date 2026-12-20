@@ -3,6 +3,8 @@
   //  - "unsupported": Path of Building's calculations leave it out
   //  - "extension": the planner's own rules count it (engine/lua/pob_extensions.lua)
   //  - "info": it changes nothing that is calculated
+  import { devInfo } from "../lib/flavour.svelte";
+
   let { kind = "unsupported" }: { kind?: "unsupported" | "extension" | "info" } = $props();
 
   const LABELS = {
@@ -22,7 +24,9 @@
   const label = $derived(LABELS[kind]);
 </script>
 
-<span class="nc {kind}" title={label.title}>{label.text}</span>
+<!-- "counted by planner" is a developer note (which of our own rules ran): players
+     just see the line counted, like any other. -->
+{#if kind !== "extension" || devInfo.show}<span class="nc {kind}" title={label.title}>{label.text}</span>{/if}
 
 <style>
   .nc {
