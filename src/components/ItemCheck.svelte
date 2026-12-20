@@ -88,7 +88,7 @@
   :global(html), :global(body) { background: transparent; }
   .check { display: flex; flex-direction: column; height: 100vh; background: var(--bg); border: 1px solid var(--accent); box-sizing: border-box; color: var(--text); font-size: 13px; }
   header { display: flex; align-items: center; padding: 0.3rem 0.4rem 0.3rem 0.7rem; background: var(--panel-2); border-bottom: 1px solid var(--line); cursor: move; user-select: none; }
-  .title { flex: 1; color: var(--accent); font-weight: 600; letter-spacing: 0.04em; }
+  .title { flex: 1; color: var(--text); font-weight: 600; letter-spacing: 0.04em; }
   .close { padding: 0 0.5rem; font-size: 1.1rem; line-height: 1.3; }
   .body { flex: 1; overflow: auto; padding: 0.6rem 0.7rem; }
   .name { font-size: 1.05rem; font-weight: 700; }

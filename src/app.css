@@ -1,22 +1,24 @@
 :root {
-  --bg: #141317;
-  --panel: #1c1b21;
-  --panel-2: #26242d;
-  --line: #3a3742;
-  --text: #eee7de;
-  --muted: #a7a4ad;
-  --accent: #ffa319;
-  --good: #6ebc51;
-  --bad: #f09190;
-  /* Palette extras: bright amber hover, red and dark red for depth. */
-  --accent-hot: #ffd21c;
-  --red: #c3110c;
-  --deep: #740a03;
-  --ink: #1c1b21;
+  --bg: #111012;
+  --panel: #19181a;
+  --panel-2: #222023;
+  --line: #343135;
+  --text: #eae6e3;
+  --muted: #99938f;
+  --accent: #e25a4a;
+  --good: #7db87a;
+  --bad: #f07a6a;
+  /* One red family: --accent marks small things (selection, key numbers),
+     --deep fills big ones (primary buttons, selected rows), --red edges them.
+     Everything else is warm charcoal. Game colours (rarity, mods) stay. */
+  --accent-hot: #f07a6a;
+  --red: #a8241a;
+  --deep: #7a140c;
+  --ink: #19181a;
   /* Big selected or highlighted areas: the dark red, see-through. */
-  --selected: rgba(116, 10, 3, 0.24);
-  /* Cool complement for information. */
-  --info: #7aa3e6;
+  --selected: rgba(122, 20, 12, 0.24);
+  /* Light neutral used for passive path previews. */
+  --info: #c9c2bc;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 15px;
   color: var(--text);
@@ -59,7 +61,7 @@ header {
   gap: 1rem;
   padding: 0.9rem 1.5rem;
   border-bottom: 1px solid var(--deep);
-  background: linear-gradient(180deg, #2a2830 0%, var(--panel) 100%);
+  background: linear-gradient(180deg, #1f1d20 0%, var(--panel) 100%);
 }
 
 h1 {
@@ -67,7 +69,7 @@ h1 {
   font-size: 1.15rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: var(--accent);
+  color: var(--text);
 }
 
 .engine {
@@ -149,11 +151,11 @@ button:disabled {
 button.primary {
   background: var(--deep);
   border-color: var(--red);
-  color: #eee7de;
+  color: #eae6e3;
   font-weight: 600;
 }
 button.primary:hover:not(:disabled) {
-  background: #8f0d04;
+  background: #8e1a10;
   border-color: var(--accent);
 }
 ::selection {

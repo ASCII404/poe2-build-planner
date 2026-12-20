@@ -125,20 +125,20 @@
   .plan { flex: 1; overflow: auto; padding: 1.3rem 1.3rem 1.5rem; display: flex; flex-direction: column; gap: 0.9rem; }
   .head { display: flex; align-items: flex-start; gap: 1rem; }
   .title { flex: 1; min-width: 0; }
-  h2 { margin: 0; font-size: 1.35rem; font-weight: 600; color: var(--accent); }
+  h2 { margin: 0; font-size: 1.35rem; font-weight: 600; color: var(--text); }
   .sub { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.88rem; }
   .link { word-break: break-all; }
   .loaded { flex: none; padding: 0.4rem 0.8rem; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); font-weight: 600; font-size: 0.9rem; }
   .warn { color: var(--bad); font-size: 0.85rem; }
   .stages { display: flex; gap: 0.45rem; flex-wrap: wrap; }
   .stages button { font-weight: 600; font-size: 0.9rem; padding: 0.4rem 0.7rem; }
-  .stages button.active { background: var(--deep); border-color: var(--accent); color: #eee7de; opacity: 1; }
+  .stages button.active { background: var(--deep); border-color: var(--accent); color: #eae6e3; opacity: 1; }
   .stage-banner {
     display: flex; align-items: center; gap: 1rem; padding: 0.7rem 0.85rem; border-radius: 6px;
-    background: linear-gradient(90deg, rgba(116, 10, 3, 0.35), var(--panel)); border: 1px solid var(--red); font-size: 0.92rem;
+    background: linear-gradient(90deg, rgba(122, 20, 12, 0.35), var(--panel)); border: 1px solid var(--red); font-size: 0.92rem;
   }
   .stage-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
-  .eyebrow { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); display: flex; gap: 0.5rem; align-items: center; }
+  .eyebrow { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); display: flex; gap: 0.5rem; align-items: center; }
   .eyebrow.muted { color: var(--muted); }
   .stage-side { display: flex; align-items: center; gap: 0.6rem; flex: none; }
   .count { color: var(--accent); font-weight: 600; font-size: 0.82rem; }

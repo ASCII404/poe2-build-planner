@@ -857,7 +857,7 @@
   .import-hint { color: var(--muted); font-size: 0.78rem; margin: 0.3rem 0; }
   .tabs { display: flex; gap: 0.25rem; padding: 0.5rem 1rem 0; border-bottom: 1px solid var(--line); align-items: flex-end; }
   .tabs button { border-radius: 6px 6px 0 0; border-bottom: none; background: transparent; color: var(--muted); }
-  .tabs button.active { background: linear-gradient(180deg, rgba(116, 10, 3, 0.45), var(--panel)); color: var(--text); border-color: var(--line); box-shadow: inset 0 2px 0 var(--accent); }
+  .tabs button.active { background: linear-gradient(180deg, rgba(122, 20, 12, 0.45), var(--panel)); color: var(--text); border-color: var(--line); box-shadow: inset 0 2px 0 var(--accent); }
   .summary { margin-left: auto; color: var(--muted); font-size: 0.85rem; padding-bottom: 0.4rem; }
   .panels { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
   .tabs.covered button.active { background: transparent; color: var(--muted); border-color: var(--line); }
@@ -870,7 +870,7 @@
   }
   .tree-tools > * { pointer-events: auto; }
   .tree-tools .spacer { pointer-events: none; }
-  .tree-tools .muted { background: rgba(20, 19, 23, 0.8); padding: 0.15rem 0.45rem; border-radius: 4px; }
+  .tree-tools .muted { background: rgba(17, 16, 18, 0.8); padding: 0.15rem 0.45rem; border-radius: 4px; }
   .tree-tools input { width: 260px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font: inherit; }
   .tree-tools button.active { border-color: var(--accent); color: var(--accent); }
   .engine-box { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
@@ -888,9 +888,9 @@
   .pad { padding: 1rem; }
   .tooltip {
     position: fixed; z-index: 10; width: 320px; pointer-events: none;
-    background: rgba(20, 19, 23, 0.96); border: 1px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.75rem; font-size: 0.82rem;
+    background: rgba(17, 16, 18, 0.96); border: 1px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.75rem; font-size: 0.82rem;
   }
-  .tt-name { font-weight: 600; color: var(--accent); }
+  .tt-name { font-weight: 600; color: var(--text); }
   .tt-type { color: var(--muted); font-size: 0.75rem; margin-bottom: 0.3rem; }
   .tt-stat { color: #9db0d8; }
   .tt-uncounted { opacity: 0.75; }

@@ -113,7 +113,7 @@
   }
   header { display: flex; align-items: center; padding: 0.8rem 1rem 0.4rem; }
   .title { font-weight: 600; font-size: 1.05rem; flex: 1; }
-  .slot { color: var(--accent); font-weight: 500; margin-left: 0.4rem; }
+  .slot { color: var(--muted); font-weight: 500; margin-left: 0.4rem; }
   .close { background: none; border: 0; color: var(--muted); font-size: 1rem; cursor: pointer; }
   .controls { display: flex; gap: 0.6rem; padding: 0.3rem 1rem; }
   .controls input {

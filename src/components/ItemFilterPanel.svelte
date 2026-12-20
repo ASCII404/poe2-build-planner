@@ -455,8 +455,8 @@
   .col { display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem 0.85rem; }
   .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.5rem; }
-  h3 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--accent); text-transform: none; letter-spacing: 0; }
-  .eyebrow { color: var(--accent); }
+  h3 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--text); text-transform: none; letter-spacing: 0; }
+  .eyebrow { color: var(--muted); }
   .row { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.5rem; flex-wrap: wrap; }
   .muted { color: var(--muted); }
   .small { font-size: 0.8rem; margin: 0.3rem 0; }
@@ -498,9 +498,9 @@
     display: inline-block; border: 2px solid; padding: 0.1rem 0.5rem; font-family: "Fontin SmallCaps", Georgia, serif; font-weight: 600; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; max-width: 100%; box-sizing: border-box; text-align: center;
   }
-  .stage { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 1.1rem 0.8rem 0.8rem; background: #0d0d10; border: 1px solid var(--line); border-radius: 6px; }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 1.1rem 0.8rem 0.8rem; background: #0b0a0c; border: 1px solid var(--line); border-radius: 6px; }
   .stage .small { margin: 0; }
-  .ground { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.6rem; margin-top: 0.5rem; background: #0d0d10; border-radius: 6px; }
+  .ground { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.6rem; margin-top: 0.5rem; background: #0b0a0c; border-radius: 6px; }
   .ground .label-preview { font-size: 11px !important; }
   .editor { margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px solid var(--line); }
   .editor h3 { margin-bottom: 0.4rem; }
