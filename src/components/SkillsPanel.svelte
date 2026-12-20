@@ -143,12 +143,19 @@
 
     {#each editable as g, i (i)}
       {@const first = g.gems[0]}
-      <button class="group-row" class:selected={i === selIndex} class:off={!g.enabled} onclick={() => { sel = i; selGem = 0; }}>
-        <GemIcon icon={first?.icon ?? iconOf.get(first?.name ?? '')} name={first?.name} color={first?.color ?? colorOf.get(first?.name ?? '')} size={30} />
-        <span class="gname">{title(g)}</span>
-        <span class="links" title="Support gems">{#each { length: supportCount(g) } as _}<i></i>{/each}</span>
-        {#if isMain(g)}<span class="star" title="Main skill: the stats show its damage">★</span>{/if}
-      </button>
+      <div class="group-row" class:selected={i === selIndex} class:off={!g.enabled}>
+        <button class="row-pick" onclick={() => { sel = i; selGem = 0; }}>
+          <GemIcon icon={first?.icon ?? iconOf.get(first?.name ?? '')} name={first?.name} color={first?.color ?? colorOf.get(first?.name ?? '')} size={30} />
+          <span class="gname">{title(g)}</span>
+          <span class="links" title="Support gems">{#each { length: supportCount(g) } as _}<i></i>{/each}</span>
+        </button>
+        <button
+          class="star-btn"
+          class:on={isMain(g)}
+          title={isMain(g) ? "Main skill: the stats show its damage" : "Make this the main skill"}
+          onclick={() => { if (!isMain(g)) commit(clone(), pobIndex(g)); }}
+          disabled={busy}>★</button>
+      </div>
     {/each}
 
     {#if granted.length}
@@ -272,12 +279,16 @@
   .group-row.selected { background: var(--selected); border-color: var(--accent); }
   .group-row.off { opacity: 0.5; }
   .group-row.granted { cursor: default; }
+  .row-pick {
+    display: flex; align-items: center; gap: 0.55rem; flex: 1; min-width: 0; text-align: left;
+    background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer;
+  }
   .gname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .links { display: flex; gap: 2px; }
   .links i { width: 5px; height: 5px; border-radius: 50%; background: #8fb3d9; display: block; }
-  .star { color: var(--accent); }
   .count { display: flex; align-items: center; gap: 0.3rem; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 0.82rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
   .star-btn { background: none; border: 0; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 0 0.2rem; }
+  .star-btn:hover:not(:disabled) { color: var(--accent); }
   .star-btn.on { color: var(--accent); }
 
   .detail { padding: 1.1rem 1.4rem; overflow: auto; }
