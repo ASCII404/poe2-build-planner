@@ -12,6 +12,8 @@
     "dev": "npm run build:engine && tauri dev",
     "dev:ui": "vite",
     "build:ui": "vite build",
+    "build:ui:dev": "vite build --mode devbuild",
+    "build:dev": "tauri build --config src-tauri/tauri.release.conf.json --config src-tauri/tauri.devbuild.conf.json",
     "tauri": "tauri",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "npm run test:engine && npm run test:ui",

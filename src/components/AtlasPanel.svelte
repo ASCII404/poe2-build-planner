@@ -9,6 +9,7 @@
   import { prepareTree, searchNodes, type PreparedTree } from "../lib/tree";
   import { atlasSheets, TreeArt, atlasFrameName, atlasIconNames } from "../lib/treeArt";
   import TreeView from "./TreeView.svelte";
+  import DevNote from "./DevNote.svelte";
 
   const STORAGE_KEY = ATLAS_STORAGE_KEY;
   // Points the core Atlas tree needs to be filled in 1.0 (patch notes).
@@ -135,10 +136,10 @@
       <h2>Atlas tree</h2>
       <p>GGG doesn't publish the PoE2 Atlas tree, so it's read from your own game install.</p>
       <p>Press <b>Game data</b> at the top and import from your Path of Exile 2 folder. The app only reads the game's files.</p>
-      <p class="muted">
+      <DevNote block>
         From a source checkout you can also run <code>npm run extract-atlas -- "&lt;your Path of Exile 2 folder&gt;"</code>, then
         <code>python3 scripts/convert-atlas.py atlas-export</code>.
-      </p>
+      </DevNote>
     </div>
   {:else if tree && data}
     <div class="tools">

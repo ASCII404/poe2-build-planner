@@ -85,7 +85,7 @@
 
 <style>
   .config { padding: 1rem 1.2rem; overflow: auto; height: 100%; }
-  section { max-width: 60rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.9rem 1rem; }
+  section { max-width: 60rem; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.9rem 1rem; }
   header { display: flex; align-items: center; }
   h3 { margin: 0; font-size: 1rem; text-transform: none; letter-spacing: 0; }
   .spacer { flex: 1; }
