@@ -152,7 +152,14 @@ jobs:
             # files were built from, then replace the files and notes.
             gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release upload "$TAG" dist-release/* --clobber
-            gh release edit "$TAG" --notes-file "$notes"
+            # Remove files the rebuild no longer makes (e.g. old file names),
+            # so the Update button can't pick a stale download.
+            for old in $(gh release view "$TAG" --json assets --jq '.assets[].name'); do
+              [ -e "dist-release/$old" ] || gh release delete-asset "$TAG" "$old" --yes
+            done
+            title="Exile Atlas ${TAG}"
+            [ "$FLAVOUR" = dev ] && title="$title (dev build)"
+            gh release edit "$TAG" --title "$title" --notes-file "$notes"
           else
             if [ "$FLAVOUR" = dev ]; then
               gh release create "$TAG" dist-release/* --target "$GITHUB_SHA" --title "Exile Atlas ${TAG} (dev build)" --notes-file "$notes" --prerelease
