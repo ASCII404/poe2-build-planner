@@ -92,6 +92,9 @@ jobs:
           # Compiled into the app: updates must be signed with the matching
           # private key (repository secrets, see README "Making a release").
           POE2BP_UPDATER_PUBKEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
+          # Build number: a version republished with fixes is still offered
+          # as an update to copies of the same version with an older build.
+          POE2BP_BUILD: ${{ github.run_number }}
         shell: bash
         run: |
           if [ "$FLAVOUR" = dev ]; then
@@ -138,6 +141,8 @@ jobs:
           path: dist-release
           merge-multiple: true
       - name: Update manifest for the app's Update button
+        env:
+          POE2BP_BUILD: ${{ github.run_number }}
         run: node scripts/updater-manifest.mjs dist-release "$TAG" "${{ github.repository }}"
       - name: Checksums
         run: cd dist-release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt

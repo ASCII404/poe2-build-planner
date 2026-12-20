@@ -33,6 +33,9 @@ if (!Object.keys(platforms).length) {
 const notesFile = join("docs", "release-notes", `${tag}.md`);
 const manifest = {
   version: tag.replace(/^v/, ""),
+  // Build number (release workflow run): the app also offers a republished
+  // patch of the version it has when this is higher than its own.
+  build: Number(process.env.POE2BP_BUILD || 0),
   notes: existsSync(notesFile) ? readFileSync(notesFile, "utf8") : "",
   pub_date: new Date().toISOString(),
   platforms,
