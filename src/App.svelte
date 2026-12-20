@@ -278,6 +278,15 @@
     attrMenu = { ...attrMenu, x: p.x + attrMenu.dx, y: p.y + attrMenu.dy, hidden: !p.inView };
   }
 
+  // A press anywhere outside the attribute menu closes it. On the tree that
+  // press only closes the menu: it doesn't also take a passive.
+  let attrMenuEl = $state<HTMLDivElement>();
+  function closeAttrMenuOutside(e: PointerEvent) {
+    if (!attrMenu || !(e.target instanceof Node) || attrMenuEl?.contains(e.target)) return;
+    attrMenu = null;
+    if (e.target instanceof Element && e.target.closest(".tree-host")) e.stopPropagation();
+  }
+
   function resetTree() {
     if (busy) return;
     const used = ed?.tree.points.used ?? 0;
@@ -912,16 +921,15 @@
 {/if}
 
 {#if attrMenu && !attrMenu.hidden && tab === "tree" && !showAscendancy}
-  <div class="attr-menu" style="left: {attrMenu.x}px; top: {attrMenu.y}px">
+  <div class="attr-menu" bind:this={attrMenuEl} style="left: {attrMenu.x}px; top: {attrMenu.y}px">
     {#each attrMenu.node.options ?? [] as opt, i (i)}
       <button onclick={() => chooseAttribute(i + 1)}>{opt}</button>
     {/each}
-    <button onclick={() => (attrMenu = null)}>Cancel</button>
   </div>
 {/if}
 
 <FloatingTip />
-<svelte:window onscroll={hideTip} onwheel={hideTip} />
+<svelte:window onscroll={hideTip} onwheel={hideTip} onpointerdowncapture={closeAttrMenuOutside} onkeydown={(e) => e.key === "Escape" && (attrMenu = null)} />
 
 <style>
   .shell { height: 100vh; display: flex; flex-direction: column; }
