@@ -331,7 +331,7 @@
   .val { width: 4.6rem; text-align: center; }
   .chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.4rem; }
   .chip { font-size: 0.74rem; border: 1px solid var(--line); border-radius: 999px; padding: 0.05rem 0.5rem; color: var(--muted); }
-  .chip.good b { color: var(--good, #8fcf6a); }
+  .chip.good b { color: var(--good, #6ebc51); }
   .chip.bad b { color: var(--bad); }
   .add { width: 100%; color: var(--muted); }
   .card { border: 1px solid var(--line); border-radius: 7px; padding: 0.6rem 0.7rem; background: var(--bg); margin-bottom: 0.6rem; }
@@ -341,7 +341,7 @@
   ul { list-style: none; margin: 0.45rem 0 0; padding: 0; font-size: 0.84rem; color: #9db0d8; }
   li.implicit, li.rune, li.enchant { color: #b9a3e0; }
   .chg { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 0.12rem 0; }
-  .chg.good b { color: var(--good, #8fcf6a); }
+  .chg.good b { color: var(--good, #6ebc51); }
   .chg.bad b { color: var(--bad); }
   details { margin-top: 0.5rem; font-size: 0.8rem; color: var(--muted); }
   .pobline { font-size: 0.78rem; color: var(--muted); }

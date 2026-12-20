@@ -124,7 +124,7 @@
   .line.warning { color: var(--bad); }
   h4 { margin: 0 0 0.5rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
   .chg { display: flex; justify-content: space-between; font-size: 0.86rem; padding: 0.15rem 0; }
-  .chg.good b { color: var(--good, #8fcf6a); }
+  .chg.good b { color: var(--good, #6ebc51); }
   .chg.bad b { color: var(--bad); }
   .note { color: var(--muted); font-size: 0.83rem; }
   .err { color: var(--bad); }

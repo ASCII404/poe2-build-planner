@@ -68,18 +68,18 @@
   let failed = $state<string | null>(null);
 
   const COLORS = {
-    background: 0x100403,
-    edge: 0x4a1a12,
-    edgeAlloc: 0xf06a2a,
-    edgePath: 0x8fb8de,
-    node: 0x3a120c,
-    nodeRing: 0x8a5a4a,
-    notableRing: 0xa8684a,
-    keystoneRing: 0xd07a4a,
-    alloc: 0xe6501b,
-    path: 0x6fa8dc,
-    highlight: 0xe0508c,
-    start: 0x9a4a30,
+    background: 0x150a1a,
+    edge: 0x3d2157,
+    edgeAlloc: 0xffa319,
+    edgePath: 0x7aa3e6,
+    node: 0x301939,
+    nodeRing: 0x7679a0,
+    notableRing: 0x9db0cd,
+    keystoneRing: 0xf2cba7,
+    alloc: 0xffa319,
+    path: 0x7aa3e6,
+    highlight: 0xf09190,
+    start: 0x872b59,
   };
   const EDGE_WIDTH = 22;
 

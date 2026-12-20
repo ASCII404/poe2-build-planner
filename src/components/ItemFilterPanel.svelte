@@ -498,9 +498,9 @@
     display: inline-block; border: 2px solid; padding: 0.1rem 0.5rem; font-family: "Fontin SmallCaps", Georgia, serif; font-weight: 600; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; max-width: 100%; box-sizing: border-box; text-align: center;
   }
-  .stage { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 1.1rem 0.8rem 0.8rem; background: #0e0302; border: 1px solid var(--line); border-radius: 6px; }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 1.1rem 0.8rem 0.8rem; background: #120917; border: 1px solid var(--line); border-radius: 6px; }
   .stage .small { margin: 0; }
-  .ground { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.6rem; margin-top: 0.5rem; background: #0e0302; border-radius: 6px; }
+  .ground { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.6rem; margin-top: 0.5rem; background: #120917; border-radius: 6px; }
   .ground .label-preview { font-size: 11px !important; }
   .editor { margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px solid var(--line); }
   .editor h3 { margin-bottom: 0.4rem; }

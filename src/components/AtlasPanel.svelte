@@ -133,7 +133,7 @@
   }
   .tools > * { pointer-events: auto; }
   .tools .spacer { pointer-events: none; }
-  .tools .muted, .tools .points { background: rgba(22, 6, 4, 0.78); padding: 0.15rem 0.45rem; border-radius: 4px; }
+  .tools .muted, .tools .points { background: rgba(27, 14, 34, 0.8); padding: 0.15rem 0.45rem; border-radius: 4px; }
   .tools input { width: 280px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font: inherit; }
   .spacer { flex: 1; }
   .points { color: var(--muted); font-size: 0.85rem; }
@@ -147,7 +147,7 @@
   .placeholder code { color: var(--accent); }
   .tooltip {
     position: fixed; z-index: 10; width: 320px; pointer-events: none;
-    background: rgba(26, 7, 5, 0.96); border: 1px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.75rem; font-size: 0.82rem;
+    background: rgba(27, 14, 34, 0.96); border: 1px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.75rem; font-size: 0.82rem;
   }
   .tt-name { font-weight: 600; color: var(--accent); }
   .tt-type { color: var(--muted); font-size: 0.75rem; margin-bottom: 0.3rem; }

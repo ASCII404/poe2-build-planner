@@ -171,6 +171,6 @@
   .dhead { display: flex; align-items: center; gap: 0.6rem; }
   .dname { font-weight: 600; font-size: 0.95rem; }
   .dtags { color: var(--muted); font-size: 0.75rem; margin-top: 0.2rem; }
-  .detail p { color: #e6d2c8; line-height: 1.4; }
+  .detail p { color: #ffe7cf; line-height: 1.4; }
   .dmeta { color: var(--muted); font-size: 0.75rem; }
 </style>

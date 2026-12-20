@@ -1,22 +1,22 @@
 :root {
-  --bg: #1d0604;
-  --panel: #280905;
-  --panel-2: #3a0e08;
-  --line: #5c1a10;
-  --text: #f2e3da;
-  --muted: #b8958a;
-  --accent: #e6501b;
-  --good: #8fcf6a;
-  --bad: #ff4d5e;
-  /* The palette's reds, for depth and hover states. */
-  --accent-hot: #ff6a2e;
-  --red: #c3110c;
-  --deep: #740a03;
-  --ink: #280905;
-  /* Big selected or highlighted areas: the deep red, see-through. */
-  --selected: rgba(116, 10, 3, 0.38);
-  /* Cool complements for information next to the warm reds. */
-  --info: #5fb8c9;
+  --bg: #1b0e22;
+  --panel: #301939;
+  --panel-2: #3d2157;
+  --line: #574473;
+  --text: #ffe7cf;
+  --muted: #9db0cd;
+  --accent: #ffa319;
+  --good: #6ebc51;
+  --bad: #f09190;
+  /* Palette extras: bright amber hover, rose and deep plum for depth. */
+  --accent-hot: #ffd21c;
+  --red: #b1385c;
+  --deep: #5e106c;
+  --ink: #301939;
+  /* Big selected or highlighted areas: the deep plum, see-through. */
+  --selected: rgba(94, 16, 108, 0.38);
+  /* Cool complement for information. */
+  --info: #7aa3e6;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 15px;
   color: var(--text);
@@ -59,7 +59,7 @@ header {
   gap: 1rem;
   padding: 0.9rem 1.5rem;
   border-bottom: 1px solid var(--deep);
-  background: linear-gradient(180deg, #5a0904 0%, var(--panel) 100%);
+  background: linear-gradient(180deg, #4a1a5e 0%, var(--panel) 100%);
 }
 
 h1 {
@@ -145,15 +145,15 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
-/* Big filled buttons use the deep red; the bright reds are only their edge. */
+/* Big filled buttons use the deep plum; the bright colours are only their edge. */
 button.primary {
   background: var(--deep);
   border-color: var(--red);
-  color: #fff1e8;
+  color: #ffe7cf;
   font-weight: 600;
 }
 button.primary:hover:not(:disabled) {
-  background: #8f0d04;
+  background: #872b59;
   border-color: var(--accent);
 }
 ::selection {

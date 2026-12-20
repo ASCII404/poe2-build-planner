@@ -13,7 +13,7 @@ const TAG_ALIASES: Record<string, string> = {
 
 /** CSS colour for a gem's attribute: strength red, dexterity green, intelligence blue. */
 export function gemColor(color?: number): string {
-  return color === 1 ? "#d95c4c" : color === 2 ? "#7fc95a" : color === 3 ? "#6c9cf0" : "#d6c0b6";
+  return color === 1 ? "#d95c4c" : color === 2 ? "#7fc95a" : color === 3 ? "#6c9cf0" : "#9db0cd";
 }
 
 /** Gem tags as a lower-case list, from PoB's "Fire, Spell, AoE" string. */
