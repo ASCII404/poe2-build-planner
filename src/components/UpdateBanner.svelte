@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
-  import type { UpdateInfo } from "../lib/updates";
+  import { skipKey, versionLabel, type UpdateInfo } from "../lib/updates";
 
 
   let { open = $bindable(false), info = $bindable(null) }: { open?: boolean; info?: UpdateInfo | null } = $props();
@@ -34,7 +34,7 @@
   onMount(async () => {
     if (!inApp) return;
     const found = await check();
-    if (found?.available && localStorage.getItem(SKIPPED) !== found.latest) open = true;
+    if (found?.available && localStorage.getItem(SKIPPED) !== skipKey(found)) open = true;
   });
 
   // Opening the panel by hand checks again.
@@ -64,7 +64,7 @@
   }
 
   function later() {
-    if (info?.latest) localStorage.setItem(SKIPPED, info.latest);
+    if (info?.latest) localStorage.setItem(SKIPPED, skipKey(info));
     open = false;
   }
 
@@ -84,7 +84,11 @@
       <div>Checking for updates…</div>
     {:else if info?.available}
       <div>
-        <b>Version {info.latest} is available</b> <span class="muted">(you have {info.current}).</span>
+        {#if info.patch}
+          <b>A patch for version {info.latest} is available</b> <span class="muted">(build {info.latest_build}; you have {versionLabel(info.current, info.build)}).</span>
+        {:else}
+          <b>Version {info.latest} is available</b> <span class="muted">(you have {versionLabel(info.current, info.build)}).</span>
+        {/if}
         {#if info.can_install}
           {info.kind === "portable" ? "The app replaces its own files in this folder and restarts; your builds and settings stay." : "It downloads, installs and restarts the app; your builds and settings stay."}
         {:else}
@@ -100,7 +104,7 @@
     {:else}
       <div>
         {#if error}<span class="err">{error}</span>
-        {:else if info}You have the newest version ({info.current}).{/if}
+        {:else if info}You have the newest version ({versionLabel(info.current, info.build)}).{/if}
       </div>
       <span class="banner-actions">
         <button onclick={check}>Check again</button>

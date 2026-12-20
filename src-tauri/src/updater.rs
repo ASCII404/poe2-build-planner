@@ -37,6 +37,55 @@ pub struct UpdateInfo {
     pub can_install: bool,
     pub page: String,
     pub notes: Option<String>,
+    /// This copy's build number (0 for local builds).
+    pub build: u64,
+    /// The latest release's build number, from its latest.json (0 if unknown).
+    pub latest_build: u64,
+    /// The update is a republished patch of the same version.
+    pub patch: bool,
+}
+
+/// Build number of this copy: the release workflow's run number, so a
+/// version republished with fixes (same number, later build) counts as an
+/// update too.
+pub fn own_build() -> u64 {
+    option_env!("POE2BP_BUILD")
+        .and_then(|b| b.trim().parse().ok())
+        .unwrap_or(0)
+}
+
+/// Whether a release (version + build) is an update for this copy.
+pub fn is_update(latest: &str, latest_build: u64, current: &str, build: u64) -> bool {
+    is_newer(latest, current)
+        || (parse_version(latest).is_some()
+            && parse_version(latest) == parse_version(current)
+            && latest_build > build)
+}
+
+/// The build number in a release's latest.json (0 when it has none).
+fn release_build(release: &serde_json::Value) -> u64 {
+    let Some(url) = release["assets"].as_array().and_then(|a| {
+        a.iter()
+            .find(|x| x["name"] == "latest.json")
+            .and_then(|x| x["browser_download_url"].as_str())
+    }) else {
+        return 0;
+    };
+    agent()
+        .get(url)
+        .header("User-Agent", USER_AGENT)
+        .call()
+        .ok()
+        .and_then(|mut r| {
+            r.body_mut()
+                .with_config()
+                .limit(1024 * 1024)
+                .read_to_string()
+                .ok()
+        })
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|j| j["build"].as_u64())
+        .unwrap_or(0)
 }
 
 #[derive(Clone, Serialize)]
@@ -138,7 +187,12 @@ pub fn check(app: &AppHandle) -> Result<UpdateInfo, String> {
     let latest = release["tag_name"]
         .as_str()
         .map(|t| t.trim_start_matches('v').to_string());
-    let available = latest.as_deref().is_some_and(|l| is_newer(l, &current));
+    let build = own_build();
+    let latest_build = release_build(&release);
+    let available = latest
+        .as_deref()
+        .is_some_and(|l| is_update(l, latest_build, &current, build));
+    let patch = available && latest.as_deref().is_some_and(|l| !is_newer(l, &current));
     let page = release["html_url"]
         .as_str()
         .map(String::from)
@@ -164,6 +218,9 @@ pub fn check(app: &AppHandle) -> Result<UpdateInfo, String> {
         can_install,
         page,
         notes: release["body"].as_str().map(String::from),
+        build,
+        latest_build,
+        patch,
     })
 }
 
@@ -196,9 +253,26 @@ pub async fn install(app: AppHandle) -> Result<(), String> {
 async fn install_with_tauri(app: &AppHandle, pubkey: &str) -> Result<(), String> {
     emit(app, "Checking…", None);
     let endpoint = format!("https://github.com/{REPO}/releases/latest/download/latest.json");
+    // Same version with a later build (a republished patch) counts too.
+    let latest_build = {
+        let release = tauri::async_runtime::spawn_blocking(latest_release)
+            .await
+            .map_err(|e| e.to_string())??;
+        tauri::async_runtime::spawn_blocking(move || release_build(&release))
+            .await
+            .map_err(|e| e.to_string())?
+    };
+    let build = own_build();
     let update = app
         .updater_builder()
         .pubkey(pubkey)
+        .version_comparator(move |current, remote| {
+            remote.version > current
+                || (remote.version.major == current.major
+                    && remote.version.minor == current.minor
+                    && remote.version.patch == current.patch
+                    && latest_build > build)
+        })
         .endpoints(vec![endpoint.parse().map_err(|e| format!("{e}"))?])
         .map_err(|e| e.to_string())?
         .build()
@@ -418,6 +492,15 @@ mod tests {
         assert!(!is_newer("v0.1.2", "0.1.2"));
         assert!(!is_newer("0.1.1", "0.1.2"));
         assert!(!is_newer("junk", "0.1.2"));
+    }
+
+    #[test]
+    fn patches_of_the_same_version_count() {
+        assert!(is_update("0.1.4", 12, "0.1.4", 11));
+        assert!(!is_update("0.1.4", 11, "0.1.4", 11));
+        assert!(!is_update("0.1.4", 0, "0.1.4", 11));
+        assert!(is_update("0.1.5", 0, "0.1.4", 11));
+        assert!(!is_update("0.1.3", 99, "0.1.4", 11));
     }
 
     #[test]
