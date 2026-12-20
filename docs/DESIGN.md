@@ -1,6 +1,6 @@
 # PoE2 Build Planner: current design, for Figma
 
-**2026-12-20: the app was rethemed to a plum and amber palette** (Master's 32-colour palette: `#301939` / `#3D2157` / `#574473` purples, `#FFA319` amber, `#5E106C` plum, `#B1385C` rose, `#FFE7CF` cream, `#9DB0CD` grey-blue). Section 1's core table has the new values; hard-coded tints elsewhere in this file still show the old gold/brown ones, which now map to their plum equivalents in the code.
+**2026-12-20: the app was rethemed to a plum and amber palette** (Master's 32-colour palette, then neutral grey surfaces `#141317` / `#1C1B21` / `#26242D` / `#3A3742`, `#FFA319` amber, `#5E106C` plum, `#B1385C` rose, `#FFE7CF` cream, `#9DB0CD` grey-blue). Section 1's core table has the new values; hard-coded tints elsewhere in this file still show the old gold/brown ones, which now map to their plum equivalents in the code.
 
 This file describes the desktop app's look as it is in the code today (main, commit `deb6248`), so it can be rebuilt in Figma and edited there. Every value comes from `src/app.css` and the `<style>` blocks in `src/App.svelte` and `src/components/*.svelte`.
 
@@ -16,17 +16,17 @@ Make these Figma colour variables (one "Dark" mode). The first nine are the app'
 
 | Token | Hex | Used for |
 |---|---|---|
-| `bg` | `#1B0E22` | Window background, inputs, text areas, cards inside panels |
-| `panel` | `#301939` | Header bar, side panels, cards, banners, modals |
-| `panel-2` | `#3D2157` | Buttons, stat tiles, hovered / selected list rows |
-| `line` | `#574473` | Every 1px border and divider |
-| `text` | `#FFE7CF` | Body text |
-| `muted` | `#9DB0CD` | Secondary text, labels, hints, inactive tabs |
+| `bg` | `#141317` | Window background, inputs, text areas, cards inside panels |
+| `panel` | `#1C1B21` | Header bar, side panels, cards, banners, modals |
+| `panel-2` | `#26242D` | Buttons, stat tiles, hovered / selected list rows |
+| `line` | `#3A3742` | Every 1px border and divider |
+| `text` | `#EEE7DE` | Body text |
+| `muted` | `#A7A4AD` | Secondary text, labels, hints, inactive tabs |
 | `accent` | `#FFA319` | Amber: title, primary button, active / selected borders, section headings, tooltips' border |
 | `good` | `#6EBC51` | Positive changes, "upgrade", engine ready dot |
 | `bad` | `#F09190` | Negative changes, errors, danger buttons, "downgrade" |
 
-Rule: **deep colours fill big areas, bright colours mark small details.** Extra colours: `deep` `#5E106C` (primary button fill, selected rows as `rgba(94,16,108,.38)`, active stage buttons), `red` (rose) `#B1385C` (primary button border, big box borders), `accent-hot` `#FFD21C`, `info` `#7AA3E6`. Primary button text `#FFE7CF`, hover fill `#872B59`. The header bar is a gradient `#4A1A5E` → `panel`, the active tab a plum gradient with a 2px `accent` top line.
+Rule: **deep colours fill big areas, bright colours mark small details.** Extra colours: `deep` `#5E106C` (primary button fill, selected rows as `rgba(94,16,108,.24)`, active stage buttons), `red` (rose) `#B1385C` (primary button border, big box borders), `accent-hot` `#FFD21C`, `info` `#7AA3E6`. Primary button text `#FFE7CF`, hover fill `#872B59`. The header bar is a gradient `#2A2830` → `panel`, the active tab a plum gradient with a 2px `accent` top line.
 
 ### Game text colours (item rarity and mods)
 
