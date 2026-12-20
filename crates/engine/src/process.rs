@@ -74,6 +74,8 @@ impl Engine {
             .arg(&paths.pob_dir)
             .arg("--lua-dir")
             .arg(&paths.lua_dir)
+            // Stable runs PoB2 as released; our own rules run on Beta only.
+            .env("POB_ENGINE_CHANNEL", paths.channel().id())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

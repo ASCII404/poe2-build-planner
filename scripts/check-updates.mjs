@@ -3,9 +3,9 @@
 //
 //   npm run check-updates
 //
-// 1. Path of Building 2 (the engine that does every calculation): compares
-//    the Stable and Beta pins in engine/pob2.json with PoB2's newest release
-//    tag and its dev branch (git ls-remote, GitHub only).
+// 1. Path of Building 2: compares the Stable pin (PoB2 as released, nothing
+//    of ours) with PoB2's newest release tag, and the Beta pin (PoB2 dev plus
+//    our own rules) with its dev branch (git ls-remote, GitHub only).
 // 2. poe2db.tw: reads its front page once and prints the newest PoE2
 //    version pages it links, so you can see whether the game moved on.
 //    poe2db is a reference for people (patch notes, exact mod values); the
@@ -14,7 +14,7 @@
 //    Pass --no-poe2db to skip it.
 //
 // When PoB2 has moved: update the pin(s) in engine/pob2.json, then
-//   npm run fetch-pob2 && python scripts/make-tree-string-ids.py
+//   npm run fetch-pob2
 //   npm run test:engine && POB2_CHANNEL=stable npm run test:engine
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -93,6 +93,6 @@ if (!skipPoe2db) {
 
 console.log(
   behind
-    ? "\nTo move a pin: edit engine/pob2.json, then npm run fetch-pob2, python scripts/make-tree-string-ids.py and the engine tests (both channels)."
+    ? "\nTo move a pin: edit engine/pob2.json, then npm run fetch-pob2 and the engine tests (both channels). Stable only moves to a PoB2 release."
     : "\nThe engine pins are current.",
 );

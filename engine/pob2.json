@@ -9,7 +9,7 @@
       "tag": "v0.26.0",
       "commit": "3d6df1a6600976d50131baa5698e606f31e51db5",
       "version": "0.26.0",
-      "note": "The latest Path of Building 2 release (14 Dec 2026)."
+      "note": "Path of Building 2 exactly as its community released it (v0.26.0, 14 Dec 2026), with none of our own rules."
     },
     "beta": {
       "folder": "pob2",
@@ -17,7 +17,7 @@
       "tag": "dev@ce38506 (after v0.26.0)",
       "commit": "ce38506610c879247e771e0ff37223e1bd9ace59",
       "version": "0.26.0",
-      "note": "Path of Building 2's development version: newer gems and fixes, less tested."
+      "note": "Path of Building 2's development version plus our own calculations for lines PoB2 can't read yet: newest patch support, less tested."
     }
   }
 }

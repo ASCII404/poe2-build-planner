@@ -16,10 +16,15 @@ PoB2 (v0.25 and later) uses syntax that LuaJIT only gained in July 2026 (`x += 1
 
 ## Keeping up with game patches
 
-Every number the app shows comes from PoB2 (plus our small rules pack in `lua/ext_rules_tree.lua` for tree lines PoB2 can't read yet). So "the app supports a new patch" means: move the pins to a PoB2 that supports it.
+There are two engines, and they never share our changes:
+
+- **Stable** is Path of Building 2 exactly as its community released it: the newest release tag, nothing of ours added. It only ever moves to a newer PoB2 release.
+- **Beta** is our own: a newer PoB2 dev commit plus our own calculations, the rules pack in `lua/ext_rules_tree.lua` for lines PoB2 can't read yet. New patch content we model goes here, never into Stable. The bridge knows which engine it is from `POB_ENGINE_CHANNEL`, which the app sets from the PoB2 folder.
+
+So "the app supports a new patch" means: move Beta to a PoB2 dev commit that has it, and add rules for what PoB2 still misses; Stable follows when PoB2 publishes a release.
 
 1. `npm run check-updates` says whether PoB2 has a newer release (Stable) or newer dev commits (Beta), and which PoE2 versions [poe2db.tw](https://poe2db.tw/us/) lists.
-2. Move the pin(s) in `pob2.json`, then `npm run fetch-pob2`, `python scripts/make-tree-string-ids.py`, and the engine tests on both channels (`npm run test:engine`, `POB2_CHANNEL=stable npm run test:engine`).
+2. Move the pin(s) in `pob2.json`, then `npm run fetch-pob2` and the engine tests on both channels (`npm run test:engine`, `POB2_CHANNEL=stable npm run test:engine`).
 3. Re-import game data (item art, Atlas, keywords) from the game install after a patch.
 
 poe2db.tw is a reference for people: patch notes, hotfix lists and exact values, useful for checking PoB2's numbers and for writing rules-pack entries. It is not a calculation engine, it has no API, its content is CC BY-NC-SA and the game data in it belongs to Grinding Gear Games, so the app never downloads or bundles anything from it. The app's own game data comes from PoB2 and from the player's game install.

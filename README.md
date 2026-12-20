@@ -155,7 +155,7 @@ The app starts `pob-engine-host` as a child process. The host embeds LuaJIT, loa
 
 The app ships two PoB2s and has **Stable** and **Beta** buttons in the header to switch between them (the build comes along; the choice is kept in the app's settings). Stable is the latest PoB2 release; Beta is a newer PoB2 development commit with gems and fixes the release lacks. `npm run dev` and the engine tests use Beta unless `POB2_CHANNEL=stable` is set.
 
-Change a channel's `tag`, `commit` and `version` (what PoB reports in its manifest) in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine` (and `POB2_CHANNEL=stable npm run test:engine` for Stable). After moving Beta, run `python scripts/make-tree-string-ids.py`: older PoB2s (Stable v0.25.0) lack the game's internal passive ids on the 1.0 tree, and `engine/lua/pob_tree_fix.lua` puts them back from that table so .build import and Save to game work on both. If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
+Change a channel's `tag`, `commit` and `version` (what PoB reports in its manifest) in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine` (and `POB2_CHANNEL=stable npm run test:engine` for Stable). Stable only ever moves to a newer Path of Building 2 release: it runs PoB2 exactly as its community built it, with none of our own rules. Beta is a newer PoB2 dev commit plus our own calculations (`engine/lua/ext_rules_*.lua`). If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
 
 ### Making a release
 

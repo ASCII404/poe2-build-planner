@@ -1,5 +1,6 @@
 -- Rules for passive tree lines that Path of Building 2 can't read yet.
 -- Loaded by pob_extensions.lua; only asked about lines PoB itself leaves out.
+-- Our own calculations: they run on the Beta engine only, never on Stable.
 --
 -- Each rule:
 --   id      unique name, used in tests and the rule report
@@ -8,8 +9,6 @@
 --           "info": the line changes nothing PoB calculates (pickup range,
 --                   choosing a reward, ...); it's read as "no modifiers"
 --   example a line from the game's passive tree, checked by the engine tests
---   older_pob_reads  true when the Stable PoB2 reads the line itself and
---           only the newer Beta PoB2 lost it (the tests allow that on Stable)
 --
 -- Only map lines onto mechanics PoB already calculates. When a line needs a
 -- mechanic PoB doesn't have (Archon, Glory, Shades, Remnants, Slow

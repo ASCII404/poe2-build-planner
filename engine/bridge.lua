@@ -70,13 +70,19 @@ end
 
 dofile("_SimpleGraphic.def.lua")
 
--- Our own modifier rules (engine/lua/pob_extensions.lua) go in right after
--- PoB defines its modifier parser, so the passive tree, items and jewels are
--- all read with them.
+-- Which engine this is. Stable is Path of Building 2 exactly as its
+-- community released it; our own calculations (the rules in
+-- engine/lua/pob_extensions.lua) run on Beta only. The app passes
+-- POB_ENGINE_CHANNEL (crates/engine/src/process.rs).
+local engineChannel = (os.getenv("POB_ENGINE_CHANNEL") or "beta"):lower()
+local ownRules = engineChannel ~= "stable"
+
+-- Our own modifier rules go in right after PoB defines its modifier parser,
+-- so the passive tree, items and jewels are all read with them.
 local pobExtensions = require("pob_extensions")
 local rawLoadModule = LoadModule
 function LoadModule(name, ...)
-	if name == "Modules/ModTools" or name == "Modules/ModTools.lua" then
+	if ownRules and (name == "Modules/ModTools" or name == "Modules/ModTools.lua") then
 		local results = { rawLoadModule(name, ...) }
 		pobExtensions.install()
 		return unpack(results)
@@ -154,8 +160,6 @@ if __mainObject__.promptMsg then
 end
 
 local main = __mainObject__.main
--- Older PoB2s (the Stable engine) lack the game's passive ids on the tree.
-require("pob_tree_fix").install(main)
 local build = main.modes["BUILD"]
 
 ---------------------------------------------------------------------------
@@ -443,7 +447,7 @@ require("bridge_editor")({
 function commands.extension_rules()
 	local rules = { }
 	for _, r in ipairs(pobExtensions.rules) do
-		local entry = { id = r.id, kind = r.kind, source = r.source, example = r.example, older_pob_reads = r.older_pob_reads }
+		local entry = { id = r.id, kind = r.kind, source = r.source, example = r.example }
 		if r.example then
 			local list, extra = pobExtensions.pobParse(r.example)
 			entry.pob_reads = (list and not extra) and true or false
@@ -459,7 +463,8 @@ function commands.extension_rules()
 		end
 		table.insert(rules, entry)
 	end
-	return { rules = rules }
+	-- own_rules: false on Stable, where none of our rules run.
+	return { rules = rules, own_rules = ownRules }
 end
 
 if __bridge_library then

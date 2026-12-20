@@ -89,6 +89,20 @@ impl EnginePaths {
         self
     }
 
+    /// Which engine `pob_dir` is: Stable when it is the `pob2-stable`
+    /// folder, Beta otherwise. `POB_ENGINE_CHANNEL` (stable or beta) wins,
+    /// for a PoB2 kept somewhere else (`POB2_DIR`).
+    pub fn channel(&self) -> Channel {
+        if let Some(c) = std::env::var("POB_ENGINE_CHANNEL").ok().and_then(|v| Channel::parse(&v)) {
+            return c;
+        }
+        if self.pob_dir.file_name().and_then(|n| n.to_str()) == Some(Channel::Stable.pob_folder()) {
+            Channel::Stable
+        } else {
+            Channel::Beta
+        }
+    }
+
     /// Finds the engine for a development run: walks up from `start` until it
     /// finds a folder with `engine/bridge.lua`. Environment variables override
     /// each piece: `POB_ENGINE_HOST`, `POB_BRIDGE`, `POB2_DIR`, `POB_LUA_DIR`.
