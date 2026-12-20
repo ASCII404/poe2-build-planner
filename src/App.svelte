@@ -855,7 +855,7 @@
 
       <div class="panel" class:hidden={tab !== "guide"}>
         {#if plan}
-          <PlanPanel {plan} {busy} onStage={planStage} onSteps={planSteps} />
+          <PlanPanel {plan} {busy} onStage={planStage} onSteps={planSteps} onLoadAnother={() => fileInput?.click()} />
         {:else}
           <div class="no-guide">
             <h2>No guide loaded</h2>
