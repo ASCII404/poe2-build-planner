@@ -3,7 +3,7 @@
   // build site): level stages for skills, passives in the order to take
   // them, and the guide's gear, equipped from its uniques and gear notes.
   import type { BuildPlan } from "../lib/engine";
-  import { noteLines, slotName, stageFor, stageLabel, stageLevel, stepBreakdown } from "../lib/plan";
+  import { noteLines, slotName, stageFor, stageLabel, stageLevel, stageSteps, stepBreakdown } from "../lib/plan";
 
   interface Props {
     plan: BuildPlan;
@@ -14,10 +14,14 @@
   let { plan, busy, onStage, onSteps }: Props = $props();
 
   const current = $derived(stageFor(plan.stages, plan.level));
+  // The stage's own steps: a guide can take some passives at some levels
+  // only (and respec them later), so the others aren't allocated now.
+  const steps = $derived(stageSteps(plan.steps));
+  const staged = $derived(steps.length < plan.steps.length);
   // Steps are numbered by their place in the file (unmatched entries leave gaps).
-  const lastStep = $derived(plan.steps.length ? plan.steps[plan.steps.length - 1].step : 0);
+  const lastStep = $derived(steps.length ? steps[steps.length - 1].step : 0);
   const allTaken = $derived(plan.steps_taken >= lastStep);
-  const takenCount = $derived(Math.min(plan.steps_taken, lastStep));
+  const takenCount = $derived(steps.filter((s) => s.step <= plan.steps_taken).length);
   const stepKind = (s: BuildPlan["steps"][number]) =>
     s.ascendancy ? "Ascendancy" : s.weapon_set ? `Weapon set ${s.weapon_set}` : "";
 </script>
@@ -55,12 +59,12 @@
     <div class="stage-text">
       <div class="eyebrow">{current ? stageLabel(current) : `Level ${plan.level}`} · Skills and passives</div>
       <div>
-        {#if plan.stages.length > 1}Picking a stage loads its skills and sets your level to the start of it. Then take the passives in order.{:else}Take the guide's passives in order, then check the gear it recommends.{/if}
+        {#if plan.stages.length > 1}Picking a stage loads the build as the guide has it at those levels: its passives, skills and gear, and the stats and damage that come with them. Take fewer passives by clicking a step.{:else}Take the guide's passives in order, then check the gear it recommends.{/if}
       </div>
     </div>
     <div class="stage-side">
-      <span class="count" title={`The guide's ${plan.steps.length} steps: ${stepBreakdown(plan.steps)}. Steps aren't all passive points: quest rewards give points, ascendancy passives use their own 8, and a weapon set passive is listed once per set.`}>
-        {takenCount} / {lastStep} steps taken
+      <span class="count" title={`${staged ? "This stage's" : "The guide's"} ${steps.length} steps: ${stepBreakdown(steps)}. Steps aren't all passive points: quest rewards give points, ascendancy passives use their own 8, and a weapon set passive is listed once per set.`}>
+        {takenCount} / {steps.length} steps taken
       </span>
       {#if !allTaken}<button class="small" disabled={busy} onclick={() => onSteps(undefined)}>Take all</button>{/if}
     </div>
@@ -69,19 +73,27 @@
   <div class="columns">
     <section class="card">
       <h3>Passive steps</h3>
-      <p class="hint">Allocation order · {stepBreakdown(plan.steps)}</p>
+      <p class="hint">Allocation order · {stepBreakdown(steps)}{#if staged} at these levels · greyed steps are for other levels{/if}</p>
       <ol>
         {#each plan.steps as step (step.step)}
-          {@const taken = step.step <= plan.steps_taken}
+          {@const taken = !step.other_stage && step.step <= plan.steps_taken}
           <li>
-            <button class="step" class:taken class:quest={step.quest} disabled={busy} onclick={() => onSteps(step.step)} title="Take the passives up to this step">
+            <button
+              class="step"
+              class:taken
+              class:quest={step.quest}
+              class:other={step.other_stage}
+              disabled={busy || step.other_stage}
+              onclick={() => onSteps(step.step)}
+              title={step.other_stage ? "The guide takes this passive at other levels" : "Take the passives up to this step"}
+            >
               <span class="num">{String(step.step).padStart(2, "0")}</span>
               <span class="step-text">
                 <span class="name">{step.name}</span>
                 {#each noteLines(step.note) as line, i (i)}<span class="note">{line}</span>{/each}
                 {#if stepKind(step)}<span class="note">{stepKind(step)}</span>{/if}
               </span>
-              {#if taken}<span class="taken-tag">Taken</span>{/if}
+              {#if taken}<span class="taken-tag">Taken</span>{:else if step.other_stage}<span class="other-tag">Other levels</span>{/if}
             </button>
           </li>
         {/each}
@@ -163,6 +175,8 @@
   .name { font-weight: 600; font-size: 0.92rem; }
   .quest .name { color: var(--muted); font-style: italic; }
   .note { color: var(--muted); font-size: 0.82rem; }
+  .step.other { opacity: 0.45; cursor: default; }
+  .other-tag { flex: none; color: var(--muted); font-size: 0.78rem; }
   .taken-tag { flex: none; color: var(--good); font-size: 0.78rem; font-weight: 600; }
   .gear { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0.55rem 0.6rem; margin-top: 0.5rem; }
   .gear-name { font-weight: 600; font-size: 0.95rem; margin-top: 0.2rem; }

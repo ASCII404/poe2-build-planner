@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noteLines, slotName, stageFor, stageLabel, stageLevel, stepBreakdown } from "./plan";
+import { noteLines, slotName, stageFor, stageLabel, stageLevel, stageSteps, stepBreakdown } from "./plan";
 
 const stages = [
   { from: 0, to: 15 },
@@ -39,5 +39,16 @@ describe("stepBreakdown", () => {
       { step: 5, name: "Passive point from a quest reward", quest: true },
     ];
     expect(stepBreakdown(steps)).toBe("1 passive, 2 weapon set passives, 1 ascendancy passive, 1 quest reward");
+  });
+});
+
+describe("stageSteps", () => {
+  it("keeps the steps of the loaded stage", () => {
+    const steps = [
+      { step: 1, name: "a" },
+      { step: 2, name: "b", other_stage: true },
+      { step: 3, name: "c" },
+    ];
+    expect(stageSteps(steps).map((s) => s.step)).toEqual([1, 3]);
   });
 });

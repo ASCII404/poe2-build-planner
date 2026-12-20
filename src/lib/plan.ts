@@ -18,6 +18,9 @@ export function stageFor(stages: Stage[], level: number): Stage | undefined {
 /** The level to load a stage at: its first level (at least 1). */
 export const stageLevel = (stage: Stage) => Math.max(1, stage.from);
 
+/** The guide's steps for the stage that's loaded (all of them when it has no stages). */
+export const stageSteps = (steps: BuildPlan["steps"]) => steps.filter((s) => !s.other_stage);
+
 /** Splits a step note into lines and drops the repeated "Allocation Step #N" header. */
 export function noteLines(note: string | undefined): string[] {
   if (!note) return [];

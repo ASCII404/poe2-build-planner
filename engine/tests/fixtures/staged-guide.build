@@ -1,0 +1,19 @@
+{
+  "name": "Test Guide - Staged",
+  "author": "poe2-build-planner tests",
+  "description": "A guide whose passives, skills and gear change between level stages.",
+  "ascendancy": "Shadow1",
+  "passives": [
+    { "id": "attack_speed25", "level_interval": [0, 100] },
+    { "id": "intelligence3", "level_interval": [0, 15] },
+    { "id": "attack_speed27", "level_interval": [16, 100] },
+    { "id": "attack_damage1", "level_interval": [31, 100] }
+  ],
+  "skills": [
+    { "id": "Metadata/Items/Gems/SkillGemViperStrike", "level_interval": [0, 15] },
+    { "id": "Metadata/Items/Gems/SkillGemGhostDance", "level_interval": [16, 100] }
+  ],
+  "inventory_slots": [
+    { "inventory_id": "Amulet1", "slot_x": 0, "slot_y": 0, "level_interval": [16, 100], "unique_name": "The Anvil" }
+  ]
+}

@@ -1044,6 +1044,44 @@ return function(ctx)
 		return level >= lo and level <= hi
 	end
 
+	-- The guide's stages: the level ranges in which its passives, skills,
+	-- supports and gear are all the same. Every level range in the file
+	-- starts a stage at its first level and ends one after its last, so
+	-- [0, 15] and [16, 100] on skills plus [0, 30] on a passive give
+	-- 0-15, 16-30 and 31-100. A file without level ranges has no stages.
+	local function buildFileStages(file)
+		local cuts, seen = { }, { }
+		local function cut(level)
+			level = math.floor(tonumber(level) or 0)
+			if level >= 0 and level <= 100 and not seen[level] then
+				seen[level] = true
+				t_insert(cuts, level)
+			end
+		end
+		local function add(entry)
+			local li = type(entry) == "table" and entry.level_interval
+			if type(li) == "number" then
+				cut(li)
+			elseif type(li) == "table" then
+				local lo, hi = tonumber(li[1]) or 0, tonumber(li[2]) or 100
+				cut(lo)
+				if hi < 100 then cut(hi + 1) end
+			end
+		end
+		for _, p in ipairs(type(file.passives) == "table" and file.passives or { }) do add(p) end
+		for _, sk in ipairs(type(file.skills) == "table" and file.skills or { }) do
+			add(sk)
+			for _, sup in ipairs(type(sk) == "table" and type(sk.support_skills) == "table" and sk.support_skills or { }) do add(sup) end
+		end
+		for _, slot in ipairs(type(file.inventory_slots) == "table" and file.inventory_slots or { }) do add(slot) end
+		table.sort(cuts)
+		local stages = { }
+		for i, from in ipairs(cuts) do
+			t_insert(stages, { from = from, to = cuts[i + 1] and cuts[i + 1] - 1 or 100 })
+		end
+		return stages
+	end
+
 	local function findGem(build, id)
 		if type(id) ~= "string" then return nil end
 		local gem = build.data.gems[id] or build.data.gems[(id:gsub("/Gem/", "/Gems/"))]
@@ -1267,6 +1305,9 @@ return function(ctx)
 		end
 		-- `steps` limits allocation to the first N passives of the guide.
 		local maxSteps = tonumber(req.steps)
+		local stages = buildFileStages(file)
+		local level = tonumber(req.level) or (stages[#stages] and stages[#stages].from) or 100
+		level = math.max(1, math.min(100, level))
 		local steps, pending = { }, { }
 		for i, p in ipairs(file.passives or { }) do
 			local id = type(p) == "string" and p or p.id
@@ -1281,14 +1322,18 @@ return function(ctx)
 			elseif not node then
 				t_insert(unresolved, "passive " .. tostring(id))
 			else
-				if not maxSteps or i <= maxSteps then
+				-- A passive with a level range belongs to that part of the
+				-- guide only (guides respec between stages).
+				local inStage = type(p) ~= "table" or inInterval(p.level_interval, level)
+				if inStage and (not maxSteps or i <= maxSteps) then
 					t_insert(pending, { node = node, weaponSet = type(p) == "table" and tonumber(p.weapon_set) or 0 })
 				end
 				local note = type(p) == "table" and stripMarkup(p.additional_text) or nil
 				local weaponSet = type(p) == "table" and tonumber(p.weapon_set) or 0
 				t_insert(steps, { step = i, node = node.id, name = strip(node.dn), note = note,
 					ascendancy = node.ascendancyName and true or nil,
-					weapon_set = weaponSet > 0 and weaponSet or nil })
+					weapon_set = weaponSet > 0 and weaponSet or nil,
+					other_stage = not inStage or nil })
 			end
 		end
 		-- Several passes, in case a node is listed before the one it hangs off.
@@ -1313,21 +1358,6 @@ return function(ctx)
 		end
 		spec:AddUndoState()
 
-		-- Level stages from the skills' level intervals.
-		local stageSet, stages = { }, { }
-		for _, sk in ipairs(file.skills or { }) do
-			local li = type(sk) == "table" and sk.level_interval
-			if type(li) == "table" then
-				local key = tostring(li[1]) .. "-" .. tostring(li[2])
-				if not stageSet[key] then
-					stageSet[key] = true
-					t_insert(stages, { from = tonumber(li[1]) or 0, to = tonumber(li[2]) or 100 })
-				end
-			end
-		end
-		table.sort(stages, function(a, b) return a.from < b.from end)
-		local level = tonumber(req.level) or (stages[#stages] and stages[#stages].from) or 100
-		level = math.max(1, math.min(100, level))
 
 		local groups = { }
 		for _, sk in ipairs(file.skills or { }) do

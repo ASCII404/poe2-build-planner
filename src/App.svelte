@@ -345,7 +345,9 @@
     if (plan) tab = "guide";
   }
 
-  const planStage = (level: number) => loadBuildFile(planJson, level, plan?.steps_taken);
+  // A stage is the build as the guide has it at those levels: its passives,
+  // skills and gear, with every passive of the stage taken.
+  const planStage = (level: number) => loadBuildFile(planJson, level);
   const planSteps = (steps?: number) => loadBuildFile(planJson, plan?.level, steps);
 
   // Where Save to game writes: found automatically, or picked with Change folder.

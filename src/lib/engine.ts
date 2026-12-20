@@ -352,7 +352,17 @@ export interface BuildPlan {
   stages: { from: number; to: number }[];
   /** quest: a quest reward that gives a passive point (no tree node). */
   /** ascendancy: an ascendancy passive; weapon_set: taken for that weapon set only. */
-  steps: { step: number; node?: number; name: string; note?: string; quest?: boolean; ascendancy?: boolean; weapon_set?: number }[];
+  /** other_stage: the guide takes this passive at other levels only, so it isn't allocated now. */
+  steps: {
+    step: number;
+    node?: number;
+    name: string;
+    note?: string;
+    quest?: boolean;
+    ascendancy?: boolean;
+    weapon_set?: number;
+    other_stage?: boolean;
+  }[];
   items: PlanItem[];
   unresolved: string[];
 }

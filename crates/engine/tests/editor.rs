@@ -531,6 +531,68 @@ fn imports_and_exports_build_planner_files() {
     e.quit();
 }
 
+/// A guide whose passives, skills and gear change between level stages:
+/// picking a stage loads the build exactly as the guide has it there.
+#[test]
+fn build_file_stages_switch_passives_skills_and_gear() {
+    let mut e = engine();
+    let file =
+        std::fs::read_to_string(repo_root().join("engine/tests/fixtures/staged-guide.build"))
+            .unwrap();
+    let node = |plan: &Value, i: usize| plan["steps"][i]["node"].as_u64().unwrap();
+
+    // Default: the last stage (levels 31-100).
+    let late = call(&mut e, "import_build_file", json!({ "json": file }));
+    let plan = &late["plan"];
+    let stages: Vec<(u64, u64)> = plan["stages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["from"].as_u64().unwrap(), s["to"].as_u64().unwrap()))
+        .collect();
+    assert_eq!(stages, vec![(0, 15), (16, 30), (31, 100)], "{plan}");
+    assert_eq!(plan["level"], 31);
+    let tree = allocated(&late);
+    for i in [0, 2, 3] {
+        assert!(tree.contains(&node(plan, i)), "step {i} not allocated: {plan}");
+    }
+    assert!(!tree.contains(&node(plan, 1)), "early-only passive kept: {plan}");
+    assert_eq!(plan["steps"][1]["other_stage"], true, "{plan}");
+    assert!(plan["steps"][0]["other_stage"].is_null(), "{plan}");
+    let names = gem_names(&late);
+    assert!(names.contains(&"Ghost Dance".to_string()), "{names:?}");
+    assert!(!names.contains(&"Viper Strike".to_string()), "{names:?}");
+    let amulet = |r: &Value| {
+        r["editor"]["items"]["slots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["slot"] == "Amulet")
+            .map(|s| s["item"]["name"].clone())
+            .unwrap_or(Value::Null)
+    };
+    assert_eq!(amulet(&late), "The Anvil");
+
+    // Levels 16-30: the late passive isn't taken yet.
+    let mid = call(&mut e, "import_build_file", json!({ "json": file, "level": 16 }));
+    let tree = allocated(&mid);
+    assert!(tree.contains(&node(&mid["plan"], 2)));
+    assert!(!tree.contains(&node(&mid["plan"], 3)));
+
+    // Levels 1-15: its own passive, skill and no amulet; stats follow.
+    let early = call(&mut e, "import_build_file", json!({ "json": file, "level": 1 }));
+    let plan = &early["plan"];
+    let tree = allocated(&early);
+    assert!(tree.contains(&node(plan, 0)) && tree.contains(&node(plan, 1)), "{plan}");
+    assert!(!tree.contains(&node(plan, 2)) && !tree.contains(&node(plan, 3)), "{plan}");
+    let names = gem_names(&early);
+    assert!(names.contains(&"Viper Strike".to_string()), "{names:?}");
+    assert!(!names.contains(&"Ghost Dance".to_string()), "{names:?}");
+    assert!(amulet(&early).is_null() || amulet(&early) != "The Anvil", "{}", amulet(&early));
+    assert_ne!(early["stats"], late["stats"]);
+    e.quit();
+}
+
 /// The tree can't go over the passive or ascendancy point budget: PoB only
 /// warns about it, the bridge refuses the allocation and leaves the tree as it was.
 #[test]
