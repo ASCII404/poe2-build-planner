@@ -4,7 +4,7 @@
 
 # Exile Atlas
 
-**A Path of Exile 2 build planner with live stats from Path of Building 2's own engine, running on your PC.**
+**A Path of Exile 2 build planner and game companion, with live stats from Path of Building 2's own engine running on your PC.**
 
 [![Release](https://img.shields.io/badge/release-v0.1.4-c8a85b)](https://github.com/ASCII404/poe2-build-planner/releases/latest)
 [![CI](https://github.com/ASCII404/poe2-build-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/ASCII404/poe2-build-planner/actions/workflows/ci.yml)
@@ -13,9 +13,9 @@
 ![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202%20%2B%20Svelte%205-24c8db)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Download](#download) · [Features](#features) · [Build from source](#build-from-source-windows-vs-code) · [Credits](#credits)
+[Download](#download) · [Features](#features) · [Screenshots](#screenshots) · [Build from source](#build-from-source-windows-vs-code) · [Credits](#credits)
 
-<img src="docs/screenshots/guide.jpg" alt="A Maxroll leveling guide opened from a .build file, with its passives in order, gear notes and live stats" width="900">
+<img src="docs/screenshots/passive-tree.jpg" alt="The passive tree in the game's own art, with a Shadow Assassin's path allocated and live stats on the right" width="900">
 
 </div>
 
@@ -23,21 +23,44 @@
 
 ## Features
 
-- **Live stats from the real engine.** Every click is recalculated by [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), running locally and headless. Each headline number shows how much your last change moved it.
-- **Passive tree in the game's own art**, from GGG's official export: click to allocate along the shortest path, hover to preview what a passive would change, search, every ascendancy of your class side by side (taking a passive in one locks the others until you reset it), and attribute choice on "+5 to any Attribute" nodes.
-- **Skills like Path of Building**: skill groups, a gem picker with icons and tags, supports that fit the skill, gem details with their effect on your build, level and quality, main skill.
-- **Items**: pick any unique or base, paste an item from the game (Ctrl+C), or craft one with real mod tiers and rolls, and see what it changes before you equip it.
-- **Build overview**: your gear laid out like the in-game inventory, with what each item adds to the build and which passives boost it.
-- **Guides and the in-game Build Planner**: open a `.build` file from a build site and follow it stage by stage (skills, passives in order, gear notes with recommended crafts), or **Save to game** to use your plan in Path of Exile 2's own Build Planner (the game watches its BuildPlanner folder, so the build appears without a restart; **Open folder** shows the file). The folder is found automatically: `My Games/Path of Exile 2` in the Documents folder Windows reports (moved or OneDrive Documents included), or in Steam's Proton prefix on Linux and Steam Deck. If it isn't found, or the game uses another folder, **Change folder…** lets you pick it and remembers the choice. **Reset** returns the planner to a fresh start after asking.
+**Plan a build**
+
+- **Live stats from the real engine.** Every click is recalculated by [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), running locally and headless. Each headline number shows how much your last change moved it, and hovering a stat shows where it comes from: Path of Building's own breakdown, with every modifier and its source.
+- **Passive tree in the game's own art**, from GGG's official export: click to allocate along the shortest path, hover to preview what a passive would change, search, **Reset passive tree**, and attribute choice on "+5 to any Attribute" nodes. Your level follows the passives you take, so life, mana and the rest use the right level.
+- **Ascendancies side by side**: every ascendancy of your class with its own art. Taking a passive in one picks it and locks the others until **Reset ascendancy**.
+- **Skills like Path of Building**: skill groups, a gem picker with icons and tags, supports that fit the skill (no level or quality on supports, as in PoE2), gem details with their effect on your build, and a star to make any skill the main skill.
+- **Items**: pick any unique or base, paste an item from the game (Ctrl+C), or craft one with real mod tiers and rolls, and see what each mod adds before you equip it.
+- **Build overview** on the game's own inventory panel, with weapon set tabs and class-only slots. Each item shows what it adds to the build, and you can pick an item right in its slot. Per-skill damage, with **Count in build damage** to add skills into one total and a build name such as "Blade of Night Assassin".
+- **Configuration and quest rewards** as in Path of Building, an **Atlas tree** planner with search, and **keyword tooltips** for game terms.
+
+**Follow and share builds**
+
+- **Guides**: open a `.build` file from a build site (Maxroll, poe.ninja and others) and follow it. Stages named by act switch the passives, skills and gear to what the guide has at those levels, passive steps are listed in order, and gear notes become "Guide Recommended" crafts. A **Guide stage** picker sits on the passive tree too.
+- **Save to game**: write your plan into Path of Exile 2's own Build Planner. The game watches its BuildPlanner folder, so the build appears without a restart. The folder is found automatically (Documents on Windows, OneDrive included, or Steam's Proton prefix on Linux and Steam Deck); **Change folder…** picks another one.
+- **Your builds**: save builds inside the app, then open, rename or delete them. Each remembers the game and planner version it was made with, and older ones are flagged so you can check them.
 - **Import from links and codes**: pobb.in, poe.ninja, Maxroll PoB links and plain Path of Building codes. Copy your build back out as a PoB code.
-- **Configuration and quest rewards** as in Path of Building, an **Atlas tree** planner, and **keyword tooltips** for game terms.
+
+**While you play**
+
+- **Loot filter**: build a whole filter with a strictness level and a look for each kind of item, with your build's gear bases highlighted on top, and preview the labels as they appear on the ground. Or add your build's rules to a filter you already use. **Save to game** writes it into the game's filter folder.
+- **Item check hotkey**: copy an item in the game (Ctrl+C), press the hotkey (Ctrl+Shift+D by default), and a small window shows whether it's an upgrade for your build.
+
+**Two engines**
+
+- **Stable engine** runs Path of Building 2 exactly as its community released it. **Beta engine** runs PoB2's newest development version plus our own calculations for what it can't read yet, kept current with each game patch. Switch any time in the header; your build comes along.
+
+## Screenshots
 
 | | |
 |---|---|
-| <img src="docs/screenshots/passive-tree.jpg" alt="Passive tree in the game's art" width="440"> | <img src="docs/screenshots/build-overview.jpg" alt="Build overview with the in-game inventory layout" width="440"> |
-| Passive tree in the game's art | Build overview and what each item does |
-| <img src="docs/screenshots/item-crafter.jpg" alt="Item crafter with mod tiers and rolls" width="440"> | <img src="docs/screenshots/gem-details.jpg" alt="Gem details with their effect on the build" width="440"> |
-| Craft items with real mod tiers | Gem details and their impact |
+| <img src="docs/screenshots/guide.jpg" alt="A Maxroll leveling guide opened from a .build file: act stages, passive steps in order and gear notes" width="440"> | <img src="docs/screenshots/build-overview.jpg" alt="Build overview on the game's inventory panel, with what each item adds" width="440"> |
+| Guides with stages by act | Build overview on the game's inventory panel |
+| <img src="docs/screenshots/skills.jpg" alt="Skills tab with gem icons, supports and gem details" width="440"> | <img src="docs/screenshots/item-crafter.jpg" alt="Item crafter with mod tiers, rolls and what each mod adds" width="440"> |
+| Skills, supports and gem details | Craft items with real mod tiers |
+| <img src="docs/screenshots/ascendancies.jpg" alt="Assassin and Infiltrator ascendancies side by side" width="440"> | <img src="docs/screenshots/loot-filter.jpg" alt="Loot filter with strictness, category rules and a ground preview" width="440"> |
+| Ascendancies side by side | Loot filter with a ground preview |
+| <img src="docs/screenshots/your-builds.jpg" alt="Your builds: saved builds with game and planner versions" width="440"> | <img src="docs/screenshots/atlas-tree.jpg" alt="Atlas tree planner" width="440"> |
+| Your builds | Atlas tree |
 
 ## Download
 
@@ -52,16 +75,16 @@ Exile Atlas was called **PoE2 Build Planner** up to v0.1.2 (those downloads keep
 
 Everything is included: the app, the engine and Path of Building 2. The Windows installer asks nothing: it installs, finds Path of Exile 2, reads the item pictures, Atlas tree and keyword tooltips from your own game files (read-only), and starts the app. After a game patch the app reads them again by itself. Only if the game can't be found does it ask for the folder. Nothing else to install on Windows 10/11 (they already have WebView2). The `.deb` and the tarball use your system's WebKitGTK 4.1 (`sudo apt install libwebkit2gtk-4.1-0`); the AppImage brings what it needs.
 
-Notes for this first version:
+Good to know:
 
 - The downloads aren't code-signed yet, so Windows SmartScreen may say it "protected your PC". Choose **More info › Run anyway**. Check the file against `SHA256SUMS.txt` on the release page if you like.
 - **Updates from inside the app**: when a new version is out, the app says so and **Update now** downloads, checks the signature, installs and restarts (Windows installer, AppImage and the portable versions; the .deb links to the download page).
-- The **Atlas tree**, **support gem and item pictures** and **keyword tooltips** are made from the game's own files, so the downloads don't include them. They're **imported from your own Path of Exile 2 install** instead: the Windows installer finds the game (Steam on any drive or the standalone client) and imports them as its last step; the portable versions and the AppImage do the same on first start (Steam's folder on Linux too). If the game isn't found, the app asks for the folder. It takes under a minute. The app only reads the game's files, never changes them, and keeps the result in its own data folder. **Game data** in the toolbar runs it again after a game patch.
-- The app makes no network requests on its own. It only goes online when you import a build from a link.
+- The **Atlas tree**, **support gem and item pictures** and **keyword tooltips** are made from the game's own files, so the downloads don't include them. They're **imported from your own Path of Exile 2 install** instead: the Windows installer finds the game (Steam on any drive or the standalone client) and imports them as its last step; the portable versions and the AppImage do the same on first start (Steam's folder on Linux too). If the game isn't found, the app asks for the folder. It takes under a minute. The app only reads the game's files, never changes them, and keeps the result in its own data folder. After a game patch the app imports again by itself; **Game data** in the toolbar runs it by hand.
+- The app goes online for two things only: one check for a new version on GitHub when it starts, and importing a build from a link you paste.
 
 ## Ground rules
 
-This project follows [GGG's developer policy](https://www.pathofexile.com/developer/docs): no game memory access, no client modification, no undocumented endpoints or scraping, no macros or game input, and clipboard or screen reads only on a manual key press. See section 2 of the [spec](docs/SPEC.md). The engine process makes no network requests at all: PoB's HTTP and updater modules are stubbed out in the bridge. **Save to game** only writes a `.build` file into `Documents/My Games/Path of Exile 2/BuildPlanner`, and only when you press it.
+This project follows [GGG's developer policy](https://www.pathofexile.com/developer/docs): no game memory access, no client modification, no undocumented endpoints or scraping, no macros or game input, and clipboard or screen reads only on a manual key press (the item check reads the clipboard only when you press its hotkey). See section 2 of the [spec](docs/SPEC.md). The engine process makes no network requests at all: PoB's HTTP and updater modules are stubbed out in the bridge. **Save to game** only writes a `.build` file into the game's `BuildPlanner` folder, and the loot filter only writes its own `.filter` file into the game's folder (never over a filter it didn't make), each only when you press Save.
 
 ## Build from source (Windows, VS Code)
 
@@ -157,7 +180,7 @@ The app starts `pob-engine-host` as a child process. The host embeds LuaJIT, loa
 
 ### Updating Path of Building 2
 
-The app ships two PoB2s and has **Stable** and **Beta** buttons in the header to switch between them (the build comes along; the choice is kept in the app's settings). Stable is the latest PoB2 release; Beta is a newer PoB2 development commit with gems and fixes the release lacks. `npm run dev` and the engine tests use Beta unless `POB2_CHANNEL=stable` is set.
+The app ships two PoB2s and has **Stable engine** and **Beta engine** buttons in the header to switch between them (the build comes along; the choice is kept in the app's settings). Stable is the latest PoB2 release, unchanged; Beta is a newer PoB2 development commit, with gems and fixes the release lacks, plus our own calculations. `npm run dev` and the engine tests use Beta unless `POB2_CHANNEL=stable` is set.
 
 Change a channel's `tag`, `commit` and `version` (what PoB reports in its manifest) in `engine/pob2.json`, run `npm run fetch-pob2`, then `npm run test:engine` (and `POB2_CHANNEL=stable npm run test:engine` for Stable). Stable only ever moves to a newer Path of Building 2 release: it runs PoB2 exactly as its community built it, with none of our own rules. Beta is a newer PoB2 dev commit plus our own calculations (`engine/lua/ext_rules_*.lua`). If PoB's numbers for the test build changed on purpose, regenerate the fixture with `npm run engine:fixture` and update the expected values in `crates/engine/tests/bridge.rs`.
 
@@ -189,7 +212,7 @@ The [Release workflow](.github/workflows/release.yml) builds on Windows and Ubun
 
 ## Roadmap
 
-- **Desktop app (Tauri 2):** the main app, above. Next: overlay and hotkeys, undo, jewels, rune and socket editing.
+- **Desktop app (Tauri 2):** the main app, above. Next: more of the game companion (a leveling overlay, a home dashboard), undo, jewels, rune and socket editing.
 - **Sync server:** a thin relay for accounts, QR-code device pairing, build storage and live sync. No calculations.
 - **Phone app (later):** edits plans and shows stats computed by the PC.
 
