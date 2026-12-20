@@ -129,8 +129,8 @@
   function syncBackdrop() {
     if (!bgTile || !app || !world) return;
     const s = world.scale.x;
-    bgTile.sprite.width = app.renderer.width / app.renderer.resolution;
-    bgTile.sprite.height = app.renderer.height / app.renderer.resolution;
+    bgTile.sprite.width = app.renderer.width;
+    bgTile.sprite.height = app.renderer.height;
     bgTile.sprite.tileScale.set(bgTile.unit * s);
     bgTile.sprite.tilePosition.set(world.position.x, world.position.y);
   }
@@ -139,7 +139,7 @@
   let treeBounds: Bounds | null = null;
   function keepInView() {
     if (!app || !world || !treeBounds) return;
-    const view = { width: app.renderer.width / app.renderer.resolution, height: app.renderer.height / app.renderer.resolution };
+    const view = { width: app.renderer.width, height: app.renderer.height };
     const p = clampPan({ x: world.position.x, y: world.position.y }, world.scale.x, treeBounds, view);
     world.position.set(p.x, p.y);
   }
@@ -291,8 +291,8 @@
       minY = Math.min(minY, -r); maxY = Math.max(maxY, r);
     }
     const pad = 300;
-    const w = app.renderer.width / app.renderer.resolution;
-    const h = app.renderer.height / app.renderer.resolution;
+    const w = app.renderer.width;
+    const h = app.renderer.height;
     // Not laid out yet (hidden): fit again once it has a size.
     needsFit = w < 2 || h < 2;
     if (needsFit) return;
@@ -305,8 +305,8 @@
 
   export function zoomBy(factor: number) {
     if (!app || !world) return;
-    const w = app.renderer.width / app.renderer.resolution;
-    const h = app.renderer.height / app.renderer.resolution;
+    const w = app.renderer.width;
+    const h = app.renderer.height;
     zoomAt(w / 2, h / 2, factor);
   }
 
@@ -328,8 +328,8 @@
   /** Moves the view to a node, zooming in so it can be clicked. */
   export function focusOn(node: TreeNode, scale = 0.2) {
     if (!app || !world) return;
-    const w = app.renderer.width / app.renderer.resolution;
-    const h = app.renderer.height / app.renderer.resolution;
+    const w = app.renderer.width;
+    const h = app.renderer.height;
     const next = clampZoom(Math.max(world.scale.x, scale), fitScale);
     world.scale.set(next);
     world.position.set(w / 2 - node.x * next, h / 2 - node.y * next);
