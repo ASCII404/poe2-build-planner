@@ -1,6 +1,6 @@
 # PoE2 Build Planner: current design, for Figma
 
-**2026-12-20: the app was rethemed to neutral greys with amber and dark orange accents** (Master's 32-colour palette, then neutral grey surfaces `#141317` / `#1C1B21` / `#26242D` / `#3A3742`, `#FFA319` amber, `#9D5019` dark orange, `#C7723E` rust, `#FFE7CF` cream, `#9DB0CD` grey-blue). Section 1's core table has the new values; hard-coded tints elsewhere in this file still show the old gold/brown ones, which now map to their dark orange equivalents in the code.
+**2026-12-20: the app was rethemed to neutral greys with amber accents and dark red fills** (Master's 32-colour palette, then neutral grey surfaces `#141317` / `#1C1B21` / `#26242D` / `#3A3742`, `#FFA319` amber, `#740A03` dark red, `#C3110C` red, `#FFE7CF` cream, `#9DB0CD` grey-blue). Section 1's core table has the new values; hard-coded tints elsewhere in this file still show the old gold/brown ones, which now map to their dark red equivalents in the code.
 
 This file describes the desktop app's look as it is in the code today (main, commit `deb6248`), so it can be rebuilt in Figma and edited there. Every value comes from `src/app.css` and the `<style>` blocks in `src/App.svelte` and `src/components/*.svelte`.
 
@@ -26,7 +26,7 @@ Make these Figma colour variables (one "Dark" mode). The first nine are the app'
 | `good` | `#6EBC51` | Positive changes, "upgrade", engine ready dot |
 | `bad` | `#F09190` | Negative changes, errors, danger buttons, "downgrade" |
 
-Rule: **deep colours fill big areas, bright colours mark small details.** Extra colours: `deep` `#9D5019` (primary button fill, selected rows as `rgba(157,80,25,.24)`, active stage buttons), `red` (rust) `#C7723E` (primary button border, big box borders), `accent-hot` `#FFD21C`, `info` `#7AA3E6`. Primary button text `#FFE7CF`, hover fill `#AC4D00`. The header bar is a gradient `#2A2830` → `panel`, the active tab a dark orange gradient with a 2px `accent` top line.
+Rule: **deep colours fill big areas, bright colours mark small details.** Extra colours: `deep` `#740a03` (primary button fill, selected rows as `rgba(116,10,3,.24)`, active stage buttons), `red` `#C3110C` (primary button border, big box borders), `accent-hot` `#FFD21C`, `info` `#7AA3E6`. Primary button text `#FFE7CF`, hover fill `#8F0D04`. The header bar is a gradient `#2A2830` → `panel`, the active tab a dark red gradient with a 2px `accent` top line.
 
 ### Game text colours (item rarity and mods)
 

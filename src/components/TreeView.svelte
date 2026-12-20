@@ -79,7 +79,7 @@
     alloc: 0xffa319,
     path: 0x7aa3e6,
     highlight: 0xf09190,
-    start: 0x9d5019,
+    start: 0x740a03,
   };
   const EDGE_WIDTH = 22;
 

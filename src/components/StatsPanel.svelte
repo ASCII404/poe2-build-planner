@@ -113,7 +113,7 @@
   dl { margin: 0; font-size: 0.9rem; }
   .row { display: flex; align-items: baseline; gap: 0.75rem; padding: 0.18rem 0.35rem; border-radius: 4px; }
   .row:nth-child(even) { background: rgba(255, 255, 255, 0.03); }
-  .row:hover { background: rgba(157, 80, 25, 0.35); }
+  .row:hover { background: rgba(116, 10, 3, 0.35); }
   dt { flex: 1; min-width: 0; color: #d4d1da; }
   dd { margin: 0; text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   dd.neg { color: var(--bad); }

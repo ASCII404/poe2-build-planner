@@ -379,7 +379,7 @@
   .hint { color: var(--muted); font-size: 0.78rem; margin: 0 0 0.4rem; }
   .nodes { display: flex; flex-direction: column; gap: 0.35rem; }
   .node { border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.55rem; background: var(--bg); }
-  .node.notable { border-color: #ac4d00; }
+  .node.notable { border-color: #8f0d04; }
   .node.keystone { border-color: var(--accent); }
   .nname { font-weight: 600; font-size: 0.85rem; }
   .nline { color: #8fb3d9; font-size: 0.78rem; }
