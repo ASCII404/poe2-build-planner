@@ -210,12 +210,7 @@ const PLACEHOLDERS: Record<string, string> = {
   Gloves: "Stocky Mitts", Boots: "Rawhide Boots", Amulet: "Crimson Amulet", "Ring 1": "Iron Ring", "Ring 2": "Iron Ring",
   "Ring 3": "Iron Ring", Belt: "Rawhide Belt", "Flask 1": "Lesser Life Flask", "Flask 2": "Lesser Mana Flask",
   "Charm 1": "Ruby Charm", "Charm 2": "Ruby Charm", "Charm 3": "Ruby Charm",
-  "Prospero's Coin 1": "Prospero's Coin", "Prospero's Coin 2": "Prospero's Coin",
-  "Arm 1": "Guarding Arm", "Arm 2": "Guarding Arm", "Leg 1": "Evasive Leg", "Leg 2": "Evasive Leg",
 };
-/** The drawn outline for an empty slot with no imported picture of its item. */
-export const placeholderIcon = (slot: string): "coin" | "arm" | "leg" | undefined =>
-  slot.startsWith("Prospero's Coin") ? "coin" : slot.startsWith("Arm ") ? "arm" : slot.startsWith("Leg ") ? "leg" : undefined;
 export const placeholderBase = (slot: string): string | undefined => PLACEHOLDERS[slot.replace(/ (Swap|Set 3)$/, "")];
 
 /** Transcendent Limbs have no modifiers in PoB's data, so there's nothing to craft on them. */

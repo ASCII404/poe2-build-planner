@@ -5,9 +5,8 @@
   // one, so the grid stays even as items go in.
   import type { EditorState } from "../lib/engine";
   import { chooseItem, editMods, gearView, pasteItem } from "../lib/gearView.svelte";
-  import { SLOT_GROUPS, hasMods, placeholderBase, placeholderIcon, slotLabel, slotWeaponSet, weaponSets, weaponSlot } from "../lib/overview";
+  import { SLOT_GROUPS, hasMods, placeholderBase, slotLabel, slotWeaponSet, weaponSets, weaponSlot } from "../lib/overview";
   import ItemArt from "./ItemArt.svelte";
-  import SlotIcon from "./SlotIcon.svelte";
   import { itemPicture, loadItemArt } from "../lib/itemArt.svelte";
   import { onMount } from "svelte";
   import KeywordText from "./KeywordText.svelte";
@@ -113,8 +112,6 @@
                   <div class="art ghost">
                     {#if ph && itemPicture({ name: ph, base: ph, rarity: "NORMAL" }, 64, 110)}
                       <ItemArt item={{ name: ph, base: ph, rarity: "NORMAL" }} maxW={64} maxH={110} />
-                    {:else if placeholderIcon(s.slot)}
-                      <span class="outline"><SlotIcon kind={placeholderIcon(s.slot)!} /></span>
                     {/if}
                   </div>
                   <span>Empty</span>
@@ -166,7 +163,6 @@
   }
   button.empty:hover:not(:disabled) { color: var(--text); }
   .ghost { opacity: 0.22; filter: grayscale(1); }
-  .outline { color: #d8cbb8; display: flex; }
   button.empty:hover:not(:disabled) .ghost { opacity: 0.4; }
   button.small { padding: 0.15rem 0.5rem; font-size: 0.78rem; white-space: nowrap; }
 </style>
