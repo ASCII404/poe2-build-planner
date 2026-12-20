@@ -72,11 +72,14 @@ fn loads_pob_code_and_returns_stats() {
     assert_eq!(r.build.level, Some(1));
     assert_eq!(r.build.main_skill.as_deref(), Some("Fireball"));
 
-    // The fixture's helmet gives +60 life and +30% fire / +25% cold resistance
-    // on top of the -50% base, so these are exact.
-    assert_eq!(r.stat("FireResist"), Some(-20.0));
-    assert_eq!(r.stat("ColdResist"), Some(-25.0));
-    assert_eq!(r.stat("LightningResist"), Some(-50.0));
+    // The fixture's helmet gives +60 life and +30% fire / +25% cold resistance.
+    // Stable (v0.26.0) adds the campaign's +10% from its Quest Rewards options
+    // to the -60% base; newer PoB2 makes those quest passives you allocate,
+    // and the fixture has none.
+    let quests = if pob_engine::Channel::from_env() == pob_engine::Channel::Stable { 10.0 } else { 0.0 };
+    assert_eq!(r.stat("FireResist"), Some(-30.0 + quests));
+    assert_eq!(r.stat("ColdResist"), Some(-35.0 + quests));
+    assert_eq!(r.stat("LightningResist"), Some(-60.0 + quests));
     assert!(r.stat("Life").unwrap() > 100.0, "life {:?}", r.stat("Life"));
     assert!(
         r.stat("TotalDPS").unwrap() > 0.0,

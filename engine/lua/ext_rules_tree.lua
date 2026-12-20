@@ -230,11 +230,10 @@ return {
 		pattern = "^remove [%a ]+ from you when you use a %a+ flask$",
 		example = "Remove Corrupted Blood from you when you use a Life Flask",
 	},
-	-- Beta PoB2 renamed Darkness to Nightguard (PoE2 1.0), but three tree
-	-- nodes still say "Maximum Darkness", so Beta stopped counting them.
-	-- Stable PoB2 still reads them as Darkness itself.
+	-- PoB2 v0.26.0 renamed Darkness to Nightguard (PoE2 1.0), but three tree
+	-- nodes still say "Maximum Darkness", so PoB stopped counting them.
 	{
-		id = "maximum_darkness_as_nightguard", kind = "rule", older_pob_reads = true,
+		id = "maximum_darkness_as_nightguard", kind = "rule",
 		pattern = "^%+(%d+) to maximum darkness$",
 		example = "+3 to Maximum Darkness",
 		mods = function(n) return { mod("Nightguard", "BASE", tonumber(n)) } end,

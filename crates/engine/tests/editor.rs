@@ -270,7 +270,9 @@ fn edit_a_build_from_scratch() {
         .find(|s| s["slot"] == "Helmet")
         .unwrap();
     assert_eq!(helmet["item"]["base"], "Twig Circlet");
-    assert_eq!(stat(&r, "FireResist"), -20.0);
+    // +30% fire on -60%, plus Stable's +10% from quest reward options.
+    let quests = if Channel::from_env() == Channel::Stable { 10.0 } else { 0.0 };
+    assert_eq!(stat(&r, "FireResist"), -30.0 + quests);
     assert!(stat(&r, "Life") > life_before);
 
     // Build overview: the helmet's own impact on the build.
@@ -312,7 +314,7 @@ fn edit_a_build_from_scratch() {
         "{hood}"
     );
     let r = call(&mut e, "unequip_item", json!({ "slot": "Helmet" }));
-    assert_eq!(stat(&r, "FireResist"), -50.0);
+    assert_eq!(stat(&r, "FireResist"), -60.0 + quests);
 
     // Unique search finds items for a slot, and they can be equipped by name.
     let found = call(
@@ -407,8 +409,8 @@ fn imports_and_exports_build_planner_files() {
     let plan = &r["plan"];
     assert_eq!(plan["name"], "Test Guide - Shadow");
     assert_eq!(plan["stages"].as_array().unwrap().len(), 2, "{plan}");
-    // Five passives plus poe.ninja's quest-reward entry, which is a step
-    // but not a tree node and not an unmatched entry.
+    // Five passives plus poe.ninja's quest-reward entry: a free quest passive
+    // in newer PoB2, a guide step only in Stable; never an unmatched entry.
     assert_eq!(plan["steps"].as_array().unwrap().len(), 6);
     assert_eq!(plan["steps"][2]["quest"], true, "{plan}");
     assert_eq!(
@@ -817,7 +819,16 @@ fn gem_details_crafting_and_quests() {
     assert_eq!(slot["item"]["craft"]["prefixes"][0]["mod_id"], life["tiers"][0]["mod_id"]);
 
     // Quest rewards: PoB's checkboxes and choices; unticking one changes the stats.
-    let q = call(&mut e, "config_options", json!({}));
+    if Channel::from_env() == Channel::Stable {
+        stable_quest_options(&mut e);
+    } else {
+        quest_passives(&mut e);
+    }
+}
+
+// PoB2 v0.26.0: the Quest Rewards config section.
+fn stable_quest_options(e: &mut Engine) {
+    let q = call(e, "config_options", json!({}));
     let options = q["options"].as_array().unwrap();
     assert!(options.iter().any(|o| o["type"] == "list"), "{q}");
     let manor = options
@@ -825,8 +836,8 @@ fn gem_details_crafting_and_quests() {
         .find(|o| o["label"] == "Act 1: Ogham Manor")
         .unwrap_or_else(|| panic!("{q}"));
     assert_eq!(manor["value"], true);
-    let before = stat(&call(&mut e, "get_state", json!({})), "Life");
-    let r = call(&mut e, "set_config", json!({ "var": manor["var"], "value": false }));
+    let before = stat(&call(e, "get_state", json!({})), "Life");
+    let r = call(e, "set_config", json!({ "var": manor["var"], "value": false }));
     assert!(stat(&r, "Life") < before);
     let venom = options
         .iter()
@@ -835,8 +846,8 @@ fn gem_details_crafting_and_quests() {
     let choice = venom["list"][1]["value"].clone();
     let mut values = serde_json::Map::new();
     values.insert(venom["var"].as_str().unwrap().to_string(), choice.clone());
-    call(&mut e, "set_config", json!({ "values": values }));
-    let q = call(&mut e, "config_options", json!({}));
+    call(e, "set_config", json!({ "values": values }));
+    let q = call(e, "config_options", json!({}));
     let venom = q["options"]
         .as_array()
         .unwrap()
@@ -844,6 +855,37 @@ fn gem_details_crafting_and_quests() {
         .find(|o| o["label"] == "Act 3: Venom Crypts")
         .unwrap();
     assert_eq!(venom["value"], choice);
+}
+
+// Newer PoB2: PoE2 1.0's quest rewards are free passives on the tree, listed
+// in the same shape; taking one costs no passive point.
+fn quest_passives(e: &mut Engine) {
+    let q = call(e, "config_options", json!({}));
+    assert_eq!(q["quest_passives"], true, "{q}");
+    let options = q["options"].as_array().unwrap();
+    assert!(options.len() >= 15, "{q}");
+    let tattoo = options
+        .iter()
+        .find(|o| o["label"] == "Tattoo of Ngamahu")
+        .unwrap_or_else(|| panic!("{q}"));
+    assert_eq!(tattoo["type"], "list");
+    assert_eq!(tattoo["value"], "None");
+    let fire = tattoo["list"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["label"].as_str().unwrap().contains("Fire Resistance"))
+        .unwrap_or_else(|| panic!("{tattoo}"))["value"]
+        .clone();
+    let before = call(e, "get_state", json!({}));
+    let r = call(e, "set_config", json!({ "var": tattoo["var"], "value": fire }));
+    assert_eq!(stat(&r, "FireResist"), stat(&before, "FireResist") + 5.0);
+    assert_eq!(r["build"]["level"], before["build"]["level"], "quest passives cost no points");
+    let q = call(e, "config_options", json!({}));
+    let tattoo = q["options"].as_array().unwrap().iter().find(|o| o["label"] == "Tattoo of Ngamahu").unwrap();
+    assert_eq!(tattoo["value"], fire);
+    let r = call(e, "set_config", json!({ "var": tattoo["var"], "value": "None" }));
+    assert_eq!(stat(&r, "FireResist"), stat(&before, "FireResist"));
 }
 
 #[test]

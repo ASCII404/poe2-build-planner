@@ -291,10 +291,19 @@ end
 -- points until the next act.
 local function questPointsBy(level)
 	local points = 0
-	for _, quest in ipairs(data.questRewards or { }) do
-		if quest.questPoints and (quest.AreaLevel or 0) <= level then
-			points = points + quest.questPoints
+	if data.questRewards then
+		for _, quest in ipairs(data.questRewards) do
+			if quest.questPoints and (quest.AreaLevel or 0) <= level then
+				points = points + quest.questPoints
+			end
 		end
+		return points
+	end
+	-- Newer PoB2 (dev after v0.26.0) dropped its quest list and keeps only
+	-- a per-act table: {level = act area level, questPoints = points so far}.
+	local b = main.modes["BUILD"] or build
+	for _, act in ipairs(b and b.acts or { }) do
+		if act.level <= level then points = math.max(points, act.questPoints) end
 	end
 	return points
 end

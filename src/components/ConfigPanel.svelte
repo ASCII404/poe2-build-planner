@@ -13,13 +13,15 @@
   let { busy, stamp, onSet }: Props = $props();
 
   let options = $state<ConfigOption[]>([]);
+  // Newer PoB2 (Beta): PoE2 1.0's quest rewards are free passives on the tree.
+  let questPassives = $state(false);
   let error = $state("");
   $effect(() => {
     void stamp;
     let stale = false;
     editor
       .configOptions("Quest Rewards")
-      .then((r) => { if (!stale) { options = r.options; error = ""; } })
+      .then((r) => { if (!stale) { options = r.options; questPassives = r.quest_passives === true; error = ""; } })
       .catch((e) => { if (!stale) error = String(e); });
     return () => { stale = true; };
   });
@@ -43,10 +45,18 @@
       <span class="spacer"></span>
       <button class="small" onclick={() => setAll(!allOn)} disabled={busy}>{allOn ? "Untick all" : "Tick all"}</button>
     </header>
-    <p class="hint">
-      The stat rewards you've collected in the campaign. Untick the ones you skipped, and pick the reward you chose where a quest
-      offers a choice. Path of Building always counts the quests that give passive skill points, so the point total follows your level.
-    </p>
+    {#if questPassives}
+      <p class="hint">
+        The campaign's permanent rewards, which PoE2 1.0 gives as free passives. Tick the ones you've collected and pick the reward you
+        chose where there's a choice. They cost no passive points. Path of Building always counts the quests that give passive skill
+        points, so the point total follows your level.
+      </p>
+    {:else}
+      <p class="hint">
+        The stat rewards you've collected in the campaign. Untick the ones you skipped, and pick the reward you chose where a quest
+        offers a choice. Path of Building always counts the quests that give passive skill points, so the point total follows your level.
+      </p>
+    {/if}
     {#if error}<p class="err">{error}</p>{/if}
     <div class="rows">
       {#each options as o (o.var)}

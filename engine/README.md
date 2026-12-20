@@ -14,6 +14,18 @@ The desktop app calculates builds with Path of Building 2 (PoB2), run headless.
 
 PoB2 (v0.25 and later) uses syntax that LuaJIT only gained in July 2026 (`x += 1`), so distro and older Windows LuaJIT builds can't run it. LuaJIT builds from October 2026 onward read a leading `#` as a line-number directive and reject the `#@` header line on PoB's files. We pin `luajit-src` to a September 2026 LuaJIT (`=210.7.4`), and `bridge.lua` also blanks those header lines, so newer LuaJIT versions keep working.
 
+## Keeping up with game patches
+
+Every number the app shows comes from PoB2 (plus our small rules pack in `lua/ext_rules_tree.lua` for tree lines PoB2 can't read yet). So "the app supports a new patch" means: move the pins to a PoB2 that supports it.
+
+1. `npm run check-updates` says whether PoB2 has a newer release (Stable) or newer dev commits (Beta), and which PoE2 versions [poe2db.tw](https://poe2db.tw/us/) lists.
+2. Move the pin(s) in `pob2.json`, then `npm run fetch-pob2`, `python scripts/make-tree-string-ids.py`, and the engine tests on both channels (`npm run test:engine`, `POB2_CHANNEL=stable npm run test:engine`).
+3. Re-import game data (item art, Atlas, keywords) from the game install after a patch.
+
+poe2db.tw is a reference for people: patch notes, hotfix lists and exact values, useful for checking PoB2's numbers and for writing rules-pack entries. It is not a calculation engine, it has no API, its content is CC BY-NC-SA and the game data in it belongs to Grinding Gear Games, so the app never downloads or bundles anything from it. The app's own game data comes from PoB2 and from the player's game install.
+
+PoB2 dev after v0.26.0 turned PoE2 1.0's campaign rewards into free passives on the tree (`QuestFlagRewardPassive*`) and removed its Quest Rewards config section. On that engine `config_options` lists those passives instead (`quest_passives: true`, vars `questnode:<id>`), `set_config` takes and removes them without spending points, and the level follows PoB's per-act quest point table.
+
 ## Protocol
 
 One JSON object per line. Requests go to the host's stdin, answers come from its stdout. Everything PoB prints goes to stderr.

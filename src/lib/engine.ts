@@ -485,7 +485,8 @@ export const editor = {
     call<GemDetails>("gem_details", { ...args }),
   craftOptions: (base_id: string) => call<CraftOptions>("craft_options", { base_id }),
   craftPreview: (craft: CraftSpec, slot?: string) => call<CraftPreview>("craft_preview", { craft, slot }),
-  configOptions: (section?: string) => call<{ section: string; options: ConfigOption[] }>("config_options", { section }),
+  configOptions: (section?: string) =>
+    call<{ section: string; options: ConfigOption[]; quest_passives?: boolean }>("config_options", { section }),
   setConfig: (values: Record<string, boolean | string | number>) => call<EditorResult>("set_config", { values }),
   unequipItem: (slot: string) => call<EditorResult>("unequip_item", { slot }),
   importBuildFile: (json: string, level?: number, steps?: number) =>

@@ -401,6 +401,36 @@ return function(ctx)
 		return node
 	end
 
+	-- PoE2 1.0's quest reward passives (newer PoB2) are free nodes with no
+	-- links: they cost no point and need no path, so they are set directly.
+	-- effectId picks the reward on a node that offers a choice.
+	local function isQuestNode(node)
+		return node.isFreeAllocate and tostring(node.stringId or ""):match("^QuestFlagRewardPassive") ~= nil
+	end
+	local function allocQuestNode(spec, node, effectId)
+		local id = node.id
+		local treeNode = spec.tree.nodes[id]
+		if treeNode.isMultipleChoiceVariant then
+			if effectId then
+				spec:SwitchVariantNode(id, effectId)
+			elseif not spec.hashOverrides[id] then
+				spec:SwitchVariantNode(id, treeNode.options[1].effectId)
+			end
+		end
+		node = spec.nodes[id]
+		node.alloc = true
+		node.allocMode = 0
+		spec.allocNodes[id] = node
+	end
+	local function deallocQuestNode(spec, node)
+		local id = node.id
+		spec:DeallocSingleNode(spec.nodes[id])
+		if spec.hashOverrides[id] then
+			spec.hashOverrides[id] = nil
+			spec:ReplaceNode(spec.nodes[id], spec.tree.nodes[id])
+		end
+	end
+
 	-- Allocates the node (and the cheapest path to it) or, if it is
 	-- allocated, removes it and everything that depends on it.
 	function commands.toggle_node(req)
@@ -410,7 +440,10 @@ return function(ctx)
 		if node.type == "ClassStart" or node.type == "AscendClassStart" then
 			fail("start nodes can't be changed")
 		end
-		if node.alloc then
+		if isQuestNode(node) then
+			if node.alloc then deallocQuestNode(spec, node) else allocQuestNode(spec, node) end
+			spec:BuildAllDependsAndPaths()
+		elseif node.alloc then
 			spec:DeallocNode(node)
 		else
 			if node.ascendancyName and node.ascendancyName ~= spec.curAscendClassName then
@@ -1380,13 +1413,13 @@ return function(ctx)
 		for i, p in ipairs(file.passives or { }) do
 			local id = type(p) == "string" and p or p.id
 			local node = byString[id]
-			if not node and type(id) == "string" and id:match("^QuestFlagRewardPassive") then
-				-- poe.ninja's .build files list the quest rewards that give
-				-- passive points (QuestFlagRewardPassiveTattoo3, ...) among the
-				-- passives, to show when each point arrives. They aren't tree
-				-- nodes, and PoB already counts every quest point, so keep them
-				-- as guide steps only.
-				t_insert(steps, { step = i, name = "Passive point from a quest reward", quest = true })
+			local isQuest = type(id) == "string" and id:match("^QuestFlagRewardPassive") ~= nil
+			if not node and isQuest then
+				-- .build files list the campaign's reward passives
+				-- (QuestFlagRewardPassiveTattoo3, ...) among the passives.
+				-- PoB2 v0.26.0 has no such nodes (it counts quest rewards in
+				-- its config instead), so keep them as guide steps only.
+				t_insert(steps, { step = i, name = "Quest reward", quest = true })
 			elseif not node then
 				t_insert(unresolved, "passive " .. tostring(id))
 			else
@@ -1394,11 +1427,16 @@ return function(ctx)
 				-- guide only (guides respec between stages).
 				local inStage = type(p) ~= "table" or inInterval(p.level_interval, level)
 				if inStage and (not maxSteps or i <= maxSteps) then
-					t_insert(pending, { node = node, weaponSet = type(p) == "table" and tonumber(p.weapon_set) or 0 })
+					if isQuestNode(node) then
+						allocQuestNode(spec, node)
+					else
+						t_insert(pending, { node = node, weaponSet = type(p) == "table" and tonumber(p.weapon_set) or 0 })
+					end
 				end
 				local note = type(p) == "table" and stripMarkup(p.additional_text) or nil
 				local weaponSet = type(p) == "table" and tonumber(p.weapon_set) or 0
 				t_insert(steps, { step = i, node = node.id, name = strip(node.dn), note = note,
+					quest = isQuest or nil,
 					ascendancy = node.ascendancyName and true or nil,
 					weapon_set = weaponSet > 0 and weaponSet or nil,
 					other_stage = not inStage or nil })
@@ -2088,6 +2126,81 @@ return function(ctx)
 
 	-- The options of one config section (default "Quest Rewards"):
 	-- [{var, label, type ("check"|"list"|...), tooltip, value, list?}]
+	-- Newer PoB2 (dev after v0.26.0) has no Quest Rewards config section: in
+	-- PoE2 1.0 the campaign's permanent rewards are free passive nodes on the
+	-- tree (stringId QuestFlagRewardPassive*), some with a choice of rewards.
+	-- They are listed in the same shape as the old options, with var
+	-- "questnode:<node id>": a tick for a fixed reward, a list ("None" or
+	-- the chosen option's effect id) for a choice.
+	local QUEST_PREFIX = "questnode:"
+	local function questNodes(build)
+		local list = { }
+		for id, node in pairs(build.spec.tree.nodes) do
+			if isQuestNode(node) then
+				t_insert(list, build.spec.tree.nodes[id])
+			end
+		end
+		table.sort(list, function(a, b) return a.id < b.id end)
+		return list
+	end
+
+	local function questNodeOptions(build)
+		local spec = build.spec
+		local options = { }
+		for _, treeNode in ipairs(questNodes(build)) do
+			local id = treeNode.id
+			local alloc = spec.allocNodes[id] ~= nil
+			local entry = { var = QUEST_PREFIX .. id, label = strip(treeNode.name) }
+			if treeNode.isMultipleChoiceVariant and treeNode.options then
+				entry.type = "list"
+				entry.list = { { label = "None", value = "None" } }
+				local tip = { "Quest reward passive" }
+				for _, option in ipairs(treeNode.options) do
+					local lines = { }
+					for _, line in ipairs(option.stats or option.sd or { }) do t_insert(lines, strip(line)) end
+					t_insert(entry.list, {
+						label = strip(option.name) .. ": " .. table.concat(lines, ", "),
+						value = tostring(option.effectId),
+					})
+					t_insert(tip, strip(option.name) .. ": " .. table.concat(lines, ", "))
+				end
+				entry.tooltip = table.concat(tip, "\n")
+				local override = spec.hashOverrides[id]
+				entry.value = alloc and tostring(override and override.variantEffectId or treeNode.options[1].effectId) or "None"
+			else
+				entry.type = "check"
+				local tip = { "Quest reward passive" }
+				for _, line in ipairs(treeNode.stats or { }) do t_insert(tip, strip(line)) end
+				entry.tooltip = table.concat(tip, "\n")
+				entry.value = alloc
+			end
+			t_insert(options, entry)
+		end
+		return options
+	end
+
+	local function setQuestNode(build, name, value)
+		local spec = build.spec
+		local id = tonumber(name:sub(#QUEST_PREFIX + 1))
+		local treeNode = id and spec.tree.nodes[id]
+		if not treeNode or not isQuestNode(treeNode) then fail("unknown quest reward: " .. tostring(name)) end
+		local want = value ~= false and value ~= "None" and value ~= nil
+		if not want then
+			if spec.nodes[id].alloc then deallocQuestNode(spec, treeNode) end
+			return
+		end
+		local effectId
+		if treeNode.isMultipleChoiceVariant then
+			effectId = tonumber(value)
+			local ok = false
+			for _, option in ipairs(treeNode.options or { }) do
+				if option.effectId == effectId then ok = true end
+			end
+			if not ok then fail("not an option for " .. strip(treeNode.name) .. ": " .. tostring(value)) end
+		end
+		allocQuestNode(spec, treeNode, effectId)
+	end
+
 	function commands.config_options(req)
 		local build = requireBuild()
 		local want = req.section or "Quest Rewards"
@@ -2113,12 +2226,18 @@ return function(ctx)
 				t_insert(options, entry)
 			end
 		end
+		if want == "Quest Rewards" and #options == 0 then
+			return { section = want, options = questNodeOptions(build), quest_passives = true }
+		end
 		return { section = want, options = options }
 	end
 
 	-- Sets config options ({var, value}, or {values: {var: value}}) and
 	-- recalculates once.
 	local function setConfigValue(build, name, value)
+		if type(name) == "string" and name:sub(1, #QUEST_PREFIX) == QUEST_PREFIX then
+			return setQuestNode(build, name, value)
+		end
 		local varData
 		for _, v in ipairs(configVars()) do
 			if v.var and v.var == name then varData = v break end
@@ -2152,6 +2271,7 @@ return function(ctx)
 		else
 			setConfigValue(build, req.var, req.value)
 		end
+		build.spec:BuildAllDependsAndPaths()
 		build.configTab:BuildModList()
 		recalc(build)
 		return changed(build)
