@@ -296,7 +296,7 @@
     border: 1px solid #3d4a5c; border-radius: 4px; color: var(--text); font: inherit;
   }
   .slot:hover { border-color: #99938f; }
-  .slot.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(226, 90, 74, 0.35); }
+  .slot.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(240, 160, 48, 0.35); }
   .slot.empty { background: rgba(0, 0, 0, 0.35); border-style: dashed; border-color: #343135; }
   .slot.unique { background: linear-gradient(180deg, rgba(120, 60, 20, 0.35), rgba(20, 12, 6, 0.9)); border-color: #7a4a22; }
   .slot.rare { background: linear-gradient(180deg, rgba(110, 100, 30, 0.3), rgba(18, 16, 6, 0.9)); border-color: #6d6228; }
@@ -379,7 +379,7 @@
   .hint { color: var(--muted); font-size: 0.78rem; margin: 0 0 0.4rem; }
   .nodes { display: flex; flex-direction: column; gap: 0.35rem; }
   .node { border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.55rem; background: var(--bg); }
-  .node.notable { border-color: #8e1a10; }
+  .node.notable { border-color: #80500f; }
   .node.keystone { border-color: var(--accent); }
   .nname { font-weight: 600; font-size: 0.85rem; }
   .nline { color: #8fb3d9; font-size: 0.78rem; }

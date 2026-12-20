@@ -857,7 +857,7 @@
   .import-hint { color: var(--muted); font-size: 0.78rem; margin: 0.3rem 0; }
   .tabs { display: flex; gap: 0.25rem; padding: 0.5rem 1rem 0; border-bottom: 1px solid var(--line); align-items: flex-end; }
   .tabs button { border-radius: 6px 6px 0 0; border-bottom: none; background: transparent; color: var(--muted); }
-  .tabs button.active { background: linear-gradient(180deg, rgba(122, 20, 12, 0.45), var(--panel)); color: var(--text); border-color: var(--line); box-shadow: inset 0 2px 0 var(--accent); }
+  .tabs button.active { background: linear-gradient(180deg, rgba(107, 63, 10, 0.45), var(--panel)); color: var(--text); border-color: var(--line); box-shadow: inset 0 2px 0 var(--accent); }
   .summary { margin-left: auto; color: var(--muted); font-size: 0.85rem; padding-bottom: 0.4rem; }
   .panels { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
   .tabs.covered button.active { background: transparent; color: var(--muted); border-color: var(--line); }

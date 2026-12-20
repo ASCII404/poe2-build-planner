@@ -70,16 +70,16 @@
   const COLORS = {
     background: 0x0d0c0e,
     edge: 0x2c2a2d,
-    edgeAlloc: 0xe25a4a,
+    edgeAlloc: 0xf0a030,
     edgePath: 0xd8d2cc,
     node: 0x211f22,
     nodeRing: 0x6b6562,
     notableRing: 0x8f8884,
     keystoneRing: 0xb8aea8,
-    alloc: 0xe25a4a,
+    alloc: 0xf0a030,
     path: 0xd8d2cc,
     highlight: 0xffffff,
-    start: 0x7a140c,
+    start: 0x6b3f0a,
   };
   const EDGE_WIDTH = 22;
 

@@ -1,6 +1,6 @@
 # PoE2 Build Planner: current design, for Figma
 
-**2026-12-20: the app uses one palette: warm charcoal surfaces and a single red family.** `accent` `#E25A4A` marks small things (selected borders, active toggles, key numbers), `deep` `#7A140C` fills big ones (primary buttons, active tab and stage, selected rows as `rgba(122,20,12,.24)`), `red` `#A8241A` edges them, hover fill `#8E1A10`. Headings and titles are `text`/`muted`, not coloured. Game colours (rarity, mods, gems, filter labels) are unchanged. Section 1's core table has the new values; hard-coded tints elsewhere in this file still show the original gold/brown ones.
+**2026-12-20: the app uses one palette: warm charcoal surfaces and a single amber family.** `accent` `#f0a030` marks small things (selected borders, active toggles, key numbers), `deep` `#6b3f0a` fills big ones (primary buttons, active tab and stage, selected rows as `rgba(107,63,10,.24)`), `red` `#a8661a` edges them, hover fill `#80500f`. Headings and titles are `text`/`muted`, not coloured. Game colours (rarity, mods, gems, filter labels) are unchanged. Section 1's core table has the new values; hard-coded tints elsewhere in this file still show the original gold/brown ones.
 
 This file describes the desktop app's look as it is in the code today (main, commit `deb6248`), so it can be rebuilt in Figma and edited there. Every value comes from `src/app.css` and the `<style>` blocks in `src/App.svelte` and `src/components/*.svelte`.
 
@@ -22,11 +22,11 @@ Make these Figma colour variables (one "Dark" mode). The first nine are the app'
 | `line` | `#343135` | Every 1px border and divider |
 | `text` | `#EAE6E3` | Body text |
 | `muted` | `#99938F` | Secondary text, labels, hints, inactive tabs |
-| `accent` | `#E25A4A` | Red: title, primary button, active / selected borders, section headings, tooltips' border |
+| `accent` | `#f0a030` | Red: title, primary button, active / selected borders, section headings, tooltips' border |
 | `good` | `#7DB87A` | Positive changes, "upgrade", engine ready dot |
-| `bad` | `#F07A6A` | Negative changes, errors, danger buttons, "downgrade" |
+| `bad` | `#E5604F` | Negative changes, errors, danger buttons, "downgrade" |
 
-Rule: **deep red fills big areas, bright red marks small details, everything else stays neutral.** Primary button text `#EAE6E3`. The header bar is a gradient `#1F1D20` → `panel` with a `deep` bottom border; the active tab is a dark red gradient with a 2px `accent` top line. Passive tree: allocated `#E25A4A`, path preview light grey `#D8D2CC`, search matches white.
+Rule: **deep amber fills big areas, bright amber marks small details, everything else stays neutral.** Primary button text `#EAE6E3`. The header bar is a gradient `#1F1D20` → `panel` with a `deep` bottom border; the active tab is a deep amber gradient with a 2px `accent` top line. Passive tree: allocated `#f0a030`, path preview light grey `#D8D2CC`, search matches white.
 
 ### Game text colours (item rarity and mods)
 

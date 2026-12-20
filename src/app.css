@@ -5,18 +5,18 @@
   --line: #343135;
   --text: #eae6e3;
   --muted: #99938f;
-  --accent: #e25a4a;
+  --accent: #f0a030;
   --good: #7db87a;
-  --bad: #f07a6a;
-  /* One red family: --accent marks small things (selection, key numbers),
-     --deep fills big ones (primary buttons, selected rows), --red edges them.
-     Everything else is warm charcoal. Game colours (rarity, mods) stay. */
-  --accent-hot: #f07a6a;
-  --red: #a8241a;
-  --deep: #7a140c;
+  --bad: #e5604f;
+  /* One amber family: --accent marks small things (selection, key numbers),
+     --deep fills big ones (primary buttons, selected rows), --edge edges them.
+     Red is only for bad numbers. Everything else is warm charcoal. Game colours (rarity, mods) stay. */
+  --accent-hot: #ffb547;
+  --edge: #a8661a;
+  --deep: #6b3f0a;
   --ink: #19181a;
-  /* Big selected or highlighted areas: the dark red, see-through. */
-  --selected: rgba(122, 20, 12, 0.24);
+  /* Big selected or highlighted areas: the deep amber, see-through. */
+  --selected: rgba(107, 63, 10, 0.24);
   /* Light neutral used for passive path previews. */
   --info: #c9c2bc;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -147,15 +147,15 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
-/* Big filled buttons use the dark red; the bright colours are only their edge. */
+/* Big filled buttons use the deep amber; the bright colours are only their edge. */
 button.primary {
   background: var(--deep);
-  border-color: var(--red);
+  border-color: var(--edge);
   color: #eae6e3;
   font-weight: 600;
 }
 button.primary:hover:not(:disabled) {
-  background: #8e1a10;
+  background: #80500f;
   border-color: var(--accent);
 }
 ::selection {
