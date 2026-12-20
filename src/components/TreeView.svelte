@@ -18,6 +18,8 @@
     edges: Edge[];
     allocated: Set<number>;
     highlight?: Set<number>;
+    /** One node to point out (a search result picked from a list). */
+    focus?: number | null;
     path?: Set<number>;
     /** Game art, when downloaded. */
     art?: TreeArt | null;
@@ -35,6 +37,8 @@
     onToggle: (node: TreeNode) => void;
     onHover: (node: TreeNode | null, x: number, y: number) => void;
     onContext?: (node: TreeNode, x: number, y: number) => void;
+    /** Called when the view pans or zooms, so things drawn over a node can follow it. */
+    onView?: () => void;
   }
 
   let {
@@ -42,6 +46,7 @@
     edges,
     allocated,
     highlight = new Set(),
+    focus = null,
     path = new Set(),
     art = null,
     centreArt,
@@ -53,6 +58,7 @@
     onToggle,
     onHover,
     onContext,
+    onView,
   }: Props = $props();
 
   let host: HTMLDivElement;
@@ -263,6 +269,7 @@
     }
     for (const n of nodes) {
       if (highlight.has(n.id)) overlay.circle(n.x, n.y, nodeRadius(n) + 24).stroke({ width: 14, color: COLORS.highlight });
+      if (n.id === focus) overlay.circle(n.x, n.y, nodeRadius(n) + 48).stroke({ width: 22, color: COLORS.alloc });
     }
   }
 
@@ -316,6 +323,38 @@
     world.scale.set(next);
     world.position.set(sx - wx * next, sy - wy * next);
     keepInView();
+  }
+
+  /** Moves the view to a node, zooming in so it can be clicked. */
+  export function focusOn(node: TreeNode, scale = 0.2) {
+    if (!app || !world) return;
+    const w = app.renderer.width / app.renderer.resolution;
+    const h = app.renderer.height / app.renderer.resolution;
+    const next = clampZoom(Math.max(world.scale.x, scale), fitScale);
+    world.scale.set(next);
+    world.position.set(w / 2 - node.x * next, h / 2 - node.y * next);
+    keepInView();
+  }
+
+  /** Where a node is on screen, in page (client) coordinates. */
+  export function screenPos(node: TreeNode) {
+    if (!world || !host) return null;
+    const rect = host.getBoundingClientRect();
+    const s = world.scale.x;
+    const x = rect.left + world.position.x + node.x * s;
+    const y = rect.top + world.position.y + node.y * s;
+    const inView = x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    return { x, y, inView };
+  }
+
+  // Tell onView when the pan or zoom changed since the last frame.
+  let lastView = "";
+  function watchView() {
+    if (!world || !onView) return;
+    const key = `${world.position.x},${world.position.y},${world.scale.x}`;
+    if (key === lastView) return;
+    lastView = key;
+    onView();
   }
 
   function toWorld(sx: number, sy: number) {
@@ -416,6 +455,7 @@
         world.addChild(centre, base, live, nodeLayer, overlay);
         pixi.stage.addChild(backdrop, world);
         pixi.ticker.add(syncBackdrop);
+        pixi.ticker.add(watchView);
         pixi.renderer.on("resize", () => (needsFit ? fit() : keepInView()));
         drawBackdrop();
         drawBase();
@@ -465,6 +505,7 @@
   $effect(() => {
     void allocated;
     void highlight;
+    void focus;
     void path;
     drawLive();
   });

@@ -703,6 +703,15 @@ fn cannot_spend_more_points_than_available() {
     assert_eq!(p["max"].as_u64(), Some(123), "{p}");
     assert_eq!(p["used"].as_u64(), Some(123), "{p}");
     assert_eq!(r["build"]["level"].as_u64(), Some(100), "{p}");
+
+    // Reset passive tree: every main tree passive goes, the ascendancy's stay.
+    let asc_used = p["ascendancy_used"].as_u64().unwrap();
+    assert!(asc_used > 0, "{p}");
+    let r = call(&mut e, "reset_tree", json!({}));
+    let p = &r["editor"]["tree"]["points"];
+    assert_eq!(p["used"].as_u64(), Some(0), "{p}");
+    assert_eq!(p["ascendancy_used"].as_u64(), Some(asc_used), "{p}");
+    assert_eq!(r["build"]["level"].as_u64(), Some(1), "{p}");
     e.quit();
 }
 

@@ -29,6 +29,65 @@
   const points = $derived(data ? pointsByTree(data, allocated) : new Map<string, number>());
   const highlight = $derived(tree ? searchNodes(tree.main, search) : new Set<number>());
 
+  // The search's matches as a list: passives with the same name and tree are
+  // one row (with a count), and picking a row again moves to the next one.
+  interface Match { key: string; name: string; tree: string; stat: string; nodes: AtlasNode[]; taken: number }
+  const matches = $derived.by(() => {
+    if (!data || !highlight.size) return [] as Match[];
+    const rows = new Map<string, Match>();
+    for (const n of data.nodes) {
+      if (!highlight.has(n.id) || roots.includes(n.id)) continue;
+      const name = n.name || n.skill_id;
+      const key = `${name}\u0000${n.subtree ?? ""}`;
+      let row = rows.get(key);
+      if (!row) {
+        row = { key, name, tree: n.subtree ?? "Core", stat: n.stats[0] ?? "", nodes: [], taken: 0 };
+        rows.set(key, row);
+      }
+      row.nodes.push(n);
+      if (allocated.has(n.id)) row.taken += 1;
+    }
+    const rank = (t: string) => (t === "Notable" || t === "Keystone" ? 0 : 1);
+    return [...rows.values()].sort((a, b) => rank(a.nodes[0].type) - rank(b.nodes[0].type) || a.name.localeCompare(b.name));
+  });
+  let listOpen = $state(false);
+  let active = $state(0);
+  let nextOf = new Map<string, number>();
+  let view = $state<ReturnType<typeof TreeView>>();
+  let focused = $state<number | null>(null);
+
+  $effect(() => {
+    void search;
+    active = 0;
+    nextOf = new Map();
+    focused = null;
+  });
+
+  function pick(row: Match) {
+    const i = (nextOf.get(row.key) ?? 0) % row.nodes.length;
+    nextOf.set(row.key, i + 1);
+    view?.focusOn(row.nodes[i]);
+    focused = row.nodes[i].id;
+    // Close the list so it doesn't cover the passive; typing, a click in the
+    // box or the arrow keys open it again.
+    listOpen = false;
+  }
+
+  function onSearchKey(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      listOpen = false;
+    } else if (e.key === "ArrowDown" && matches.length) {
+      e.preventDefault();
+      listOpen = true;
+      active = (active + 1) % matches.length;
+    } else if (e.key === "ArrowUp" && matches.length) {
+      e.preventDefault();
+      active = (active - 1 + matches.length) % matches.length;
+    } else if (e.key === "Enter" && matches[active]) {
+      pick(matches[active]);
+    }
+  }
+
   onMount(async () => {
     const loaded = await loadAtlas();
     if (!loaded) {
@@ -83,7 +142,40 @@
     </div>
   {:else if tree && data}
     <div class="tools">
-      <input placeholder="Search Atlas passives (e.g. breach, rarity)" bind:value={search} />
+      <div class="search">
+        <input
+          placeholder="Search Atlas passives (e.g. breach, rarity)"
+          bind:value={search}
+          onfocus={() => (listOpen = true)}
+          onclick={() => (listOpen = true)}
+          oninput={() => (listOpen = true)}
+          onblur={() => (listOpen = false)}
+          onkeydown={onSearchKey}
+          role="combobox"
+          aria-expanded={listOpen && matches.length > 0}
+          aria-controls="atlas-matches"
+        />
+        {#if listOpen && search.trim().length >= 2}
+          <ul class="matches" id="atlas-matches" role="listbox">
+            {#each matches as row, i (row.key)}
+              <li role="option" aria-selected={i === active}>
+                <button
+                  class:active={i === active}
+                  onmousedown={(e) => e.preventDefault()}
+                  onclick={() => { active = i; pick(row); }}
+                  title={row.nodes.length > 1 ? "Click again to go to the next one" : "Show it on the tree"}
+                >
+                  <span class="m-name">{row.name}{#if row.nodes.length > 1}<span class="m-count"> ×{row.nodes.length}</span>{/if}</span>
+                  <span class="m-tree">{row.tree}{row.taken ? ` · ${row.taken} taken` : ""}</span>
+                  {#if row.stat && row.stat !== row.name}<span class="m-stat">{row.stat}</span>{/if}
+                </button>
+              </li>
+            {:else}
+              <li class="m-none">No Atlas passive matches “{search.trim()}”</li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
       {#if search.trim().length >= 2}<span class="muted">{highlight.size} found</span>{/if}
       <span class="spacer"></span>
       <span class="points">
@@ -96,10 +188,12 @@
     </div>
     <div class="area">
       <TreeView
+        bind:this={view}
         nodes={tree.main}
         edges={tree.mainEdges}
         allocated={shown}
         {highlight}
+        focus={focused}
         path={pathSet}
         {art}
         frameFor={atlasFrameName}
@@ -136,6 +230,21 @@
   .tools .muted, .tools .points { background: rgba(17, 16, 18, 0.8); padding: 0.15rem 0.45rem; border-radius: 4px; }
   .tools input { width: 280px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font: inherit; }
   .spacer { flex: 1; }
+  .search { position: relative; }
+  .matches {
+    position: absolute; top: calc(100% + 4px); left: 0; width: 360px; max-height: min(60vh, 420px); overflow-y: auto;
+    margin: 0; padding: 0.25rem; list-style: none; z-index: 3;
+    background: rgba(17, 16, 18, 0.97); border: 1px solid var(--line); border-radius: 6px;
+  }
+  .matches button {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; width: 100%; text-align: left;
+    background: none; border: 0; border-radius: 4px; padding: 0.35rem 0.5rem; color: var(--text); font: inherit; cursor: pointer;
+  }
+  .matches button:hover, .matches button.active { background: var(--panel); }
+  .m-name { font-size: 0.85rem; }
+  .m-count, .m-tree { color: var(--muted); font-size: 0.75rem; }
+  .m-stat { color: #9db0d8; font-size: 0.75rem; }
+  .m-none { color: var(--muted); font-size: 0.82rem; padding: 0.4rem 0.5rem; }
   .points { color: var(--muted); font-size: 0.85rem; }
   .points b { color: var(--text); }
   .area { position: absolute; inset: 0; }

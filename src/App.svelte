@@ -91,7 +91,9 @@
   let hover = $state<{ node: TreeNode; x: number; y: number } | null>(null);
   let preview = $state.raw<NodePreview | null>(null);
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
-  let attrMenu = $state<{ node: TreeNode; x: number; y: number } | null>(null);
+  // The "+5 to any Attribute" menu: where it was opened relative to its node
+  // (dx, dy), so it moves with the node when the tree pans or zooms.
+  let attrMenu = $state<{ node: TreeNode; x: number; y: number; dx: number; dy: number; hidden?: boolean } | null>(null);
 
   const ed = $derived(result?.editor ?? null);
   const allocated = $derived(new Set(ed?.tree.allocated ?? []));
@@ -170,9 +172,13 @@
 
   async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
     busy = true;
-    error = null;
+    // The last error stays up while the next action runs and goes only when
+    // that one succeeds: clearing it first made a repeated error (such as
+    // "not enough passive points") blink off and on, shifting the page.
     try {
-      return await fn();
+      const out = await fn();
+      error = null;
+      return out;
     } catch (e) {
       error = String(e);
       return undefined;
@@ -255,7 +261,26 @@
   }
 
   function onContext(node: TreeNode, x: number, y: number) {
-    if (node.attribute && node.options?.length) attrMenu = { node, x, y };
+    if (!node.attribute || !node.options?.length) return;
+    const p = mainTree?.screenPos(node);
+    attrMenu = { node, x, y, dx: p ? x - p.x : 0, dy: p ? y - p.y : 0 };
+  }
+
+  // The attribute menu stays on its node while the tree pans or zooms.
+  let mainTree = $state<ReturnType<typeof TreeView>>();
+  function followView() {
+    if (!attrMenu || !mainTree) return;
+    const p = mainTree.screenPos(attrMenu.node);
+    if (!p) return;
+    attrMenu = { ...attrMenu, x: p.x + attrMenu.dx, y: p.y + attrMenu.dy, hidden: !p.inView };
+  }
+
+  function resetTree() {
+    if (busy) return;
+    const used = ed?.tree.points.used ?? 0;
+    if (used > 0 && !confirm(`Remove all ${used} passive points from the passive tree? Your ascendancy passives stay.`)) return;
+    attrMenu = null;
+    apply(() => editor.resetTree());
   }
 
   function chooseAttribute(index: number) {
@@ -725,6 +750,9 @@
             <button class:active={showAscendancy} onclick={() => (showAscendancy = true)} title="Every ascendancy of your class, side by side">
               Ascendancies
             </button>
+            <button onclick={resetTree} disabled={busy || !ed?.tree.points.used} title="Remove every passive from the passive tree. Your ascendancy passives stay (Reset ascendancy clears those).">
+              Reset passive tree
+            </button>
             <button onclick={() => setAscendancy(0)} disabled={busy || !ascName} title="Remove your ascendancy passives and unlock every ascendancy again">
               Reset ascendancy
             </button>
@@ -732,6 +760,7 @@
           <div class="tree-area">
             <div class="tree-layer" class:hidden={showAscendancy}>
               <TreeView
+                bind:this={mainTree}
                 nodes={tree.main}
                 edges={tree.mainEdges}
                 {allocated}
@@ -745,6 +774,7 @@
                 onToggle={toggle}
                 {onHover}
                 {onContext}
+                onView={followView}
               />
               <div class="legend">Click a passive to allocate or remove it · drag to move · scroll to zoom · right-click "+5 to any Attribute" to choose one</div>
             </div>
@@ -849,7 +879,7 @@
   </div>
 {/if}
 
-{#if attrMenu}
+{#if attrMenu && !attrMenu.hidden && tab === "tree" && !showAscendancy}
   <div class="attr-menu" style="left: {attrMenu.x}px; top: {attrMenu.y}px">
     {#each attrMenu.node.options ?? [] as opt, i (i)}
       <button onclick={() => chooseAttribute(i + 1)}>{opt}</button>

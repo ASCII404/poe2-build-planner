@@ -511,10 +511,23 @@ return function(ctx)
 		return changed(build)
 	end
 
+	-- Removes every main tree passive (weapon set passives included). The
+	-- ascendancy's passives stay (Reset ascendancy clears those), and so do
+	-- quest reward passives, which aren't bought with points.
 	function commands.reset_tree()
 		local build = requireBuild()
-		build.spec:ResetNodes()
-		build.spec:BuildAllDependsAndPaths()
+		local spec = build.spec
+		local drop = { }
+		for id, node in pairs(spec.allocNodes) do
+			if node.type ~= "ClassStart" and node.type ~= "AscendClassStart"
+				and not node.ascendancyName and not isQuestNode(node) then
+				drop[#drop + 1] = id
+			end
+		end
+		for _, id in ipairs(drop) do
+			spec:DeallocSingleNode(spec.nodes[id])
+		end
+		spec:BuildAllDependsAndPaths()
 		build.spec:AddUndoState()
 		recalc(build)
 		return changed(build)
