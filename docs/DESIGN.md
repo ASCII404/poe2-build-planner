@@ -1,4 +1,4 @@
-# PoE2 Build Planner: current design, for Figma
+# Exile Atlas: current design, for Figma
 
 **2026-12-20: the app uses one palette: warm charcoal surfaces and a single amber family.** `accent` `#f0a030` marks small things (selected borders, active toggles, key numbers), `deep` `#6b3f0a` fills big ones (primary buttons, active tab and stage, selected rows as `rgba(107,63,10,.24)`), `red` `#a8661a` edges them, hover fill `#80500f`. Headings and titles are `text`/`muted`, not coloured. Game colours (rarity, mods, gems, filter labels) are unchanged. Section 1's core table has the new values; hard-coded tints elsewhere in this file still show the original gold/brown ones.
 

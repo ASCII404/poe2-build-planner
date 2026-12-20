@@ -199,7 +199,7 @@
               <div class="when">
                 <div>{when(b.updated_at)}</div>
                 <div class="meta" class:old title={old ? `Made for PoE2 ${formatGameVersion(b.game_version)}; the app is on ${formatGameVersion(gameVersion)}` : "The game version the build was made for (Path of Building's passive tree version)"}>
-                  PoE2 {formatGameVersion(b.game_version)} · Planner {b.planner_version ?? "unknown"}
+                  PoE2 {formatGameVersion(b.game_version)} · Exile Atlas {b.planner_version ?? "unknown"}
                 </div>
               </div>
               <div class="row-actions">

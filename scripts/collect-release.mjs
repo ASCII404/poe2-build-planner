@@ -2,11 +2,15 @@
 // After `tauri build --config src-tauri/tauri.release.conf.json`: copies the
 // installers to release-out/ with plain file names, and packs a portable
 // archive (app + engine host + engine folder) next to them.
-//   Windows: PoE2-Build-Planner_<v>_x64-setup.exe, PoE2-Build-Planner_<v>_windows-x64-portable.zip
-//   Linux:   PoE2-Build-Planner_<v>_amd64.AppImage, PoE2-Build-Planner_<v>_amd64.deb,
-//            PoE2-Build-Planner_<v>_linux-x64-portable.tar.gz
+//   Windows: Exile-Atlas_<v>_x64-setup.exe, Exile-Atlas_<v>_windows-x64-portable.zip
+//   Linux:   Exile-Atlas_<v>_amd64.AppImage, Exile-Atlas_<v>_amd64.deb,
+//            Exile-Atlas_<v>_linux-x64-portable.tar.gz
+// The app was called PoE2 Build Planner up to v0.1.2. Those versions' Update
+// button looks for the app under its old file name in the portable archive,
+// so the archive also carries it under that name (a copy on Windows, a link
+// on Linux) and the old Update button still works.
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,7 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const version = JSON.parse(readFileSync(join(root, "src-tauri", "tauri.conf.json"), "utf8")).version;
 const win = process.platform === "win32";
 const exe = win ? ".exe" : "";
-const name = "PoE2-Build-Planner";
+const name = "Exile-Atlas";
 const release = join(root, "target", "release");
 const bundle = join(release, "bundle");
 const out = join(root, "release-out");
@@ -42,12 +46,16 @@ for (const [dir, ext, label] of [
 const portableName = `${name}_${version}_${win ? "windows" : "linux"}-x64-portable`;
 const p = join(out, portableName);
 mkdirSync(p, { recursive: true });
-const appExe = `PoE2 Build Planner${exe}`;
-copyFileSync(join(release, `poe2-build-planner${exe}`), join(p, win ? appExe : "poe2-build-planner"));
+const appExe = win ? "Exile Atlas.exe" : "exile-atlas";
+const oldExe = win ? "PoE2 Build Planner.exe" : "poe2-build-planner";
+copyFileSync(join(release, `poe2-build-planner${exe}`), join(p, appExe));
 copyFileSync(join(release, `pob-engine-host${exe}`), join(p, `pob-engine-host${exe}`));
-if (!win) {
-  chmodSync(join(p, "poe2-build-planner"), 0o755);
+if (win) {
+  copyFileSync(join(p, appExe), join(p, oldExe));
+} else {
+  chmodSync(join(p, appExe), 0o755);
   chmodSync(join(p, "pob-engine-host"), 0o755);
+  symlinkSync(appExe, join(p, oldExe));
 }
 cpSync(join(root, "src-tauri", "release", "engine"), join(p, "engine"), { recursive: true });
 copyFileSync(join(root, "src-tauri", "release", "THIRD-PARTY-NOTICES.md"), join(p, "THIRD-PARTY-NOTICES.md"));
@@ -55,11 +63,12 @@ copyFileSync(join(root, "LICENSE"), join(p, "LICENSE.txt"));
 writeFileSync(
   join(p, "README.txt"),
   [
-    `PoE2 Build Planner ${version} (portable)`,
+    `Exile Atlas ${version} (portable)`,
     "",
     win
       ? `Start "${appExe}". Keep pob-engine-host.exe and the engine folder next to it.`
-      : "Start ./poe2-build-planner. Keep pob-engine-host and the engine folder next to it.",
+      : "Start ./exile-atlas. Keep pob-engine-host and the engine folder next to it.",
+    `"${oldExe}" is the same app under its name before the rename to Exile Atlas, kept so older versions can update.`,
     win
       ? "Needs the Microsoft Edge WebView2 runtime, which Windows 10 and 11 already have."
       : "Needs WebKitGTK 4.1 (Ubuntu/Debian: sudo apt install libwebkit2gtk-4.1-0). Or use the AppImage.",

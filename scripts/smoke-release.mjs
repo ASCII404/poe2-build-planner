@@ -86,7 +86,9 @@ if (win) {
 } else {
   const deb = readdirSync(join(bundle, "deb")).find((f) => f.endsWith(".deb"));
   execFileSync("dpkg-deb", ["-x", join(bundle, "deb", deb), tmp]);
-  await check("deb", "xvfb-run", ["-a", join(tmp, "usr", "bin", "poe2-build-planner")]);
+  // The app's binary, whatever Tauri named it from the product name.
+  const bin = readdirSync(join(tmp, "usr", "bin")).find((f) => f !== "pob-engine-host");
+  await check("deb", "xvfb-run", ["-a", join(tmp, "usr", "bin", bin)]);
   const appimage = readdirSync(join(bundle, "appimage")).find((f) => f.endsWith(".AppImage"));
   await check("AppImage", "xvfb-run", ["-a", join(bundle, "appimage", appimage)], { APPIMAGE_EXTRACT_AND_RUN: "1" });
 }

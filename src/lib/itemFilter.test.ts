@@ -61,6 +61,8 @@ describe("item filter", () => {
     const twice = composeFilter(buildBlocks(gear, o), o, { label: "again", text: once }, new Date("2026-12-17"));
     expect(twice.match(/Your uniques/g)).toHaveLength(1);
     expect(stripOurs("Show\n")).toBe("Show\n");
+    // A filter made before the app was renamed is still recognised as ours.
+    expect(stripOurs(once.replace(HEADER, "# Made by PoE2 Build Planner"))).toBe(base.text + "\n");
   });
 
   it("keeps names and colours safe", () => {

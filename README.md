@@ -1,6 +1,8 @@
 <div align="center">
 
-# PoE2 Build Planner
+<img src="src-tauri/icons/128x128.png" width="96" height="96" alt="Exile Atlas logo">
+
+# Exile Atlas
 
 **A Path of Exile 2 build planner with live stats from Path of Building 2's own engine, running on your PC.**
 
@@ -43,8 +45,10 @@ Get the latest version from **[Releases](https://github.com/ASCII404/poe2-build-
 
 | System | Installer | Portable (no install) |
 |---|---|---|
-| **Windows 10/11** (64-bit) | `PoE2-Build-Planner_<version>_x64-setup.exe` | `PoE2-Build-Planner_<version>_windows-x64-portable.zip`: unzip and run `PoE2 Build Planner.exe` |
-| **Linux** (x86-64) | `PoE2-Build-Planner_<version>_amd64.deb` (Debian, Ubuntu, Mint...) | `PoE2-Build-Planner_<version>_amd64.AppImage` (any distro: `chmod +x` and run), or `..._linux-x64-portable.tar.gz` |
+| **Windows 10/11** (64-bit) | `Exile-Atlas_<version>_x64-setup.exe` | `Exile-Atlas_<version>_windows-x64-portable.zip`: unzip and run `Exile Atlas.exe` |
+| **Linux** (x86-64) | `Exile-Atlas_<version>_amd64.deb` (Debian, Ubuntu, Mint...) | `Exile-Atlas_<version>_amd64.AppImage` (any distro: `chmod +x` and run), or `..._linux-x64-portable.tar.gz` |
+
+Exile Atlas was called **PoE2 Build Planner** up to v0.1.2 (those downloads keep the old file names). Updating from it keeps your builds and settings: the Windows installer removes the old copy's shortcuts and Apps & features entry, and the portable download still contains `PoE2 Build Planner.exe` (the same app) so the old Update button can install it.
 
 Everything is included: the app, the engine and Path of Building 2. Nothing else to install on Windows 10/11 (they already have WebView2). The `.deb` and the tarball use your system's WebKitGTK 4.1 (`sudo apt install libwebkit2gtk-4.1-0`); the AppImage brings what it needs.
 

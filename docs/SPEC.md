@@ -1,4 +1,4 @@
-# PoE2 Live Build Planner
+# Exile Atlas (formerly PoE2 Live Build Planner)
 
 A Path of Exile 2 build planner that runs beside the game, notices changes to the character, recalculates stats with Path of Building 2's engine, and shows the remaining plan in the game's own Build Planner.
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { getVersion } from "@tauri-apps/api/app";
   import {
     editor,
     engineStatus,
@@ -446,6 +447,8 @@
   let itemCheckOpen = $state(false);
   let itemCheckKey = $state<string | null>(null);
   let updateInfo = $state<UpdateInfo | null>(null);
+  let appVersion = $state<string | null>(null);
+  getVersion().then((v) => (appVersion = v), () => {});
   let confirmReset = $state(false);
   let resetCount = $state(0);
   function reset() {
@@ -584,6 +587,15 @@
 
 <div class="shell">
   <header>
+    <div class="brand" title="Exile Atlas">
+      <svg class="mark" viewBox="7 7 52 50" aria-hidden="true">
+        <path d="M28 13A19 19 0 0 0 28 51V45.2A13.2 13.2 0 0 1 28 18.8Z" fill="var(--text)" />
+        <path d="M13 29H28V35H13Z" fill="var(--text)" />
+        <path d="M44 10L36.217 39.1H44ZM44 41.9H35.469L32.5 53L44 45.5Z" fill="var(--deep)" />
+        <path d="M44 10L51.783 39.1H44ZM44 41.9H52.531L55.5 53L44 45.5Z" fill="var(--accent)" />
+      </svg>
+      <span class="wordmark">Exile Atlas</span>
+    </div>
     {#if ed && tree}
       <div class="character">
         <select value={String(ed.tree.class_id)} onchange={setClass} disabled={busy} aria-label="Class">
@@ -877,6 +889,7 @@
   </div>
 
   <footer>
+    Exile Atlas{appVersion ? ` ${appVersion}` : ""} ·
     This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
     Calculations by Path of Building Community (PoE2), MIT licence.
     <DevNote>
@@ -924,6 +937,9 @@
 <style>
   .shell { height: 100vh; display: flex; flex-direction: column; }
   header { flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 0.45rem; margin-right: 0.6rem; user-select: none; }
+  .brand .mark { width: 1.85rem; height: 1.8rem; flex: none; }
+  .wordmark { font-family: "Cinzel", Georgia, serif; font-weight: 600; font-size: 1.15rem; letter-spacing: 0.06em; color: var(--text); white-space: nowrap; }
   .character { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .character select {
     background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.4rem; font: inherit;

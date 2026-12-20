@@ -74,7 +74,11 @@ export const defaultOptions = (buildName = ""): FilterOptions => ({
   styles: structuredClone(DEFAULT_STYLES),
 });
 
-export const HEADER = "# Made by PoE2 Build Planner";
+export const HEADER = "# Made by Exile Atlas";
+/** The header filters had before the app was renamed: still ours. */
+const OLD_HEADERS = ["# Made by PoE2 Build Planner"];
+/** True when the filter text was written by this app (any of its names). */
+export const isOurs = (text: string) => [HEADER, ...OLD_HEADERS].some((h) => text.replace(/^\ufeff/, "").startsWith(h));
 const BASE_MARK = "#==== Base filter:";
 
 export interface FilterBlock {
@@ -158,7 +162,7 @@ export function blockText(b: FilterBlock): string {
 /** A filter this app made: the base filter it was put on, without our rules. */
 export function stripOurs(text: string): string {
   const t = text.replace(/^\ufeff/, "");
-  if (!t.startsWith(HEADER)) return t;
+  if (!isOurs(t)) return t;
   const at = t.indexOf(BASE_MARK);
   if (at < 0) return "";
   const nl = t.indexOf("\n", at);

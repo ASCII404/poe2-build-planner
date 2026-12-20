@@ -323,21 +323,26 @@ fn install_portable(app: &AppHandle, pubkey: &str) -> Result<PathBuf, String> {
         tar.unpack(&new_root)
             .map_err(|e| format!("Couldn't unpack the update: {e}"))?;
     }
-    // The archive holds one folder (PoE2-Build-Planner_<v>_<os>-x64-portable).
+    // The archive holds one folder (Exile-Atlas_<v>_<os>-x64-portable; before
+    // the rename, PoE2-Build-Planner_...).
     let top = std::fs::read_dir(&new_root)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())
         .map(|e| e.path())
         .find(|p| p.is_dir())
         .ok_or("The update archive is empty.")?;
-    let app_name = if cfg!(target_os = "windows") {
-        "PoE2 Build Planner.exe"
+    // The app's file, by its current name first, then its name before the
+    // rename to Exile Atlas (older archives).
+    let names: &[&str] = if cfg!(target_os = "windows") {
+        &["Exile Atlas.exe", "PoE2 Build Planner.exe"]
     } else {
-        "poe2-build-planner"
+        &["exile-atlas", "poe2-build-planner"]
     };
-    if !top.join(app_name).is_file() {
-        return Err("The update archive doesn't contain the app.".into());
-    }
+    let app_name = names
+        .iter()
+        .copied()
+        .find(|n| top.join(n).is_file())
+        .ok_or("The update archive doesn't contain the app.")?;
 
     emit(app, "Installing…", Some(1.0));
     crate::stop_engine(app);

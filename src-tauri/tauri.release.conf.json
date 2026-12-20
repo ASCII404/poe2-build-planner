@@ -7,11 +7,11 @@
       "deb",
       "appimage"
     ],
-    "publisher": "PoE2 Build Planner contributors",
+    "publisher": "Exile Atlas contributors",
     "copyright": "MIT licence. Not affiliated with or endorsed by Grinding Gear Games.",
     "category": "Utility",
-    "shortDescription": "Path of Exile 2 build planner with Path of Building 2's engine",
-    "longDescription": "A Path of Exile 2 build planner that calculates stats locally with Path of Building 2's engine and exports builds to the game's Build Planner. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.",
+    "shortDescription": "Exile Atlas: Path of Exile 2 build planner with Path of Building 2's engine",
+    "longDescription": "Exile Atlas is a Path of Exile 2 build planner that calculates stats locally with Path of Building 2's engine and exports builds to the game's Build Planner. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.",
     "licenseFile": "../LICENSE",
     "externalBin": [
       "binaries/pob-engine-host"

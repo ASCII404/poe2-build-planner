@@ -155,8 +155,8 @@ jobs:
             gh release edit "$TAG" --notes-file "$notes"
           else
             if [ "$FLAVOUR" = dev ]; then
-              gh release create "$TAG" dist-release/* --target "$GITHUB_SHA" --title "PoE2 Build Planner ${TAG} (dev build)" --notes-file "$notes" --prerelease
+              gh release create "$TAG" dist-release/* --target "$GITHUB_SHA" --title "Exile Atlas ${TAG} (dev build)" --notes-file "$notes" --prerelease
             else
-              gh release create "$TAG" dist-release/* --target "$GITHUB_SHA" --title "PoE2 Build Planner ${TAG}" --notes-file "$notes"
+              gh release create "$TAG" dist-release/* --target "$GITHUB_SHA" --title "Exile Atlas ${TAG}" --notes-file "$notes"
             fi
           fi

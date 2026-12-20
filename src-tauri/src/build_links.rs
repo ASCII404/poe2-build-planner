@@ -10,7 +10,7 @@
 use std::time::Duration;
 
 pub(crate) const USER_AGENT: &str = concat!(
-    "poe2-build-planner/",
+    "exile-atlas/",
     env!("CARGO_PKG_VERSION"),
     " (desktop build planner; imports user-pasted build links)"
 );

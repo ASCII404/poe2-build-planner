@@ -1,6 +1,6 @@
 # Third-party notices
 
-PoE2 Build Planner is MIT licensed (see `LICENSE`). It builds on, bundles or
+Exile Atlas is MIT licensed (see `LICENSE`). It builds on, bundles or
 loads the following. Release builds append a generated list of every Rust crate
 and npm package compiled into the app, with its licence, at the end of the copy
 shipped with the app.
@@ -34,6 +34,9 @@ including its own third-party notices, at `engine/pob2-stable/LICENSE.md` and
 - **Tauri** (https://tauri.app), MIT or Apache-2.0.
 - **Svelte** (https://svelte.dev), MIT.
 - **PixiJS** (https://pixijs.com), MIT.
+- **Cinzel** font (https://github.com/NDISCOVER/Cinzel), SIL Open Font License 1.1,
+  Copyright 2020 The Cinzel Project Authors. Used for the Exile Atlas wordmark,
+  bundled through `@fontsource/cinzel`.
 - **dat-schema** (https://github.com/poe-tool-dev/dat-schema), MIT,
   Copyright (c) 2021 Alexander Drozdov. The app's **Game data** import
   carries a trimmed copy of its table layouts (and fetches the latest one).

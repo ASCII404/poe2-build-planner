@@ -31,7 +31,15 @@ pub struct FilterFile {
     pub ours: bool,
 }
 
-pub const HEADER: &str = "# Made by PoE2 Build Planner";
+pub const HEADER: &str = "# Made by Exile Atlas";
+/// The header filters had before the app was renamed: still ours.
+const OLD_HEADERS: [&str; 1] = ["# Made by PoE2 Build Planner"];
+
+/// True when a filter's first line says this app wrote it (any of its names).
+fn is_ours(head: &str) -> bool {
+    let head = head.trim_start_matches('\u{feff}');
+    head.starts_with(HEADER) || OLD_HEADERS.iter().any(|h| head.starts_with(h))
+}
 
 /// The game's folder from the BuildPlanner folder the app writes builds to.
 pub fn game_dir(build_planner: &Path) -> PathBuf {
@@ -90,7 +98,7 @@ fn entry(path: &Path, name: String, online: bool) -> Option<FilterFile> {
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map(|d| d.as_secs())
             .unwrap_or(0),
-        ours: head.trim_start_matches('\u{feff}').starts_with(HEADER),
+        ours: is_ours(&head),
     })
 }
 
@@ -142,7 +150,7 @@ pub fn safe_name(name: &str) -> String {
         .collect();
     clean = clean.trim().trim_matches('.').to_string();
     if clean.is_empty() {
-        clean = "Build Planner".into();
+        clean = "Exile Atlas".into();
     }
     if !clean.to_lowercase().ends_with(".filter") {
         clean.push_str(".filter");
@@ -231,6 +239,9 @@ mod tests {
         assert!(list(&g).iter().any(|f| f.name == "My build.filter" && f.ours));
         assert!(write(&g, "My build.filter", &format!("{HEADER}\nHide\n")).unwrap().replaced);
         assert!(write(&g, "NeverSink", "Hide\n").is_err());
+        // Filters written before the rename are still ours.
+        std::fs::write(g.join("Old build.filter"), "# Made by PoE2 Build Planner\nShow\n").unwrap();
+        assert!(write(&g, "Old build", &format!("{HEADER}\nHide\n")).unwrap().replaced);
         assert_eq!(std::fs::read_to_string(g.join("NeverSink.filter")).unwrap(), "Show\n");
         let _ = std::fs::remove_dir_all(&g);
     }
@@ -239,7 +250,7 @@ mod tests {
     fn safe_names_stay_in_the_folder() {
         assert_eq!(safe_name("../../x"), "-..-x.filter");
         assert_eq!(safe_name("a:b"), "a-b.filter");
-        assert_eq!(safe_name(""), "Build Planner.filter");
+        assert_eq!(safe_name(""), "Exile Atlas.filter");
         assert_eq!(safe_name("Mine.filter"), "Mine.filter");
     }
 }

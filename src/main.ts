@@ -1,6 +1,7 @@
 import { mount } from "svelte";
 import App from "./App.svelte";
 import ItemCheck from "./components/ItemCheck.svelte";
+import "@fontsource/cinzel/latin-600.css"; // the Exile Atlas wordmark (OFL)
 import "./app.css";
 
 import { initGameData } from "./lib/gameData";
