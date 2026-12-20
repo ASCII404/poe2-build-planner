@@ -71,7 +71,7 @@ jobs:
           # GGG's official passive tree export (above) and PoB's skill icons ship.
           # Atlas data, support gem art, item art and keyword texts were extracted
           # from a local game install, so the public downloads don't redistribute them.
-          rm -rf public/atlas public/item-art public/keywords.json
+          rm -rf public/atlas public/item-art public/inventory-art public/keywords.json
           rm -f public/gem-art/gem-items.json public/gem-art/gem-items.webp
       - name: Build the engine host
         run: cargo build --release --locked -p pob-engine --features host --bin pob-engine-host

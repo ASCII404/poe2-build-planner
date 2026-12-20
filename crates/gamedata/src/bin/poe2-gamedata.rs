@@ -2,6 +2,7 @@
 //!   poe2-gamedata <game folder | --find> <out dir> [--schema schema.json]
 //!   poe2-gamedata --export <art-export/files or atlas-export/files> <out dir> [--schema ...]
 //!   poe2-gamedata --tables <files dir> <out.json> [--schema ...]   (dump tables like tables.json)
+//!   poe2-gamedata --inventory <game folder> <out dir>   (only the inventory panel art, e.g. into public/)
 use std::path::PathBuf;
 
 use poe2_gamedata::{
@@ -58,6 +59,16 @@ fn main() {
                 }
             }
             println!("same {same}, differ {diff}, not staged {skipped}");
+            return;
+        }
+        "--inventory" => {
+            let mut b = Bundles::open(&PathBuf::from(pos[0])).unwrap();
+            let mut r = Reader::new(&mut b, &schema);
+            let n = poe2_gamedata::inventory::convert(&mut r, &PathBuf::from(pos[1])).unwrap();
+            println!("{n} pictures");
+            for p in r.problems {
+                eprintln!("{p}");
+            }
             return;
         }
         "--missing" => {

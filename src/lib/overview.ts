@@ -1,20 +1,127 @@
 // Helpers for the Build overview's inventory view.
 
-/** Where each gear slot sits in the inventory grid (CSS grid-area names) and its size in grid units. */
-export const DOLL_SLOTS: { slot: string; area: string; label: string; w: number; h: number }[] = [
-  { slot: "Weapon 1", area: "w1", label: "Weapon", w: 2, h: 4 },
-  { slot: "Helmet", area: "helm", label: "Helmet", w: 2, h: 2 },
-  { slot: "Weapon 2", area: "w2", label: "Off hand", w: 2, h: 4 },
-  { slot: "Amulet", area: "amu", label: "Amulet", w: 0.9, h: 1 },
-  { slot: "Ring 1", area: "r1", label: "Ring", w: 0.9, h: 1 },
-  { slot: "Body Armour", area: "body", label: "Body armour", w: 2, h: 3 },
-  { slot: "Ring 2", area: "r2", label: "Ring", w: 0.9, h: 1 },
-  { slot: "Gloves", area: "glo", label: "Gloves", w: 2, h: 2 },
-  { slot: "Belt", area: "belt", label: "Belt", w: 2, h: 1 },
-  { slot: "Boots", area: "boo", label: "Boots", w: 2, h: 2 },
+// The inventory is drawn on the game's own inventory panel art (imported
+// from the player's install into inventory-art/). Every position here is in
+// px of the 4K panel picture (1310 × 1018), measured from the painted slots,
+// and scaled to the size the panel gets on screen.
+export const PANEL_W = 1310;
+export const PANEL_H = 1018;
+const S = PANEL_W / 970; // the measurements were taken on the standard-size panel
+
+export interface Box { x: number; y: number; w: number; h: number }
+const box = (x: number, y: number, w: number, h: number): Box => ({ x: x * S, y: y * S, w: w * S, h: h * S });
+
+export interface PanelSlot extends Box {
+  /** PoB's slot name (weapons: the first set's; see weaponSlot). */
+  slot: string;
+  label: string;
+  /** Not painted on the panel: drawn with this frame when the build has the slot. */
+  frame?: "ring-slot";
+}
+
+/** The painted slots of the panel, and Ritualist's third ring where the game leaves room for it. */
+export const PANEL_SLOTS: PanelSlot[] = [
+  { slot: "Weapon 1", label: "Weapon", ...box(100, 79, 156, 312) },
+  { slot: "Weapon 2", label: "Off hand", ...box(712, 79, 156, 312) },
+  { slot: "Helmet", label: "Helmet", ...box(408, 60, 155, 155) },
+  { slot: "Amulet", label: "Amulet", ...box(600, 216, 76, 77) },
+  { slot: "Ring 3", label: "Ring", frame: "ring-slot", ...box(292, 216, 78, 77) },
+  { slot: "Ring 1", label: "Ring", ...box(292, 313, 78, 78) },
+  { slot: "Ring 2", label: "Ring", ...box(600, 313, 76, 76) },
+  { slot: "Body Armour", label: "Body armour", ...box(407, 235, 155, 233) },
+  { slot: "Gloves", label: "Gloves", ...box(215, 410, 155, 155) },
+  { slot: "Boots", label: "Boots", ...box(599, 410, 155, 155) },
+  { slot: "Belt", label: "Belt", ...box(407, 488, 155, 77) },
 ];
 
-export const BELT_SLOTS = ["Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3"];
+/** The weapon set tabs (I, II, III) sit above the main hand weapon, like in the game. */
+export const SET_TAB = { x: 100 * S, y: 79 * S - 58, w: 63, h: 54 };
+
+/** A weapon slot of a weapon set: "Weapon 1" in set 2 is "Weapon 1 Swap", in set 3 "Weapon 1 Set 3". */
+export const weaponSlot = (slot: string, set: number) =>
+  slot.startsWith("Weapon ") ? slot + (set === 2 ? " Swap" : set === 3 ? " Set 3" : "") : slot;
+
+/** The weapon set (1-3) a slot belongs to, or 0 for other slots. */
+export const slotWeaponSet = (slot: string) =>
+  !slot.startsWith("Weapon ") ? 0 : slot.endsWith(" Swap") ? 2 : slot.endsWith(" Set 3") ? 3 : 1;
+
+// Under the panel: life flask, three charms, mana flask (each picture's own
+// size, and where its slots are in it), with the extra slots either side.
+export const FLASK = { w: 162, h: 224 };
+export const CHARMS = { w: 332, h: 119 };
+export const SQUARE = 105;
+const BELT_GAP = 14;
+export const BELT_H = FLASK.h;
+export const BELT_TOP = PANEL_H + BELT_GAP;
+
+export interface BeltSlot extends Box { slot: string; label: string; charm?: number }
+/** Flasks and charms, centred under the panel. */
+export const BELT_SLOTS: BeltSlot[] = (() => {
+  const x0 = (PANEL_W - (FLASK.w * 2 + CHARMS.w + 2 * BELT_GAP)) / 2;
+  const cx = x0 + FLASK.w + BELT_GAP;
+  const cy = BELT_TOP + (FLASK.h - CHARMS.h) / 2;
+  const cell = 322 / 3;
+  return [
+    { slot: "Flask 1", label: "Life flask", x: x0 + 10, y: BELT_TOP + 9, w: 128, h: 213 },
+    ...[0, 1, 2].map((i) => ({ slot: `Charm ${i + 1}`, label: "Charm", charm: i, x: cx + 5 + i * cell + 2, y: cy + 9, w: cell - 4, h: 104 })),
+    { slot: "Flask 2", label: "Mana flask", x: cx + CHARMS.w + BELT_GAP + 25, y: BELT_TOP + 9, w: 127, h: 213 },
+  ];
+})();
+/** Where the flask and charm pictures go. */
+export const BELT_ART = (() => {
+  const x0 = (PANEL_W - (FLASK.w * 2 + CHARMS.w + 2 * BELT_GAP)) / 2;
+  return {
+    life: { x: x0, y: BELT_TOP, ...FLASK },
+    charms: { x: x0 + FLASK.w + BELT_GAP, y: BELT_TOP + (FLASK.h - CHARMS.h) / 2, ...CHARMS },
+    mana: { x: x0 + FLASK.w + CHARMS.w + 2 * BELT_GAP, y: BELT_TOP, ...FLASK },
+  };
+})();
+
+/**
+ * Slots only some builds have, in squares beside the flasks: Prospero's
+ * Coins (Assassin) on the left, Transcendent Limbs on the right.
+ */
+export const SIDE_SLOTS: BeltSlot[] = (() => {
+  const left = BELT_ART.life.x - BELT_GAP * 2;
+  const right = BELT_ART.mana.x + FLASK.w + BELT_GAP * 2;
+  const top = BELT_TOP + (FLASK.h - 2 * SQUARE - 6) / 2;
+  const sq = (slot: string, label: string, x: number, y: number) => ({ slot, label, x, y, w: SQUARE, h: SQUARE });
+  return [
+    sq("Prospero's Coin 1", "Coin", left - 2 * SQUARE - 6, top + SQUARE / 2),
+    sq("Prospero's Coin 2", "Coin", left - SQUARE, top + SQUARE / 2),
+    sq("Arm 1", "Arm", right, top),
+    sq("Arm 2", "Arm", right + SQUARE + 6, top),
+    sq("Leg 1", "Leg", right, top + SQUARE + 6),
+    sq("Leg 2", "Leg", right + SQUARE + 6, top + SQUARE + 6),
+  ];
+})();
+
+/** The whole inventory (panel and the flask row) in panel px. */
+export const INVENTORY_H = BELT_TOP + BELT_H;
+
+/**
+ * On-screen px per panel px, so the inventory fills the space it has
+ * (width × height) and keeps the game's proportions; clamped so it stays
+ * usable in small windows and isn't blown up past the 4K art.
+ */
+export function inventoryScale(width: number, height: number, min = 0.3, max = 1): number {
+  if (!(width > 0)) return min;
+  const byW = width / PANEL_W;
+  const byH = height > 0 ? height / INVENTORY_H : Infinity;
+  return Math.max(min, Math.min(max, byW, byH));
+}
+
+/**
+ * Whether to show a slot: the usual ones always; a slot only some builds get
+ * when the build has it or something is in it (Transcendent Limbs only when
+ * equipped, as every build "has" them).
+ */
+export function slotShown(entry: { slot: string; item?: unknown; locked?: boolean } | undefined, always: boolean): boolean {
+  if (!entry) return false;
+  if (always || entry.item) return true;
+  if (/^(Arm|Leg) /.test(entry.slot)) return false;
+  return !entry.locked;
+}
 
 const LABELS: Record<string, string> = {
   CombinedDPS: "DPS", TotalDPS: "DPS", Life: "Life", EnergyShield: "Energy Shield", Mana: "Mana",
@@ -77,28 +184,3 @@ const rank = (k: string) => {
 
 /** CSS class for an item rarity, matching the game's name colours. */
 export const rarityClass = (r?: string) => (r ? r.toLowerCase() : "normal");
-
-// The inventory doll's size in grid units: 6 full columns plus the two
-// narrow ring/amulet columns, 6 rows. The flask/charm row under it is 1.2
-// units tall. Spacing in px matches .doll/.gear in OverviewPanel.
-export const DOLL_GAP = 6;
-const DOLL_COLS = 6 + 2 * 0.9;
-const DOLL_ROWS = 6;
-const BELT_ROWS = 1.2;
-const DOLL_CHROME = 2 * 16 + 2; // padding + border
-const BELT_MARGIN = 8;
-
-/**
- * The size of one inventory unit in px so the gear fills the space it has
- * (width × height available to the doll and the flask/charm row), keeping
- * the in-game proportions. Clamped so it stays usable on small windows and
- * doesn't get silly on very large ones.
- */
-export function dollUnit(width: number, height: number, min = 40, max = 130): number {
-  if (!(width > 0)) return min;
-  const byW = (width - DOLL_CHROME - 7 * DOLL_GAP) / DOLL_COLS;
-  const byH = height > 0
-    ? (height - DOLL_CHROME - 5 * DOLL_GAP - BELT_MARGIN) / (DOLL_ROWS + BELT_ROWS)
-    : Infinity;
-  return Math.floor(Math.max(min, Math.min(max, byW, byH)));
-}

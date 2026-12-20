@@ -74,7 +74,7 @@
     hover it in game and press Ctrl+C, then use <b>Paste item</b>. Item text copied from Path of Building works too.
   </p>
   <div class="grid">
-    {#each slots as s (s.slot)}
+    {#each slots.filter((s) => !s.locked || s.item) as s (s.slot)}
       <div class="slot">
         <div class="slot-head">
           <span class="slot-name">{s.slot}</span>

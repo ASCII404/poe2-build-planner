@@ -290,16 +290,18 @@ fn describe(descs: &[Desc], stat_values: &[(String, f64)]) -> Vec<String> {
     lines
 }
 
-struct Sprite {
-    path: String,
-    top: u32,
-    left: u32,
-    width: u32,
-    height: u32,
+pub(crate) struct Sprite {
+    pub path: String,
+    /// x offset in the sheet (the list calls it "top").
+    pub top: u32,
+    /// y offset in the sheet.
+    pub left: u32,
+    pub width: u32,
+    pub height: u32,
 }
 
 /// Art/UIImages1.txt: `"Name" "Sheet.dds" x1 y1 x2 y2` per line (UTF-16).
-fn parse_sprites(raw: &[u8]) -> HashMap<String, Sprite> {
+pub(crate) fn parse_sprites(raw: &[u8]) -> HashMap<String, Sprite> {
     let text = if raw.len() >= 2 && raw[1] == 0 || raw.starts_with(&[0xff, 0xfe]) {
         let start = if raw.starts_with(&[0xff, 0xfe]) { 2 } else { 0 };
         let units: Vec<u16> = raw[start..]

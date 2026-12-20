@@ -879,3 +879,94 @@ fn check_item_compares_a_copied_item_in_every_slot_it_fits() {
     assert!(bad.is_err());
     e.quit();
 }
+
+#[test]
+fn extra_slots_open_with_the_ascendancy_that_grants_them() {
+    let mut e = engine();
+    call(&mut e, "new_build", json!({}));
+    let slot = |r: &Value, name: &str| -> Value {
+        r["editor"]["items"]["slots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["slot"] == name)
+            .cloned()
+            .unwrap_or_else(|| panic!("no slot {name}"))
+    };
+    let tree = call(&mut e, "get_tree", json!({}));
+    let classes = tree["classes"].as_array().unwrap();
+    let nodes = tree["nodes"].as_array().unwrap();
+    let node = |name: &str| {
+        nodes.iter().find(|n| n["name"] == name).unwrap()["id"]
+            .as_u64()
+            .unwrap()
+    };
+    let pick = |e: &mut Engine, class: &str, asc: &str| {
+        let c = classes.iter().find(|c| c["name"] == class).unwrap();
+        call(e, "set_class", json!({ "class_id": c["id"] }));
+        let a = c["ascendancies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["name"] == asc)
+            .unwrap();
+        call(e, "set_ascendancy", json!({ "ascendancy_id": a["id"] }))
+    };
+
+    // Duelist: a third weapon set once Master at Arms takes Manifold Master.
+    let r = pick(&mut e, "Duelist", "Master at Arms");
+    assert_eq!(
+        slot(&r, "Weapon 1 Set 3")["locked"],
+        true,
+        "{}",
+        slot(&r, "Weapon 1 Set 3")
+    );
+    assert_eq!(slot(&r, "Ring 3")["locked"], true);
+    assert!(slot(&r, "Weapon 1 Swap")["locked"].is_null());
+    let r = call(
+        &mut e,
+        "toggle_node",
+        json!({ "node": node("Manifold Master") }),
+    );
+    assert!(
+        slot(&r, "Weapon 1 Set 3")["locked"].is_null(),
+        "{}",
+        slot(&r, "Weapon 1 Set 3")
+    );
+    assert!(slot(&r, "Weapon 2 Set 3")["locked"].is_null());
+
+    // Huntress: a third ring with Ritualist's Unfurled Finger; a ring then fits there too.
+    let r = pick(&mut e, "Huntress", "Ritualist");
+    assert_eq!(slot(&r, "Ring 3")["locked"], true);
+    let r = call(
+        &mut e,
+        "toggle_node",
+        json!({ "node": node("Unfurled Finger") }),
+    );
+    assert!(
+        slot(&r, "Ring 3")["locked"].is_null(),
+        "{}",
+        slot(&r, "Ring 3")
+    );
+    let text = "Rarity: Rare\nGale Loop\nRuby Ring\n+40 to maximum Life\n";
+    let checked = call(&mut e, "check_item", json!({ "text": text }));
+    let fits: Vec<&str> = checked["slots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["slot"].as_str().unwrap())
+        .collect();
+    assert_eq!(fits, vec!["Ring 1", "Ring 2", "Ring 3"], "{checked}");
+    for _ in 0..3 {
+        call(&mut e, "equip_item", json!({ "text": text }));
+    }
+    let r = call(&mut e, "get_state", json!({}));
+    assert_eq!(slot(&r, "Ring 3")["item"]["base"], "Ruby Ring");
+    // Charm slots come from the belt: none yet.
+    assert_eq!(
+        r["editor"]["items"]["charm_slots"], 0,
+        "{}",
+        r["editor"]["items"]
+    );
+    e.quit();
+}

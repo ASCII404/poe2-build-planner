@@ -254,7 +254,12 @@ export interface EditorState {
     points: { used: number; max?: number; ascendancy_used: number; ascendancy_max: number };
   };
   skills: { groups: SkillGroup[]; main_group: number };
-  items: { slots: { slot: string; item?: ItemInfo }[] };
+  items: {
+    /** locked: a slot only some builds get (third weapon set, third ring, Prospero's Coins) that this build hasn't unlocked. */
+    slots: { slot: string; item?: ItemInfo; locked?: boolean }[];
+    /** How many charm slots the build has (0-3, from the belt). */
+    charm_slots?: number;
+  };
 }
 
 export interface EditorResult extends CalcResult {

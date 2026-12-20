@@ -11,6 +11,8 @@ export interface GameDataSummary {
   uniques: number;
   keywords: number;
   atlas_nodes: number;
+  /** Inventory panel pictures (missing in imports made before the app read them). */
+  inventory?: number;
   problems: string[];
 }
 

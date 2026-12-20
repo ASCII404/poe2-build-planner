@@ -7,7 +7,13 @@
   import { hideTip, showTip } from "../lib/tooltip.svelte";
   import { editor, type EditorResult, type ItemImpact, type SkillDamage } from "../lib/engine";
   import { gemColor } from "../lib/gems";
-  import { BELT_SLOTS, DOLL_SLOTS, dollUnit, impactList, rarityClass } from "../lib/overview";
+  import {
+    BELT_ART, BELT_SLOTS, INVENTORY_H, PANEL_H, PANEL_SLOTS, PANEL_W, SET_TAB, SIDE_SLOTS,
+    impactList, inventoryScale, rarityClass, slotShown, slotWeaponSet, weaponSlot, type Box,
+  } from "../lib/overview";
+  import { hasInventoryArt, inventoryPicture, loadInventoryArt } from "../lib/inventoryArt.svelte";
+  import { onMount } from "svelte";
+  import { gameDataStatus } from "../lib/gameData";
   import { describeBuild } from "../lib/stats";
   import { COUNT_TIP, buildLabel, comboTotal, formatNumber, skillDps, skillLines } from "../lib/skillDamage";
   import GemIcon from "./GemIcon.svelte";
@@ -16,8 +22,9 @@
   import NotCounted from "./NotCounted.svelte";
   import { itemPicture } from "../lib/itemArt.svelte";
 
-  // One inventory grid unit in px (--u in the styles), sized from the space
-  // the gear has so it fills big windows the way the game's inventory does.
+  // The inventory's scale (screen px per px of the game's 4K panel art),
+  // sized from the space the gear has so it fills big windows the way the
+  // game's inventory does.
   let gearW = $state(0);
   let viewH = $state(0);
   let gearTop = $state(0);
@@ -28,7 +35,12 @@
     if (leftEl && gearEl) gearTop = gearEl.getBoundingClientRect().top - leftEl.getBoundingClientRect().top + leftEl.scrollTop;
   });
   // Leave a little room under the flasks so the Skills heading still peeks in.
-  const UNIT = $derived(dollUnit(gearW, viewH - gearTop - 56));
+  const K = $derived(inventoryScale(gearW, viewH - gearTop - 56));
+  const pos = (b: Box) => `left:${b.x * K}px;top:${b.y * K}px;width:${b.w * K}px;height:${b.h * K}px`;
+  onMount(() => { void loadInventoryArt(); });
+  const art = $derived(hasInventoryArt());
+  // The weapon set shown (the game's I / II / III tabs). Only the first counts in the stats.
+  let weaponSet = $state(1);
 
   interface Props {
     result: EditorResult;
@@ -41,7 +53,21 @@
   }
   let { result, active, onGoToItems, onFullDps, busy }: Props = $props();
 
+  const slotEntries = $derived(new Map(result.editor.items.slots.map((s) => [s.slot, s])));
   const slots = $derived(new Map(result.editor.items.slots.map((s) => [s.slot, s.item])));
+  const weaponSets = $derived([1, 2, 3].filter((n) => n < 3 || slotShown(slotEntries.get("Weapon 1 Set 3"), false) || slotShown(slotEntries.get("Weapon 2 Set 3"), false)));
+  // The panel's slots for the weapon set shown, and the extra ones this build has.
+  const panelSlots = $derived(
+    PANEL_SLOTS.map((p) => ({ ...p, slot: weaponSlot(p.slot, weaponSet) }))
+      .filter((p) => slotShown(slotEntries.get(p.slot), !p.frame && slotWeaponSet(p.slot) < 3)),
+  );
+  const sideSlots = $derived(SIDE_SLOTS.filter((p) => slotShown(slotEntries.get(p.slot), false)));
+  const charmSlots = $derived(result.editor.items.charm_slots);
+  const pickSet = (n: number) => {
+    weaponSet = n;
+    if (slotWeaponSet(selected)) selected = weaponSlot(selected.replace(/ (Swap|Set 3)$/, ""), n);
+  };
+  const slotTitle = (slot: string) => slot.replace(/ Swap$/, " (weapon set II)").replace(/ Set 3$/, " (weapon set III)");
   let impacts = $state.raw<Map<string, ItemImpact>>(new Map());
   let loading = $state(false);
   let failed = $state("");
@@ -101,7 +127,6 @@
       d?.energy_shield ? `${d.energy_shield} Energy Shield` : "",
       d?.ward ? `${d.ward} Ward` : "",
     ].filter(Boolean).join(" · ");
-  const shortName = (slot: string) => slot.replace(/ (\d)$/, " $1");
 </script>
 
 <div class="overview">
@@ -111,44 +136,76 @@
       {#if label}<p class="who">{describeBuild(result.build)}</p>{/if}
       <p>{equippedCount ? `${equippedCount} items equipped. Pick one to see what it does for the build.` : "No gear yet."}
         {#if loading}<span class="muted"> Calculating…</span>{/if}</p>
+      {#if !art && gameDataStatus()?.imported}
+        <p class="hint">Press <b>Game data</b> to import again and see this as the game's own inventory panel.</p>
+      {/if}
     </div>
 
     <div class="sizer" bind:clientWidth={gearW}></div>
-    <div class="gear" bind:this={gearEl} style="--u: {UNIT}px">
-    <div class="doll">
-      {#each DOLL_SLOTS as s (s.slot)}
-        {@const it = slots.get(s.slot)}
-        {@const top = impacts.get(s.slot) ? impactList(impacts.get(s.slot)!.deltas, result.stats)[0] : undefined}
-        <button
-          class="slot {rarityClass(it?.rarity)}"
-          class:empty={!it}
-          class:noart={!!it && !itemPicture(it, 10, 10)}
-          class:selected={selected === s.slot}
-          style="grid-area: {s.area}"
-          onclick={() => (selected = s.slot)}
-          title={it ? `${it.name}\n${it.base}` : `${s.label}: empty`}
-        >
-          {#if it}
-            <ItemArt item={it} maxW={s.w * UNIT - 8} maxH={s.h * UNIT - 8} />
-            <span class="iname">{it.name}</span>
-            {#if top}<span class="badge" class:bad={!top.good}>{top.label} {top.text}</span>{/if}
-          {:else}
-            <span class="slabel">{s.label}</span>
-          {/if}
+    <div class="inv" class:drawn={!art} bind:this={gearEl} style="width:{PANEL_W * K}px;height:{INVENTORY_H * K}px;--k:{K}">
+      {#if art}
+        <img class="art" src={inventoryPicture("panel")} alt="" style={pos({ x: 0, y: 0, w: PANEL_W, h: PANEL_H })} />
+        <img class="art" src={inventoryPicture("flask-life")} alt="" style={pos(BELT_ART.life)} />
+        <img class="art" src={inventoryPicture("charms")} alt="" style={pos(BELT_ART.charms)} />
+        <img class="art" src={inventoryPicture("flask-mana")} alt="" style={pos(BELT_ART.mana)} />
+      {:else}
+        <div class="drawn-panel" style={pos({ x: 0, y: 0, w: PANEL_W, h: PANEL_H })}></div>
+      {/if}
+
+      {#each weaponSets as n (n)}
+        {@const pic = inventoryPicture(`set${n}-${weaponSet === n ? "on" : "off"}`)}
+        <button class="settab" class:on={weaponSet === n} style={pos({ ...SET_TAB, x: SET_TAB.x + (n - 1) * (SET_TAB.w + 4) })}
+          onclick={() => pickSet(n)} title={n === 1 ? "Weapon set I (counted in the stats)" : `Weapon set ${"I".repeat(n)} (not counted in the stats)`}>
+          {#if pic}<img src={pic} alt={"I".repeat(n)} />{:else}{"I".repeat(n)}{/if}
         </button>
+      {/each}
+
+      {#each panelSlots as s (s.slot)}
+        {#if s.frame}
+          {@const pic = inventoryPicture(s.frame)}
+          {#if pic}<img class="art" src={pic} alt="" style={pos({ x: s.x - 8, y: s.y - 10, w: 122, h: 122 })} />{/if}
+        {/if}
+        {@render slotButton(s.slot, s.label, s, !!s.frame)}
+      {/each}
+
+      {#each BELT_SLOTS as s (s.slot)}
+        {@const blocked = s.charm !== undefined && charmSlots !== undefined && s.charm >= charmSlots && !slots.get(s.slot)}
+        {#if blocked}
+          {@const pic = inventoryPicture("charm-blocked")}
+          {#if pic}<img class="art blocked" src={pic} alt="" style={pos({ x: s.x + (s.w - 78) / 2, y: s.y + (s.h - 78) / 2, w: 78, h: 78 })} />{/if}
+        {/if}
+        {@render slotButton(s.slot, blocked ? `${s.label} (your belt has ${charmSlots} charm slot${charmSlots === 1 ? "" : "s"})` : s.label, s, !art)}
+      {/each}
+
+      {#each sideSlots as s (s.slot)}
+        {@const pic = inventoryPicture("square")}
+        {#if pic}<img class="art" src={pic} alt="" style={pos(s)} />{/if}
+        {@render slotButton(s.slot, s.label, s, true)}
       {/each}
     </div>
 
-    <div class="belt">
-      {#each BELT_SLOTS as slot (slot)}
-        {@const it = slots.get(slot)}
-        <button class="mini {rarityClass(it?.rarity)}" class:empty={!it} class:selected={selected === slot} onclick={() => (selected = slot)} title={it?.name ?? `${slot}: empty`}>
-          {#if it}<ItemArt item={it} maxW={Math.round(UNIT * 0.8)} maxH={Math.round(UNIT * 1.05)} />{/if}
-          <span>{it ? it.name : shortName(slot)}</span>
-        </button>
-      {/each}
-    </div>
-    </div>
+    {#snippet slotButton(slot: string, label: string, b: Box, showLabel: boolean)}
+      {@const it = slots.get(slot)}
+      {@const imp = impacts.get(slot)}
+      {@const top = imp ? impactList(imp.deltas, result.stats)[0] : undefined}
+      <button
+        class="slot {rarityClass(it?.rarity)}"
+        class:empty={!it}
+        class:noart={!!it && !itemPicture(it, 10, 10)}
+        class:selected={selected === slot}
+        style={pos(b)}
+        onclick={() => (selected = slot)}
+        title={it ? `${it.name}\n${it.base}` : `${label}: empty`}
+      >
+        {#if it}
+          <ItemArt item={it} maxW={b.w * K - 6} maxH={b.h * K - 6} />
+          <span class="iname">{it.name}</span>
+          {#if top}<span class="badge" class:bad={!top.good}>{top.label} {top.text}</span>{/if}
+        {:else if showLabel || !art}
+          <span class="slabel">{label}</span>
+        {/if}
+      </button>
+    {/snippet}
 
 
     <h3>Skills and damage {#if damageLoading}<span class="muted calc">Calculating…</span>{/if}</h3>
@@ -203,7 +260,7 @@
   </div>
 
   <aside class="right">
-    <div class="slot-title">{selected}</div>
+    <div class="slot-title">{slotTitle(selected)}</div>
     {#if item}
       <div class="card {rarityClass(item.rarity)}">
         <div class="card-art"><ItemArt {item} maxW={180} maxH={200} /></div>
@@ -220,8 +277,8 @@
       </div>
 
       <h3>What it does for your build</h3>
-      {#if selected.startsWith("Weapon") && selected.endsWith("Swap")}
-        <p class="muted">Swap weapons aren't counted in the stats.</p>
+      {#if slotWeaponSet(selected) > 1}
+        <p class="muted">Only weapon set I is counted in the stats.</p>
       {:else if changes.length}
         <div class="changes">
           {#each changes as c (c.key)}
@@ -271,36 +328,33 @@
   .muted { color: var(--muted); }
   h3 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 1.3rem 0 0.5rem; font-weight: 600; }
 
-  /* In-game inventory layout: weapons either side, armour in the middle. */
+  /* The game's inventory panel, with the slots laid over its painted ones. */
   .sizer { height: 0; }
-  .gear { display: flex; flex-direction: column; width: max-content; font-size: clamp(10px, calc(var(--u) * 0.19), 15px); }
-  .doll {
-    display: grid; gap: 6px; width: max-content;
-    grid-template-columns: repeat(2, var(--u)) calc(var(--u) * 0.9) repeat(2, var(--u)) calc(var(--u) * 0.9) repeat(2, var(--u));
-    grid-template-rows: repeat(6, var(--u));
-    grid-template-areas:
-      "w1 w1 . helm helm . w2 w2"
-      "w1 w1 . helm helm amu w2 w2"
-      "w1 w1 r1 body body r2 w2 w2"
-      "w1 w1 . body body . w2 w2"
-      "glo glo . body body . boo boo"
-      "glo glo . belt belt . boo boo";
-    padding: 16px; border-radius: 10px;
-    background: radial-gradient(ellipse at center, #222023 0%, #111012 100%);
+  .inv { position: relative; font-size: clamp(10px, calc(var(--k) * 20px), 15px); }
+  .inv > * { position: absolute; }
+  .art { pointer-events: none; user-select: none; }
+  .art.blocked { opacity: 0.9; }
+  .drawn-panel {
+    border-radius: 10px; background: radial-gradient(ellipse at center, #222023 0%, #111012 100%);
     border: 1px solid #343135; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
   }
+  .settab { padding: 0; border: 0; background: none; cursor: pointer; color: #c8b48a; font: inherit; font-weight: 700; }
+  .settab img { display: block; width: 100%; height: 100%; }
+  .drawn .settab { background: #1a191b; border: 1px solid #343135; border-radius: 4px 4px 0 0; }
+  .drawn .settab.on { border-color: var(--accent); color: var(--accent); }
   .slot {
-    position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.15rem;
-    padding: 0.3rem; min-width: 0; overflow: hidden; text-align: center; cursor: pointer;
-    background: linear-gradient(180deg, rgba(30, 40, 60, 0.55), rgba(12, 14, 20, 0.85));
-    border: 1px solid #3d4a5c; border-radius: 4px; color: var(--text); font: inherit;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: 0; min-width: 0; text-align: center; cursor: pointer;
+    background: transparent; border: 0; border-radius: 2px; color: var(--text); font: inherit;
+    transition: box-shadow 0.12s, background 0.12s;
   }
-  .slot:hover { border-color: #99938f; }
-  .slot.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(240, 160, 48, 0.35); }
-  .slot.empty { background: rgba(0, 0, 0, 0.35); border-style: dashed; border-color: #343135; }
-  .slot.unique { background: linear-gradient(180deg, rgba(120, 60, 20, 0.35), rgba(20, 12, 6, 0.9)); border-color: #7a4a22; }
-  .slot.rare { background: linear-gradient(180deg, rgba(110, 100, 30, 0.3), rgba(18, 16, 6, 0.9)); border-color: #6d6228; }
-  .slot.magic { background: linear-gradient(180deg, rgba(50, 50, 130, 0.35), rgba(10, 10, 24, 0.9)); border-color: #3f3f88; }
+  .slot:hover { background: rgba(255, 230, 180, 0.06); box-shadow: inset 0 0 0 1px rgba(200, 160, 100, 0.55); }
+  .slot.selected { box-shadow: inset 0 0 0 2px var(--accent), 0 0 14px rgba(240, 160, 48, 0.45); }
+  .slot.unique { background: radial-gradient(ellipse at center, rgba(175, 96, 37, 0.22), transparent 75%); }
+  .slot.rare { background: radial-gradient(ellipse at center, rgba(255, 255, 119, 0.12), transparent 75%); }
+  .slot.magic { background: radial-gradient(ellipse at center, rgba(136, 136, 255, 0.16), transparent 75%); }
+  .drawn .slot { background-color: rgba(0, 0, 0, 0.35); border: 1px dashed #343135; }
+  .drawn .slot:not(.empty) { border-style: solid; border-color: #3d4a5c; }
   .slot :global(.pic) { position: absolute; inset: 0; margin: auto; }
   .iname {
     position: absolute; left: 0; right: 0; bottom: 0; padding: 0.1em 0.2em; font-weight: 600;
@@ -308,27 +362,17 @@
     background: linear-gradient(0deg, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0)); opacity: 0; transition: opacity 0.12s;
   }
   .slot:hover .iname, .slot.selected .iname { opacity: 1; }
+  .slot:hover, .slot.selected { z-index: 1; }
   .slot.noart .iname { position: static; opacity: 1; white-space: normal; background: none; font-size: 1.05em; }
-  .slabel { font-size: 1em; color: #6b6562; }
+  .slabel { font-size: 0.95em; color: #9a8a78; text-shadow: 0 1px 2px #000; padding: 0 0.2em; }
   .badge {
-    position: absolute; top: 3px; right: 3px; z-index: 1; font-size: 0.92em; padding: 0.05em 0.3em; border-radius: 3px;
+    position: absolute; top: 3px; right: 3px; z-index: 2; font-size: 0.85em; padding: 0.05em 0.3em; border-radius: 3px;
     background: rgba(18, 32, 14, 0.88); color: var(--good); white-space: nowrap;
   }
   .badge.bad { background: rgba(40, 14, 10, 0.88); color: var(--bad); }
   .unique .iname, .card.unique .cname { color: #c07a3c; }
   .rare .iname, .card.rare .cname { color: #d9c55a; }
   .magic .iname, .card.magic .cname { color: #8888ff; }
-
-  /* Flasks and charms: one row as wide as the doll. */
-  .belt { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px; width: 0; min-width: 100%; }
-  .mini {
-    display: flex; align-items: center; gap: 0.4em; text-align: left; min-width: 0;
-    height: calc(var(--u) * 1.2); font: inherit; font-size: 1em; color: var(--text); cursor: pointer;
-    background: rgba(0, 0, 0, 0.35); border: 1px solid #3d4a5c; border-radius: 4px; padding: 0.3em; overflow: hidden;
-  }
-  .mini span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
-  .mini.empty { border-style: dashed; border-color: #343135; color: #6b6562; }
-  .mini.selected { border-color: var(--accent); }
 
   .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.5rem; }
   .skill { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.7rem; }

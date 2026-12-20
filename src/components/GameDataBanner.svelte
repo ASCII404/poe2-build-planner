@@ -76,19 +76,19 @@
   <div class="banner gamedata">
     {#if running}
       <div>
-        Getting item pictures, the Atlas tree and keyword tooltips from your Path of Exile 2 install (read-only, nothing in the game changes):
+        Getting item pictures, the inventory panel, the Atlas tree and keyword tooltips from your Path of Exile 2 install (read-only, nothing in the game changes):
         {step}… <span class="muted">({Math.round(fraction * 100)}%)</span>
       </div>
       <progress max="1" value={fraction}></progress>
     {:else if done}
-      Imported {done.bases + done.uniques} item pictures, {done.gems} gem pictures, the Atlas tree ({done.atlas_nodes} passives)
+      Imported {done.bases + done.uniques} item pictures, {done.gems} gem pictures, {done.inventory ? "the inventory panel, " : ""}the Atlas tree ({done.atlas_nodes} passives)
       and {done.keywords} keyword explanations. Reloading…
     {:else}
       <div>
         {#if status?.imported}
           Game data was imported{status.imported_at ? ` on ${when(status.imported_at)}` : ""}. Import again after a game patch to pick up new items and Atlas changes.
         {:else}
-          <b>Item pictures, support gem art, the Atlas tree and keyword tooltips</b> come from your own Path of Exile 2 install, since
+          <b>Item pictures, support gem art, the inventory panel, the Atlas tree and keyword tooltips</b> come from your own Path of Exile 2 install, since
           they're the game's files and can't be shipped with the app.
         {/if}
         The app only reads the game's files (nothing in the game is changed) and keeps the result on this PC. It takes about a minute.

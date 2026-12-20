@@ -10,6 +10,7 @@
 //! Output (the same files the dev scripts make in `public/`):
 //!   atlas/atlas.json + atlas-skills, atlas-skills-disabled, atlas-frame sheets
 //!   item-art/items.webp/.json, gem-art/gem-items.webp/.json, keywords.json,
+//!   inventory-art/ (the game's inventory panel),
 //!   info.json (what was imported, when, from where)
 
 pub mod atlas;
@@ -17,6 +18,7 @@ pub mod bundle;
 pub mod dat;
 pub mod dds;
 pub mod detect;
+pub mod inventory;
 pub mod items;
 pub mod keywords;
 pub mod sheet;
@@ -171,6 +173,8 @@ pub struct Summary {
     pub uniques: usize,
     pub keywords: usize,
     pub atlas_nodes: usize,
+    /// Inventory panel pictures (0: none, the app keeps its own look).
+    pub inventory: usize,
     pub problems: Vec<String>,
 }
 
@@ -210,6 +214,8 @@ pub fn import(
     summary.uniques = uniques;
     progress("Atlas tree", 0.82);
     summary.atlas_nodes = atlas::convert(&t, &mut r, &tmp)?;
+    progress("Inventory panel", 0.9);
+    summary.inventory = inventory::convert(&mut r, &tmp)?;
     summary.problems = r.problems.clone();
     progress("Saving", 0.98);
     sheet::write_json(

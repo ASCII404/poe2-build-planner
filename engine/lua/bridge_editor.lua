@@ -13,7 +13,35 @@ local GEAR_SLOTS = {
 	"Amulet", "Ring 1", "Ring 2", "Belt",
 	"Charm 1", "Charm 2", "Charm 3", "Flask 1", "Flask 2",
 	"Weapon 1 Swap", "Weapon 2 Swap",
+	-- Slots only some builds get (Path of Building shows them the same way):
+	-- a third weapon set (Master at Arms' Manifold Master), a third ring
+	-- (Ritualist's Unfurled Finger), Prospero's Coins (Assassin's Prospero's
+	-- Blade) and Transcendent Limbs. The engine leaves out slots it doesn't
+	-- know (Stable has no coins).
+	"Weapon 1 Set 3", "Weapon 2 Set 3", "Ring 3",
+	"Prospero's Coin 1", "Prospero's Coin 2",
+	"Arm 1", "Arm 2", "Leg 1", "Leg 2",
 }
+
+-- Weapons in a set other than the first aren't counted in the stats.
+local function offWeaponSet(slotName)
+	return slotName:match("Swap$") or slotName:match("Set 3$")
+end
+
+-- What unlocks each extra slot: a flag the build's passives set.
+local SLOT_FLAGS = {
+	["Weapon 1 Set 3"] = "AdditionalWeaponSet", ["Weapon 2 Set 3"] = "AdditionalWeaponSet",
+	["Ring 3"] = "AdditionalRingSlot",
+	["Prospero's Coin 1"] = "EnableProsperosCoins", ["Prospero's Coin 2"] = "EnableProsperosCoins",
+}
+
+-- Whether the build has this slot (extra slots need their passive).
+local function slotUnlocked(build, slotName)
+	local flag = SLOT_FLAGS[slotName]
+	if not flag then return true end
+	local env = build.calcsTab and build.calcsTab.mainEnv
+	return env and env.modDB and env.modDB:Flag(nil, flag) and true or false
+end
 
 local function fail(msg)
 	error({ msg = msg })
@@ -261,6 +289,10 @@ return function(ctx)
 			if slot then
 				local item = slot.selItemId and slot.selItemId ~= 0 and itemsTab.items[slot.selItemId] or nil
 				local entry = { slot = slotName }
+				if not slotUnlocked(build, slotName) then
+					-- The build hasn't unlocked it (an item can still sit there).
+					entry.locked = true
+				end
 				if item then
 					entry.item = {
 						id = item.id,
@@ -275,7 +307,8 @@ return function(ctx)
 				t_insert(slots, entry)
 			end
 		end
-		return { slots = slots }
+		local out = build.calcsTab and build.calcsTab.mainOutput
+		return { slots = slots, charm_slots = out and tonumber(out.CharmLimit) or nil }
 	end
 
 	local function editorState(build)
@@ -985,7 +1018,7 @@ return function(ctx)
 			local firstValid
 			for _, name in ipairs(GEAR_SLOTS) do
 				local slot = itemsTab.slots[name]
-				if slot and itemsTab:IsItemValidForSlot(item, name) then
+				if slot and slotUnlocked(build, name) and itemsTab:IsItemValidForSlot(item, name) then
 					firstValid = firstValid or name
 					if not slot.selItemId or slot.selItemId == 0 then
 						slotName = name
@@ -1098,7 +1131,7 @@ return function(ctx)
 	-- Words in passive stat text that point at this slot or item type.
 	local function itemKeywords(slotName, item)
 		local words = { }
-		local slotBase = slotName:gsub(" Swap$", ""):gsub(" %d+$", "")
+		local slotBase = slotName:gsub(" Swap$", ""):gsub(" Set 3$", ""):gsub(" %d+$", ""):gsub("^Prospero's ", "")
 		if slotBase ~= "Weapon" then
 			t_insert(words, slotBase)
 		end
@@ -1206,7 +1239,7 @@ return function(ctx)
 						energy_shield = ad.EnergyShield, ward = ad.Ward,
 					}
 				end
-				if calcFunc and not slotName:match("Swap$") then
+				if calcFunc and not offWeaponSet(slotName) then
 					local ok, without = pcall(calcFunc, { repSlotName = slotName, repItem = nil })
 					if ok and without then
 						-- Base = build without the item, compare = build as it is.
@@ -1251,7 +1284,7 @@ return function(ctx)
 		end
 		for _, slotName in ipairs(GEAR_SLOTS) do
 			local slot = itemsTab.slots[slotName]
-			if slot and not slotName:match("Swap$") and itemsTab:IsItemValidForSlot(item, slotName) then
+			if slot and not offWeaponSet(slotName) and slotUnlocked(build, slotName) and itemsTab:IsItemValidForSlot(item, slotName) then
 				local current = slot.selItemId and slot.selItemId ~= 0 and itemsTab.items[slot.selItemId] or nil
 				local entry = { slot = slotName, current = current and strip(current.title or current.name) or nil, changes = { }, deltas = { } }
 				if calcFunc then
@@ -1921,7 +1954,7 @@ return function(ctx)
 					if not slotName or used[slotName] or not itemsTab.slots[slotName] or not itemsTab:IsItemValidForSlot(item, slotName) then
 						slotName = nil
 						for _, name in ipairs(GEAR_SLOTS) do
-							if not used[name] and itemsTab.slots[name] and itemsTab:IsItemValidForSlot(item, name) then
+							if not used[name] and itemsTab.slots[name] and slotUnlocked(build, name) and itemsTab:IsItemValidForSlot(item, name) then
 								slotName = name
 								break
 							end
@@ -1966,7 +1999,7 @@ return function(ctx)
 			mods = { },
 		}
 		local calcFunc, calcBase = build.calcsTab:GetMiscCalculator(build)
-		if not (calcFunc and slotName and not slotName:match("Swap$")) then
+		if not (calcFunc and slotName and not offWeaponSet(slotName)) then
 			return result
 		end
 		if not build.itemsTab:IsItemValidForSlot(item, slotName) then

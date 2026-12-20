@@ -569,7 +569,7 @@
       <button class:active={libraryOpen} onclick={() => (libraryOpen = !libraryOpen)} disabled={status.state !== "ready"} title="Save builds in the app and open them again">Your builds</button>
       <button onclick={() => (confirmReset = true)} disabled={status.state !== "ready" || busy} title="Start over with an empty build">Reset build</button>
       <button class:active={itemCheckOpen} onclick={() => (itemCheckOpen = !itemCheckOpen)} title={`Copy an item in the game, press ${itemCheckKey ?? "the hotkey"}, see if it's an upgrade`}>Item check</button>
-      <button onclick={() => (gameDataOpen = !gameDataOpen)} title="Item pictures, the Atlas tree and keyword tooltips from your Path of Exile 2 install">Game data</button>
+      <button onclick={() => (gameDataOpen = !gameDataOpen)} title="Item pictures, the inventory panel, the Atlas tree and keyword tooltips from your Path of Exile 2 install">Game data</button>
       <button class:primary={updateInfo?.available} onclick={() => (updateOpen = !updateOpen)} title="Check for a new version of the app">{updateInfo?.available ? `Update to ${updateInfo.latest}` : "Check for update"}</button>
     </div>
     <div class="engine-box">
