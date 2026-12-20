@@ -129,15 +129,16 @@
               class:other={step.other_stage}
               disabled={busy || step.other_stage}
               onclick={() => onSteps(step.step)}
-              title={step.other_stage ? "The guide takes this passive at other levels" : "Take the passives up to this step"}
+              title={[step.name, ...noteLines(step.note), stepKind(step) || "", taken ? "Taken" : "",
+                step.other_stage ? "The guide takes this passive at other levels" : "Click to take the passives up to this step"].filter(Boolean).join("\n")}
             >
-              <span class="num">{String(step.step).padStart(2, "0")}</span>
+              <span class="num">{step.step}</span>
               <span class="step-text">
                 <span class="name">{step.name}</span>
-                {#each noteLines(step.note) as line, i (i)}<span class="note">{line}</span>{/each}
-                {#if stepKind(step)}<span class="note">{stepKind(step)}</span>{/if}
+                {#if noteLines(step.note).length || stepKind(step)}
+                  <span class="note">{[...noteLines(step.note), stepKind(step) || ""].filter(Boolean).join(" · ")}</span>
+                {/if}
               </span>
-              {#if taken}<span class="taken-tag">Taken</span>{:else if step.other_stage}<span class="other-tag">Other levels</span>{/if}
             </button>
           </li>
         {/each}
@@ -204,25 +205,26 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem 0.8rem 0.9rem; min-width: 0; }
   h3 { margin: 0; font-size: 1.1rem; font-weight: 600; color: var(--text); text-transform: none; letter-spacing: 0; }
   .hint { color: var(--muted); font-size: 0.82rem; margin: 0.35rem 0 0.7rem; }
-  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+  /* Steps flow in as many columns as fit, one line each, so long guides need little scrolling. */
+  ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.25rem; }
   .step {
-    width: 100%; display: flex; align-items: center; gap: 0.6rem; text-align: left; padding: 0.5rem 0.6rem;
+    width: 100%; height: 100%; display: flex; align-items: center; gap: 0.45rem; text-align: left; padding: 0.22rem 0.4rem;
     background: var(--bg); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; cursor: pointer;
   }
   .step:hover:not(:disabled) { border-color: var(--line); }
   .step.taken { background: var(--panel-2); }
   .num {
-    flex: none; width: 1.55rem; height: 1.55rem; display: grid; place-items: center; border-radius: 4px;
+    flex: none; min-width: 1.6rem; height: 1.35rem; padding: 0 0.15rem; box-sizing: border-box; display: grid; place-items: center; border-radius: 4px;
     border: 1px solid var(--line); color: var(--muted); font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums;
   }
   .taken .num { border-color: var(--accent); color: var(--accent); }
-  .step-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
-  .name { font-weight: 600; font-size: 0.92rem; }
+  .step-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .name, .step-text .note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name { font-weight: 600; font-size: 0.85rem; line-height: 1.25; }
+  .step-text .note { font-size: 0.74rem; line-height: 1.2; }
   .quest .name { color: var(--muted); font-style: italic; }
   .note { color: var(--muted); font-size: 0.82rem; }
   .step.other { opacity: 0.45; cursor: default; }
-  .other-tag { flex: none; color: var(--muted); font-size: 0.78rem; }
-  .taken-tag { flex: none; color: var(--good); font-size: 0.78rem; font-weight: 600; }
   .gear { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0.55rem 0.6rem; margin-top: 0.5rem; }
   .gear-name { font-weight: 600; font-size: 0.95rem; margin-top: 0.2rem; }
   .gear-name.unique { color: #c07a3c; }
