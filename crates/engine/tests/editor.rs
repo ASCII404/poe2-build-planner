@@ -585,8 +585,10 @@ fn build_file_stages_switch_passives_skills_and_gear() {
     let tree = allocated(&early);
     assert!(tree.contains(&node(plan, 0)) && tree.contains(&node(plan, 1)), "{plan}");
     assert!(!tree.contains(&node(plan, 2)) && !tree.contains(&node(plan, 3)), "{plan}");
+    // The Stable PoB2 (v0.25.0) doesn't have PoE2 1.0's Viper Strike.
+    let stable = Channel::from_env() == Channel::Stable;
     let names = gem_names(&early);
-    assert!(names.contains(&"Viper Strike".to_string()), "{names:?}");
+    assert!(stable || names.contains(&"Viper Strike".to_string()), "{names:?}");
     assert!(!names.contains(&"Ghost Dance".to_string()), "{names:?}");
     assert!(amulet(&early).is_null() || amulet(&early) != "The Anvil", "{}", amulet(&early));
     assert_ne!(early["stats"], late["stats"]);
