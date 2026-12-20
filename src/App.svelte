@@ -870,7 +870,7 @@
   }
   .tree-tools > * { pointer-events: auto; }
   .tree-tools .spacer { pointer-events: none; }
-  .tree-tools .muted { background: rgba(27, 14, 34, 0.8); padding: 0.15rem 0.45rem; border-radius: 4px; }
+  .tree-tools .muted { background: rgba(20, 19, 23, 0.8); padding: 0.15rem 0.45rem; border-radius: 4px; }
   .tree-tools input { width: 260px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font: inherit; }
   .tree-tools button.active { border-color: var(--accent); color: var(--accent); }
   .engine-box { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
@@ -888,7 +888,7 @@
   .pad { padding: 1rem; }
   .tooltip {
     position: fixed; z-index: 10; width: 320px; pointer-events: none;
-    background: rgba(27, 14, 34, 0.96); border: 1px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.75rem; font-size: 0.82rem;
+    background: rgba(20, 19, 23, 0.96); border: 1px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.75rem; font-size: 0.82rem;
   }
   .tt-name { font-weight: 600; color: var(--accent); }
   .tt-type { color: var(--muted); font-size: 0.75rem; margin-bottom: 0.3rem; }

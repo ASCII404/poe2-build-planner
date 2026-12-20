@@ -132,7 +132,7 @@
   .warn { color: var(--bad); font-size: 0.85rem; }
   .stages { display: flex; gap: 0.45rem; flex-wrap: wrap; }
   .stages button { font-weight: 600; font-size: 0.9rem; padding: 0.4rem 0.7rem; }
-  .stages button.active { background: var(--deep); border-color: var(--accent); color: #ffe7cf; opacity: 1; }
+  .stages button.active { background: var(--deep); border-color: var(--accent); color: #eee7de; opacity: 1; }
   .stage-banner {
     display: flex; align-items: center; gap: 1rem; padding: 0.7rem 0.85rem; border-radius: 6px;
     background: linear-gradient(90deg, rgba(94, 16, 108, 0.35), var(--panel)); border: 1px solid var(--red); font-size: 0.92rem;

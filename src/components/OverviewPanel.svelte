@@ -286,8 +286,8 @@
       "glo glo . body body . boo boo"
       "glo glo . belt belt . boo boo";
     padding: 16px; border-radius: 10px;
-    background: radial-gradient(ellipse at center, #3d2157 0%, #1b0e22 100%);
-    border: 1px solid #574473; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
+    background: radial-gradient(ellipse at center, #26242d 0%, #141317 100%);
+    border: 1px solid #3a3742; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
   }
   .slot {
     position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.15rem;
@@ -295,9 +295,9 @@
     background: linear-gradient(180deg, rgba(30, 40, 60, 0.55), rgba(12, 14, 20, 0.85));
     border: 1px solid #3d4a5c; border-radius: 4px; color: var(--text); font: inherit;
   }
-  .slot:hover { border-color: #9db0cd; }
+  .slot:hover { border-color: #a7a4ad; }
   .slot.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(255, 163, 25, 0.35); }
-  .slot.empty { background: rgba(0, 0, 0, 0.35); border-style: dashed; border-color: #574473; }
+  .slot.empty { background: rgba(0, 0, 0, 0.35); border-style: dashed; border-color: #3a3742; }
   .slot.unique { background: linear-gradient(180deg, rgba(120, 60, 20, 0.35), rgba(20, 12, 6, 0.9)); border-color: #7a4a22; }
   .slot.rare { background: linear-gradient(180deg, rgba(110, 100, 30, 0.3), rgba(18, 16, 6, 0.9)); border-color: #6d6228; }
   .slot.magic { background: linear-gradient(180deg, rgba(50, 50, 130, 0.35), rgba(10, 10, 24, 0.9)); border-color: #3f3f88; }
@@ -309,7 +309,7 @@
   }
   .slot:hover .iname, .slot.selected .iname { opacity: 1; }
   .slot.noart .iname { position: static; opacity: 1; white-space: normal; background: none; font-size: 1.05em; }
-  .slabel { font-size: 1em; color: #7679a0; }
+  .slabel { font-size: 1em; color: #6e6b76; }
   .badge {
     position: absolute; top: 3px; right: 3px; z-index: 1; font-size: 0.92em; padding: 0.05em 0.3em; border-radius: 3px;
     background: rgba(18, 32, 14, 0.88); color: var(--good); white-space: nowrap;
@@ -327,7 +327,7 @@
     background: rgba(0, 0, 0, 0.35); border: 1px solid #3d4a5c; border-radius: 4px; padding: 0.3em; overflow: hidden;
   }
   .mini span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
-  .mini.empty { border-style: dashed; border-color: #574473; color: #7679a0; }
+  .mini.empty { border-style: dashed; border-color: #3a3742; color: #6e6b76; }
   .mini.selected { border-color: var(--accent); }
 
   .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.5rem; }
@@ -359,12 +359,12 @@
   .chip.off { opacity: 0.4; }
 
   .slot-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 0.5rem; }
-  .card { background: #170b1d; border: 1px solid #574473; border-radius: 6px; overflow: hidden; text-align: center; }
-  .card-art { display: flex; justify-content: center; padding: 0.8rem 0 0.4rem; background: radial-gradient(ellipse at center, #3d2157 0%, #170b1d 70%); }
-  .card-head { padding: 0.5rem; background: linear-gradient(180deg, #3d2157, #24132b); border-bottom: 1px solid #574473; }
+  .card { background: #101013; border: 1px solid #3a3742; border-radius: 6px; overflow: hidden; text-align: center; }
+  .card-art { display: flex; justify-content: center; padding: 0.8rem 0 0.4rem; background: radial-gradient(ellipse at center, #26242d 0%, #101013 70%); }
+  .card-head { padding: 0.5rem; background: linear-gradient(180deg, #26242d, #18171c); border-bottom: 1px solid #3a3742; }
   .cname { font-weight: 600; }
   .cbase { color: var(--text); font-size: 0.85rem; }
-  .def { padding: 0.4rem; color: #9db0cd; font-size: 0.82rem; border-bottom: 1px solid #3d2157; }
+  .def { padding: 0.4rem; color: #a7a4ad; font-size: 0.82rem; border-bottom: 1px solid #26242d; }
   .mods { padding: 0.5rem; display: flex; flex-direction: column; gap: 0.15rem; }
   .mod { color: #8888ff; font-size: 0.82rem; }
   .mod.implicit, .mod.enchant, .mod.rune { color: #b4b4ff; }

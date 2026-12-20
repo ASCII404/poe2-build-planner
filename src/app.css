@@ -1,10 +1,10 @@
 :root {
-  --bg: #1b0e22;
-  --panel: #301939;
-  --panel-2: #3d2157;
-  --line: #574473;
-  --text: #ffe7cf;
-  --muted: #9db0cd;
+  --bg: #141317;
+  --panel: #1c1b21;
+  --panel-2: #26242d;
+  --line: #3a3742;
+  --text: #eee7de;
+  --muted: #a7a4ad;
   --accent: #ffa319;
   --good: #6ebc51;
   --bad: #f09190;
@@ -12,9 +12,9 @@
   --accent-hot: #ffd21c;
   --red: #b1385c;
   --deep: #5e106c;
-  --ink: #301939;
+  --ink: #1c1b21;
   /* Big selected or highlighted areas: the deep plum, see-through. */
-  --selected: rgba(94, 16, 108, 0.38);
+  --selected: rgba(94, 16, 108, 0.24);
   /* Cool complement for information. */
   --info: #7aa3e6;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -59,7 +59,7 @@ header {
   gap: 1rem;
   padding: 0.9rem 1.5rem;
   border-bottom: 1px solid var(--deep);
-  background: linear-gradient(180deg, #4a1a5e 0%, var(--panel) 100%);
+  background: linear-gradient(180deg, #2a2830 0%, var(--panel) 100%);
 }
 
 h1 {
@@ -149,7 +149,7 @@ button:disabled {
 button.primary {
   background: var(--deep);
   border-color: var(--red);
-  color: #ffe7cf;
+  color: #eee7de;
   font-weight: 600;
 }
 button.primary:hover:not(:disabled) {

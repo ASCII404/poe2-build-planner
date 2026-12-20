@@ -68,13 +68,13 @@
   let failed = $state<string | null>(null);
 
   const COLORS = {
-    background: 0x150a1a,
-    edge: 0x3d2157,
+    background: 0x0f0f12,
+    edge: 0x34323b,
     edgeAlloc: 0xffa319,
     edgePath: 0x7aa3e6,
-    node: 0x301939,
-    nodeRing: 0x7679a0,
-    notableRing: 0x9db0cd,
+    node: 0x25232b,
+    nodeRing: 0x77747f,
+    notableRing: 0x9a97a3,
     keystoneRing: 0xf2cba7,
     alloc: 0xffa319,
     path: 0x7aa3e6,
