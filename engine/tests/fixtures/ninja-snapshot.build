@@ -1,0 +1,706 @@
+{
+  "name": "poe.ninja snapshot - Oracle level 95",
+  "author": "poe.ninja",
+  "ascendancy": "Druid1",
+  "passives": [
+    {
+      "id": "AscendancyDruid1Small8"
+    },
+    {
+      "id": "area_attacks12"
+    },
+    {
+      "id": "attributes3"
+    },
+    {
+      "id": "attributes51"
+    },
+    {
+      "id": "AscendancyDruid1Notable2"
+    },
+    {
+      "id": "energy_shield_and_armour11"
+    },
+    {
+      "id": "minion_offence13"
+    },
+    {
+      "id": "shapeshifting1"
+    },
+    {
+      "id": "templar_druid_notable1"
+    },
+    {
+      "id": "QuestFlagRewardPassiveTattoo3"
+    },
+    {
+      "id": "jewel_slot1969"
+    },
+    {
+      "id": "rage14_"
+    },
+    {
+      "id": "shapeshifting2"
+    },
+    {
+      "id": "area_attacks1"
+    },
+    {
+      "id": "QuestFlagRewardPassiveNavaliCorpseActivated"
+    },
+    {
+      "id": "energy_shield_and_armour27"
+    },
+    {
+      "id": "AscendancyDruid1Small1"
+    },
+    {
+      "id": "melee2"
+    },
+    {
+      "id": "auras4"
+    },
+    {
+      "id": "energy_shield_and_armour3"
+    },
+    {
+      "id": "oracle_hierarchy7"
+    },
+    {
+      "id": "area_of_effect23"
+    },
+    {
+      "id": "QuestFlagRewardPassiveSpiritDraught2Used"
+    },
+    {
+      "id": "energy_shield_and_armour7"
+    },
+    {
+      "id": "passive_keystone_unwavering_stance_"
+    },
+    {
+      "id": "strength2"
+    },
+    {
+      "id": "melee12"
+    },
+    {
+      "id": "oracle_damage_and_minions3"
+    },
+    {
+      "id": "attributes48"
+    },
+    {
+      "id": "shapeshifting11"
+    },
+    {
+      "id": "QuestFlagRewardPassiveManorGargoyleUsed"
+    },
+    {
+      "id": "area_of_effect1"
+    },
+    {
+      "id": "area_attacks4"
+    },
+    {
+      "id": "auras1"
+    },
+    {
+      "id": "oracle_rage1"
+    },
+    {
+      "id": "attributes16"
+    },
+    {
+      "id": "area_of_effect4"
+    },
+    {
+      "id": "attributes84"
+    },
+    {
+      "id": "criticals68"
+    },
+    {
+      "id": "energy_shield_and_armour56_"
+    },
+    {
+      "id": "strength9"
+    },
+    {
+      "id": "strength11"
+    },
+    {
+      "id": "QuestFlagRewardPassiveMedallion"
+    },
+    {
+      "id": "strength59_"
+    },
+    {
+      "id": "intelligence41__"
+    },
+    {
+      "id": "AscendancyDruid1Small7"
+    },
+    {
+      "id": "oracle_hierarchy1"
+    },
+    {
+      "id": "attributes31"
+    },
+    {
+      "id": "area_attacks5_"
+    },
+    {
+      "id": "templar_druid_notable2"
+    },
+    {
+      "id": "strength48"
+    },
+    {
+      "id": "strength46"
+    },
+    {
+      "id": "attributes15"
+    },
+    {
+      "id": "QuestFlagRewardPassiveTattoo1_"
+    },
+    {
+      "id": "energy_shield_and_armour52"
+    },
+    {
+      "id": "area_attacks2"
+    },
+    {
+      "id": "shapeshifting36"
+    },
+    {
+      "id": "energy_shield_and_armour29_"
+    },
+    {
+      "id": "area_attacks26"
+    },
+    {
+      "id": "intelligence34"
+    },
+    {
+      "id": "shapeshifting5"
+    },
+    {
+      "id": "attributes4"
+    },
+    {
+      "id": "AscendancyDruid1Notable1"
+    },
+    {
+      "id": "intelligence72"
+    },
+    {
+      "id": "oracle_rage2"
+    },
+    {
+      "id": "AscendancyDruid1Notable7"
+    },
+    {
+      "id": "QuestFlagRewardPassiveCroneDropUsed"
+    },
+    {
+      "id": "shapeshifting8"
+    },
+    {
+      "id": "energy_shield_and_armour53"
+    },
+    {
+      "id": "strength7"
+    },
+    {
+      "id": "oracle_hierarchy3"
+    },
+    {
+      "id": "area_attacks6__"
+    },
+    {
+      "id": "shapeshifting35"
+    },
+    {
+      "id": "criticals72"
+    },
+    {
+      "id": "strength47"
+    },
+    {
+      "id": "shapeshifting24_"
+    },
+    {
+      "id": "AscendancyDruid1Start"
+    },
+    {
+      "id": "attributes83"
+    },
+    {
+      "id": "oracle_rage3"
+    },
+    {
+      "id": "QuestFlagRewardPassiveSpiritDraught1Used"
+    },
+    {
+      "id": "AscendancyDruid1Small2"
+    },
+    {
+      "id": "strength54"
+    },
+    {
+      "id": "intelligence8"
+    },
+    {
+      "id": "QuestFlagRewardPassiveWaterWheelVial-TitansHeadUsed"
+    },
+    {
+      "id": "shapeshifting37"
+    },
+    {
+      "id": "QuestFlagRewardPassiveSoulCoreConsumableUsed"
+    },
+    {
+      "id": "oracle_damage_and_minions4"
+    },
+    {
+      "id": "energy_shield_and_armour6_"
+    },
+    {
+      "id": "QuestFlagRewardPassiveKinarhaShrineActivated"
+    },
+    {
+      "id": "strength13"
+    },
+    {
+      "id": "placeholder2"
+    },
+    {
+      "id": "auras3"
+    },
+    {
+      "id": "criticals74"
+    },
+    {
+      "id": "strength10"
+    },
+    {
+      "id": "energy_shield_and_armour26"
+    },
+    {
+      "id": "shapeshifting23"
+    },
+    {
+      "id": "strength61_"
+    },
+    {
+      "id": "QuestFlagRewardPassiveSnakeLadyPotion_"
+    },
+    {
+      "id": "shaman1"
+    },
+    {
+      "id": "area_attacks8"
+    },
+    {
+      "id": "AscendancyDruid1Notable8"
+    },
+    {
+      "id": "QuestFlagRewardPassiveGemcrustSkullUsed"
+    },
+    {
+      "id": "criticals71"
+    },
+    {
+      "id": "energy_shield_and_armour8"
+    },
+    {
+      "id": "strength8"
+    },
+    {
+      "id": "attack27"
+    },
+    {
+      "id": "jewel_slot2016"
+    },
+    {
+      "id": "melee33"
+    },
+    {
+      "id": "shapeshifting26"
+    },
+    {
+      "id": "shapeshifting29"
+    },
+    {
+      "id": "strength45_"
+    },
+    {
+      "id": "minion_offence1"
+    },
+    {
+      "id": "intelligence71"
+    },
+    {
+      "id": "attributes81"
+    },
+    {
+      "id": "oracle_damage_and_minions1"
+    },
+    {
+      "id": "QuestFlagRewardPassiveTattoo2"
+    },
+    {
+      "id": "QuestFlagRewardPassiveAct4Totem"
+    },
+    {
+      "id": "oracle_damage_and_minions2"
+    },
+    {
+      "id": "strength68"
+    },
+    {
+      "id": "auras18"
+    },
+    {
+      "id": "QuestFlagRewardPassiveJusticeScaleActive"
+    },
+    {
+      "id": "shapeshifting7"
+    },
+    {
+      "id": "oracle_shapeshifting_path3",
+      "weapon_set": 1
+    },
+    {
+      "id": "wolf11",
+      "weapon_set": 1
+    },
+    {
+      "id": "criticals25_",
+      "weapon_set": 1
+    },
+    {
+      "id": "wolf18",
+      "weapon_set": 1
+    },
+    {
+      "id": "wyvern5",
+      "weapon_set": 1
+    },
+    {
+      "id": "criticals61",
+      "weapon_set": 1
+    },
+    {
+      "id": "wyvern13__",
+      "weapon_set": 1
+    },
+    {
+      "id": "wyvern12__",
+      "weapon_set": 1
+    },
+    {
+      "id": "oracle_wyvern_addon1",
+      "weapon_set": 1
+    },
+    {
+      "id": "oracle_shapeshifting_path1",
+      "weapon_set": 1
+    },
+    {
+      "id": "wyvern14",
+      "weapon_set": 1
+    },
+    {
+      "id": "wyvern1",
+      "weapon_set": 1
+    },
+    {
+      "id": "criticals2_",
+      "weapon_set": 1
+    },
+    {
+      "id": "criticals62",
+      "weapon_set": 1
+    },
+    {
+      "id": "wolf2_",
+      "weapon_set": 1
+    },
+    {
+      "id": "wolf5",
+      "weapon_set": 1
+    },
+    {
+      "id": "criticals65",
+      "weapon_set": 1
+    },
+    {
+      "id": "oracle_wyvern_addon2",
+      "weapon_set": 1
+    },
+    {
+      "id": "wyvern18",
+      "weapon_set": 1
+    },
+    {
+      "id": "criticals64",
+      "weapon_set": 1
+    },
+    {
+      "id": "wyvern4",
+      "weapon_set": 1
+    },
+    {
+      "id": "wolf1",
+      "weapon_set": 1
+    },
+    {
+      "id": "wolf6",
+      "weapon_set": 1
+    },
+    {
+      "id": "area_attacks29",
+      "weapon_set": 1
+    },
+    {
+      "id": "spells4",
+      "weapon_set": 2
+    },
+    {
+      "id": "chill_and_freeze26",
+      "weapon_set": 2
+    },
+    {
+      "id": "chill_and_freeze29",
+      "weapon_set": 2
+    },
+    {
+      "id": "strength57",
+      "weapon_set": 2
+    },
+    {
+      "id": "cast_speed2",
+      "weapon_set": 2
+    },
+    {
+      "id": "oracle_duration_physical4",
+      "weapon_set": 2
+    },
+    {
+      "id": "oracle_duration_physical3",
+      "weapon_set": 2
+    },
+    {
+      "id": "chill_and_freeze30",
+      "weapon_set": 2
+    },
+    {
+      "id": "duration15",
+      "weapon_set": 2
+    },
+    {
+      "id": "spells6",
+      "weapon_set": 2
+    },
+    {
+      "id": "duration2",
+      "weapon_set": 2
+    },
+    {
+      "id": "oracle_duration_physical8",
+      "weapon_set": 2
+    },
+    {
+      "id": "duration1_",
+      "weapon_set": 2
+    },
+    {
+      "id": "duration4",
+      "weapon_set": 2
+    },
+    {
+      "id": "duration14",
+      "weapon_set": 2
+    },
+    {
+      "id": "duration13",
+      "weapon_set": 2
+    },
+    {
+      "id": "duration8",
+      "weapon_set": 2
+    },
+    {
+      "id": "oracle_duration_physical2",
+      "weapon_set": 2
+    },
+    {
+      "id": "duration3",
+      "weapon_set": 2
+    },
+    {
+      "id": "chill_and_freeze31_",
+      "weapon_set": 2
+    },
+    {
+      "id": "oracle_duration_physical9",
+      "weapon_set": 2
+    },
+    {
+      "id": "strength58",
+      "weapon_set": 2
+    },
+    {
+      "id": "duration5",
+      "weapon_set": 2
+    },
+    {
+      "id": "oracle_duration_physical1__",
+      "weapon_set": 2
+    }
+  ],
+  "skills": [
+    {
+      "id": "Metadata/Items/Gem/SkillGemWolfShred",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemPrimalArmamentTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemMartialTempoTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemCloseCombatTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemCrescendoTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemElementalFocus"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemWolfCrossSlash",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemPrimalArmamentTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemMagnifiedEffectTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemCloseCombatTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemIngenuityTwo"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemInnervate"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemWolfLunarBlessing",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemIngenuityTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemPersistenceTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemInspirationTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemPrimalArmamentTwo"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemWolfPounce",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemIngenuityTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemEternalMark"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemChargedMark"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemBlazingCritical"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemLunarAssault",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemGlaciation"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemBhatairsVengeance"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemAncestralCallTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemPrimalArmamentTwo"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemVoltaicMark",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemPersistenceTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemEternalMark"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemChargedMark"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemMarkOfSiphoningTwo"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemFreezingMark",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemPersistenceTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemChargedMark"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemEternalMark"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemHeraldOfAsh",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemMagnifiedEffectTwo"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemFireMastery"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemParry"
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemEternalRage"
+    }
+  ]
+}

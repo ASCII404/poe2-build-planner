@@ -3,7 +3,7 @@
   // build site): level stages for skills, passives in the order to take
   // them, and the guide's gear, equipped from its uniques and gear notes.
   import type { BuildPlan } from "../lib/engine";
-  import { noteLines, slotName, stageFor, stageLevel, stageSteps, stageTitle, stepBreakdown } from "../lib/plan";
+  import { noteLines, passiveHighlights, slotName, stageFor, stageLevel, stageSteps, stageTitle, stepBreakdown } from "../lib/plan";
 
   interface Props {
     plan: BuildPlan;
@@ -22,6 +22,7 @@
   const lastStep = $derived(steps.length ? steps[steps.length - 1].step : 0);
   const allTaken = $derived(plan.steps_taken >= lastStep);
   const takenCount = $derived(steps.filter((s) => s.step <= plan.steps_taken).length);
+  const highlights = $derived(passiveHighlights(steps));
   const stepKind = (s: BuildPlan["steps"][number]) =>
     s.ascendancy ? "Ascendancy" : s.weapon_set ? `Weapon set ${s.weapon_set}` : "";
 </script>
@@ -32,10 +33,10 @@
       <h2>{plan.name}</h2>
       <p class="sub">
         {#if plan.author}by {plan.author}{/if}{#if plan.author && plan.link} · {/if}{#if plan.link}<span class="link" title="Guide link from the file">{plan.link}</span>{/if}
-        {#if !plan.author && !plan.link}A guide loaded from a .build file.{/if}
+        {#if !plan.author && !plan.link}{plan.snapshot ? "A character loaded from a .build file." : "A guide loaded from a .build file."}{/if}
       </p>
     </div>
-    <span class="loaded">Guide loaded</span>
+    <span class="loaded">{plan.snapshot ? "Build loaded" : "Guide loaded"}</span>
   </div>
 
   {#if plan.unresolved.length}
@@ -60,6 +61,41 @@
     </div>
   {/if}
 
+  {#if plan.snapshot}
+    <section class="stage-banner">
+      <div class="stage-text">
+        <div class="eyebrow">Character snapshot · Level {plan.character_level ?? plan.level}</div>
+        <div>
+          This file is one finished character, not a levelling guide: it lists the passives and skills the character has, in no particular
+          order, with no levels to take them at. All of them are loaded. The level is worked out from the passives spent.
+        </div>
+      </div>
+    </section>
+
+    <div class="columns">
+      <section class="card">
+        <h3>Passive tree</h3>
+        <p class="hint">{stepBreakdown(steps)}</p>
+        {#each [["Keystones", highlights.keystones], ["Ascendancy", highlights.ascendancy], ["Notables", highlights.notables]] as [label, names] (label)}
+          {#if names.length}
+            <div class="eyebrow muted group-label">{label} · {names.length}</div>
+            <div class="chips">
+              {#each names as name (name)}<span class="chip">{name}</span>{/each}
+            </div>
+          {/if}
+        {/each}
+        <p class="hint">See them on the tree in the Tree tab. Quest rewards are in Configuration.</p>
+      </section>
+
+      <section class="card">
+        <h3>Gear and skills</h3>
+        <p class="hint">
+          The file has no gear, no gem levels and no character level: build sites' .build exports carry only the passive tree and the skill
+          gems with their supports. The skills are in the Skills tab at gem level 20.
+        </p>
+      </section>
+    </div>
+  {:else}
   <section class="stage-banner">
     <div class="stage-text">
       <div class="eyebrow">{current ? stageTitle(current, plan.acts) : `Level ${plan.level}`} · Skills and passives</div>
@@ -136,6 +172,7 @@
       {/each}
     </section>
   </div>
+  {/if}
 </div>
 
 <style>
@@ -191,4 +228,7 @@
   pre { white-space: pre-wrap; font: inherit; font-size: 0.85rem; color: var(--text); margin: 0.25rem 0 0; }
   .tag { font-size: 0.68rem; font-weight: 500; padding: 0.02rem 0.4rem; border-radius: 999px; border: 1px solid currentColor; text-transform: none; letter-spacing: 0; }
   .tag.ok { color: var(--good); }
+  .group-label { margin-top: 0.7rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+  .chip { padding: 0.2rem 0.55rem; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); font-size: 0.85rem; }
 </style>

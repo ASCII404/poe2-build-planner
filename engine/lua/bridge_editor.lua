@@ -236,6 +236,7 @@ return function(ctx)
 			for _, gem in ipairs(group.gemList) do
 				t_insert(gems, {
 					name = gem.nameSpec,
+					id = gem.gemId,
 					level = gem.level,
 					quality = gem.quality,
 					enabled = gem.enabled ~= false,
@@ -662,7 +663,12 @@ return function(ctx)
 			local gemList = { }
 			for _, gem in ipairs(g.gems or { }) do
 				if type(gem.name) == "string" and gem.name ~= "" then
+					-- A gem id picks the gem exactly where several share a
+					-- name (Parry, Shred); it is ignored if the name changed.
+					local byId = type(gem.id) == "string" and build.data.gems[gem.id] or nil
+					if byId and byId.name ~= gem.name then byId = nil end
 					t_insert(gemList, {
+						gemId = byId and gem.id or nil,
 						nameSpec = gem.name,
 						level = tonumber(gem.level) or 20,
 						quality = tonumber(gem.quality) or 0,
@@ -1464,13 +1470,49 @@ return function(ctx)
 				local weaponSet = type(p) == "table" and tonumber(p.weapon_set) or 0
 				t_insert(steps, { step = i, node = node.id, name = strip(node.dn), note = note,
 					quest = isQuest or nil,
+					keystone = node.type == "Keystone" or nil,
+					notable = node.type == "Notable" or nil,
 					ascendancy = node.ascendancyName and true or nil,
 					weapon_set = weaponSet > 0 and weaponSet or nil,
 					other_stage = not inStage or nil })
 			end
 		end
+		-- A file that lists every passive of the tree (poe.ninja's exports of
+		-- a character do, in no particular order) is taken as it is: its
+		-- passives all at once, so nodes listed before the ones they hang off
+		-- don't get PoB's own shortest paths added (passives the character
+		-- never took). PoB keeps the ones that connect (or that an
+		-- ascendancy lets you take unconnected) and drops the rest.
+		local snapshot = false
+		if #pending > 0 and not maxSteps then
+			for _, entry in ipairs(pending) do
+				entry.node.alloc = true
+				entry.node.allocMode = entry.weaponSet or 0
+				spec.allocNodes[entry.node.id] = entry.node
+			end
+			spec:BuildAllDependsAndPaths()
+			local left = { }
+			for _, entry in ipairs(pending) do
+				if not spec.allocNodes[entry.node.id] then t_insert(left, entry) end
+			end
+			-- Nearly all of them connect: the file is the whole tree, and the
+			-- few left over are passives PoB's tree data can't reach the way
+			-- the game does. They are listed, not pathed to.
+			snapshot = #left <= #pending * 0.1
+			if not snapshot then
+				-- A guide's key passives only: take them in order below, with
+				-- the paths between them.
+				for _, entry in ipairs(pending) do
+					if spec.allocNodes[entry.node.id] then spec:DeallocSingleNode(entry.node) end
+					entry.node.allocMode = 0
+				end
+				spec:BuildAllDependsAndPaths()
+				left = pending
+			end
+			pending = left
+		end
 		-- Several passes, in case a node is listed before the one it hangs off.
-		for _ = 1, 3 do
+		for _ = 1, snapshot and 0 or 3 do
 			local left = { }
 			for _, entry in ipairs(pending) do
 				if not entry.node.alloc then
@@ -1487,7 +1529,7 @@ return function(ctx)
 		end
 		spec.allocMode = 0
 		for _, entry in ipairs(pending) do
-			t_insert(unresolved, "passive " .. tostring(entry.node.stringId) .. " (not connected)")
+			t_insert(unresolved, "passive " .. strip(entry.node.dn or entry.node.name or "") .. " (" .. tostring(entry.node.stringId) .. ", not connected on Path of Building's tree)")
 		end
 		spec:AddUndoState()
 
@@ -1500,13 +1542,14 @@ return function(ctx)
 				if not active then
 					t_insert(unresolved, "gem " .. tostring(entry.id))
 				else
-					local gems = { { name = active.name, level = 20 } }
+					-- By id: several gems share a name (Parry, Shred).
+					local gems = { { name = active.name, id = active.id, level = 20 } }
 					for _, sup in ipairs(entry.support_skills or { }) do
 						local supEntry = type(sup) == "string" and { id = sup } or sup
 						if inInterval(supEntry.level_interval, level) then
 							local g = findGem(build, supEntry.id)
 							if g then
-								t_insert(gems, { name = g.name, level = 20 })
+								t_insert(gems, { name = g.name, id = g.id, level = 20 })
 							else
 								t_insert(unresolved, "gem " .. tostring(supEntry.id))
 							end
@@ -1541,6 +1584,20 @@ return function(ctx)
 			items = itemNotes,
 			unresolved = unresolved,
 		}
+		-- No level ranges and no step notes: the file is a picture of one
+		-- character (poe.ninja exports these), not a guide to follow, and
+		-- its passives are in no particular order.
+		local notes = false
+		for _, st in ipairs(steps) do
+			if st.note then notes = true break end
+		end
+		result.plan.snapshot = (snapshot and #stages == 0 and not notes) or nil
+		result.plan.character_level = build.characterLevel
+		if result.plan.snapshot then
+			for _, st in ipairs(steps) do
+				if st.node and not build.spec.allocNodes[st.node] then st.unreached = true end
+			end
+		end
 		return result
 	end
 

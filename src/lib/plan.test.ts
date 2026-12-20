@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actLabel, noteLines, stageTitle, slotName, stageFor, stageLabel, stageLevel, stageSteps, stepBreakdown } from "./plan";
+import { actLabel, noteLines, stageTitle, slotName, stageFor, stageLabel, stageLevel, stageSteps, stepBreakdown, passiveHighlights } from "./plan";
 
 const stages = [
   { from: 0, to: 15 },
@@ -73,5 +73,24 @@ describe("act labels", () => {
   it("puts the act before the levels", () => {
     expect(stageTitle({ from: 16, to: 30 }, acts)).toBe("Act 2 · Levels 16–30");
     expect(stageTitle({ from: 16, to: 30 }, [])).toBe("Levels 16–30");
+  });
+});
+
+describe("passiveHighlights", () => {
+  it("groups a snapshot's keystones, notables and ascendancy notables by name, once each", () => {
+    const steps = [
+      { step: 1, name: "Unwavering Stance", keystone: true },
+      { step: 2, name: "Killer Instinct", notable: true },
+      { step: 3, name: "Anger Management", notable: true },
+      { step: 4, name: "Killer Instinct", notable: true, weapon_set: 2 },
+      { step: 5, name: "The Unseen Path", notable: true, ascendancy: true },
+      { step: 6, name: "Attribute" },
+      { step: 7, name: "Quest reward", quest: true, notable: true },
+    ];
+    expect(passiveHighlights(steps)).toEqual({
+      keystones: ["Unwavering Stance"],
+      notables: ["Anger Management", "Killer Instinct"],
+      ascendancy: ["The Unseen Path"],
+    });
   });
 });

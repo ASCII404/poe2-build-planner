@@ -124,6 +124,8 @@ export interface TreeData {
 
 export interface Gem {
   name: string;
+  /** PoB's gem id; picks the gem where several share a name (Parry, Shred). */
+  id?: string;
   level: number;
   quality: number;
   enabled: boolean;
@@ -366,12 +368,23 @@ export interface BuildPlan {
     name: string;
     note?: string;
     quest?: boolean;
+    keystone?: boolean;
+    notable?: boolean;
     ascendancy?: boolean;
     weapon_set?: number;
     other_stage?: boolean;
+    /** A snapshot's passive that couldn't be allocated on PoB's tree. */
+    unreached?: boolean;
   }[];
+  /** The character level the loaded passives work out to. */
+  character_level?: number;
   items: PlanItem[];
   unresolved: string[];
+  /**
+   * The file is a picture of one character (poe.ninja exports these): every
+   * passive, in no particular order, with no level ranges or step notes.
+   */
+  snapshot?: boolean;
 }
 
 export interface ImportResult extends EditorResult {

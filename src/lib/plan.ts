@@ -97,3 +97,18 @@ export function stepBreakdown(steps: BuildPlan["steps"]): string {
   if (quest) parts.push(`${quest} quest reward${quest === 1 ? "" : "s"}`);
   return parts.join(", ");
 }
+
+/**
+ * A snapshot's passives grouped for a summary: keystones, notables and
+ * ascendancy notables by name (each once, sorted). Small passives are only
+ * counted, in stepBreakdown.
+ */
+export function passiveHighlights(steps: BuildPlan["steps"]) {
+  const names = (pick: (s: BuildPlan["steps"][number]) => boolean | undefined) =>
+    [...new Set(steps.filter((s) => !s.quest && !s.unreached && pick(s)).map((s) => s.name))].sort((a, b) => a.localeCompare(b));
+  return {
+    keystones: names((s) => s.keystone && !s.ascendancy),
+    notables: names((s) => s.notable && !s.ascendancy),
+    ascendancy: names((s) => s.ascendancy && (s.notable || s.keystone)),
+  };
+}

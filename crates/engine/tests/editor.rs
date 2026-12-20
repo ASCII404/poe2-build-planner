@@ -606,6 +606,44 @@ fn build_file_stages_switch_passives_skills_and_gear() {
     e.quit();
 }
 
+/// A poe.ninja export of one character: every passive in no particular
+/// order, skills without levels, no gear. The passives are taken as listed
+/// (no extra path nodes), so the level comes out as the character's own, and
+/// gems that share a name with others (Shred, Parry) are found by their id.
+#[test]
+fn imports_a_poe_ninja_character_snapshot() {
+    let mut e = engine();
+    let file =
+        std::fs::read_to_string(repo_root().join("engine/tests/fixtures/ninja-snapshot.build"))
+            .unwrap();
+    let r = call(&mut e, "import_build_file", json!({ "json": file }));
+    let plan = &r["plan"];
+    assert_eq!(plan["snapshot"], true, "{plan}");
+    assert_eq!(r["build"]["ascendancy"], "Oracle");
+    assert_eq!(r["build"]["level"], 95, "{plan}");
+    // One passive PoB's tree can't reach the way the game does; it isn't
+    // pathed to with passives the character never took.
+    assert!(plan["unresolved"].as_array().unwrap().len() <= 1, "{plan}");
+    let groups = r["editor"]["skills"]["groups"].as_array().unwrap();
+    for name in ["Shred", "Parry"] {
+        let g = groups
+            .iter()
+            .find(|g| g["gems"][0]["name"] == name)
+            .unwrap_or_else(|| panic!("no {name} group"));
+        assert!(g["gems"][0]["error"].is_null(), "{g}");
+        assert_eq!(g["display"], name, "{g}");
+    }
+    // Saving the skills back keeps them (the id travels with the name).
+    let back: Vec<Value> = groups
+        .iter()
+        .filter(|g| g["source"].is_null())
+        .cloned()
+        .collect();
+    let again = call(&mut e, "set_skills", json!({ "groups": back, "main_group": 1 }));
+    assert_eq!(again["editor"]["skills"]["groups"][0]["display"], "Shred");
+    e.quit();
+}
+
 /// The tree can't go over the passive or ascendancy point budget: PoB only
 /// warns about it, the bridge refuses the allocation and leaves the tree as it was.
 #[test]
