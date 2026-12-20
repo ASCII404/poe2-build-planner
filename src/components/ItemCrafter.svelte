@@ -5,6 +5,7 @@
   // and where the roll sits in that tier's range. Shows what the item and
   // each mod change in the build before you equip it.
   import { onMount } from "svelte";
+  import { slotLabel } from "../lib/overview";
   import {
     editor,
     type CraftOptions,
@@ -157,9 +158,9 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="backdrop" role="presentation" onclick={onClose}></div>
-<div class="crafter" role="dialog" aria-label="Craft an item for {slot}">
+<div class="crafter" role="dialog" aria-label="Craft an item for {slotLabel(slot)}">
   <header>
-    <div class="title">Craft an item <span class="slot">{slot}</span></div>
+    <div class="title">Craft an item <span class="slot">{slotLabel(slot)}</span></div>
     <button class="close" onclick={onClose} aria-label="Close">✕</button>
   </header>
 
@@ -256,7 +257,7 @@
             </ul>
           </div>
           {#if preview.invalid}<p class="err">{preview.invalid}</p>{/if}
-          <h4>Compared to what's in {slot} now</h4>
+          <h4>Compared to what's in {slotLabel(slot)} now</h4>
           {#if itemImpact.length}
             {#each itemImpact as c (c.key)}
               <div class="chg" class:good={c.good} class:bad={!c.good}><span>{c.label}</span><b>{c.text}</b></div>
@@ -267,7 +268,7 @@
               </details>
             {/if}
           {:else}
-            <p class="muted small">No change to the stats shown.{#if initial} It matches the item in {slot} now.{/if}</p>
+            <p class="muted small">No change to the stats shown.{#if initial} It matches the item in {slotLabel(slot)} now.{/if}</p>
           {/if}
         {:else if previewError}
           <p class="err">{previewError}</p>
@@ -280,7 +281,7 @@
       <span class="muted small">Tiers and rolls come from Path of Building's mod data. T1 is the best tier.</span>
       <span class="spacer"></span>
       <button onclick={onClose}>Cancel</button>
-      <button class="primary" onclick={equip} disabled={busy || saving || !preview || !!preview.invalid}>Equip in {slot}</button>
+      <button class="primary" onclick={equip} disabled={busy || saving || !preview || !!preview.invalid}>Equip in {slotLabel(slot)}</button>
     </footer>
   {/if}
 </div>
@@ -307,8 +308,10 @@
   .seg { display: flex; }
   .seg button { border-radius: 0; padding: 0.3rem 0.8rem; font-size: 0.82rem; }
   .seg button:first-child { border-radius: 6px 0 0 6px; }
-  .seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
-  .seg button.on { color: var(--accent); border-color: var(--accent); }
+  .seg button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+  /* The buttons share one edge; the chosen one draws all four sides on top. */
+  .seg button { position: relative; }
+  .seg button.on { color: var(--accent); border-color: var(--accent); z-index: 1; }
   input, select {
     background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 5px;
     padding: 0.3rem 0.45rem; font: inherit; font-size: 0.84rem;

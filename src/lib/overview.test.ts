@@ -73,3 +73,23 @@ describe("slotShown", () => {
     expect(slotShown({ slot: "Helmet" }, true)).toBe(true);
   });
 });
+
+describe("slot names and groups", () => {
+  it("names slots the way the game does", async () => {
+    const { slotLabel, placeholderBase, hasMods, SLOT_GROUPS, weaponSets } = await import("./overview");
+    expect(slotLabel("Flask 1")).toBe("Life Flask");
+    expect(slotLabel("Flask 2")).toBe("Mana Flask");
+    expect(slotLabel("Weapon 1 Swap")).toBe("Main hand (weapon set II)");
+    expect(slotLabel("Weapon 2 Set 3")).toBe("Off hand (weapon set III)");
+    expect(slotLabel("Helmet")).toBe("Helmet");
+    expect(placeholderBase("Weapon 1 Swap")).toBe(placeholderBase("Weapon 1"));
+    expect(hasMods("Arm 1")).toBe(false);
+    expect(hasMods("Helmet")).toBe(true);
+    // Every gear slot PoB has is in one of the Items tab's groups.
+    const all = SLOT_GROUPS.flatMap((g) => g.slots);
+    for (const s of [...PANEL_SLOTS, ...BELT_SLOTS, ...SIDE_SLOTS]) expect(all).toContain(s.slot);
+    const none = () => undefined;
+    expect(weaponSets(none)).toEqual([1, 2]);
+    expect(weaponSets((s) => (s === "Weapon 1 Set 3" ? { slot: s } : undefined))).toEqual([1, 2, 3]);
+  });
+});

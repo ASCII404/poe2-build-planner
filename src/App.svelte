@@ -41,6 +41,7 @@
   import TreeView from "./components/TreeView.svelte";
   import SkillsPanel from "./components/SkillsPanel.svelte";
   import ItemsPanel from "./components/ItemsPanel.svelte";
+  import GearDialogs from "./components/GearDialogs.svelte";
   import StatsPanel from "./components/StatsPanel.svelte";
   import OverviewPanel from "./components/OverviewPanel.svelte";
   import ConfigPanel from "./components/ConfigPanel.svelte";
@@ -820,9 +821,13 @@
         {/if}
       </div>
 
+      {#if ed}
+        <GearDialogs {busy} onEquip={equip} {searchItems} stats={result?.stats ?? {}} />
+      {/if}
+
       <div class="panel" class:hidden={tab !== "items"}>
         {#if ed}
-          <ItemsPanel slots={ed.items.slots} {busy} onEquip={equip} onUnequip={unequip} {searchItems} stats={result?.stats ?? {}} />
+          <ItemsPanel slots={ed.items.slots} {busy} onUnequip={unequip} />
         {/if}
       </div>
 
@@ -839,7 +844,7 @@
 
       <div class="panel" class:hidden={tab !== "overview"}>
         {#if result}
-          <OverviewPanel {result} {busy} active={tab === "overview"} onGoToItems={() => (tab = "items")} onFullDps={setFullDps} />
+          <OverviewPanel {result} {busy} active={tab === "overview"} onUnequip={unequip} onFullDps={setFullDps} />
         {/if}
       </div>
 

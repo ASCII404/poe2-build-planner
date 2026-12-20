@@ -52,10 +52,30 @@ export function itemPicture(
   const box = path ? sheet.icons[path] : undefined;
   if (!box) return null;
   const [x, y, w, h] = box;
+  const frames = flaskFrames(path!, w, h);
+  if (frames) {
+    // A flask's picture holds three frames side by side: the glass, its
+    // shadow, and the liquid. The game draws the liquid with the glass over
+    // it, so show that: one full flask.
+    const fw = w / 3;
+    const k = Math.min(maxW / fw, maxH / h, 1.6);
+    const size = `${sheet.w * k}px ${sheet.h * k}px`;
+    const at = (fx: number) => `${-fx * k}px ${-y * k}px`;
+    return {
+      width: Math.floor(fw * k),
+      height: Math.round(h * k),
+      style: `background-image:url("${sheet.url}"),url("${sheet.url}");background-repeat:no-repeat;background-size:${size},${size};background-position:${at(x)},${at(x + 2 * fw)}`,
+    };
+  }
   const k = Math.min(maxW / w, maxH / h, 1.6);
   return {
     width: Math.round(w * k),
     height: Math.round(h * k),
     style: `background-image:url("${sheet.url}");background-size:${sheet.w * k}px ${sheet.h * k}px;background-position:${-x * k}px ${-y * k}px`,
   };
+}
+
+/** Whether an icon is a flask's three-frame strip (glass, shadow, liquid). */
+export function flaskFrames(path: string, w: number, h: number): boolean {
+  return /\/Flasks\//i.test(path) && w / h > 1.3;
 }

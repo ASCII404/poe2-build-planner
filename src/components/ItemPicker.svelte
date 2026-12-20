@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import type { ItemChoice } from "../lib/engine";
   import ItemArt from "./ItemArt.svelte";
+  import { slotLabel } from "../lib/overview";
 
   interface Props {
     slot: string;
@@ -51,9 +52,9 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="backdrop" role="presentation" onclick={onClose}></div>
-<div class="picker" role="dialog" aria-label="Choose an item for {slot}">
+<div class="picker" role="dialog" aria-label="Choose an item for {slotLabel(slot)}">
   <header>
-    <div class="title">Choose an item <span class="slot">{slot}</span></div>
+    <div class="title">Choose an item <span class="slot">{slotLabel(slot)}</span></div>
     <button class="close" onclick={onClose} aria-label="Close">✕</button>
   </header>
   <div class="controls">
@@ -87,7 +88,7 @@
       </div>
     {/if}
     {#if bases.length}
-      <h4>Base types <span>(pick one to choose its modifiers)</span></h4>
+      <h4>Base types <span>{bases.every((b) => b.type?.startsWith("Transcendent Limb")) ? "(they have no modifiers: pick one to equip it)" : "(pick one to choose its modifiers)"}</span></h4>
       <div class="grid">
         {#each bases as it (it.base_id)}
           <button class="card" onclick={() => onPick(it)} disabled={busy}>

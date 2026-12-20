@@ -1032,3 +1032,20 @@ fn extra_slots_open_with_the_ascendancy_that_grants_them() {
     );
     e.quit();
 }
+
+/// Transcendent Limbs (Arm/Leg slots) list the limb bases that fit them,
+/// and one goes in as a plain item: PoB has no modifiers for limbs.
+#[test]
+fn limb_slots_list_their_items() {
+    let mut e = engine();
+    call(&mut e, "new_build", json!({}));
+    for (slot, want) in [("Arm 1", "Transcendent Arm"), ("Leg 2", "Transcendent Leg")] {
+        let r = call(&mut e, "search_items", json!({ "query": "", "slot": slot, "limit": 500 }));
+        let items = r["items"].as_array().unwrap();
+        assert!(!items.is_empty(), "nothing fits {slot}");
+        assert!(items.iter().all(|i| i["type"].as_str().unwrap().ends_with(want)), "{r}");
+        let r = call(&mut e, "equip_item", json!({ "base_id": items[0]["base_id"], "slot": slot }));
+        let entry = r["editor"]["items"]["slots"].as_array().unwrap().iter().find(|s| s["slot"] == slot).unwrap().clone();
+        assert_eq!(entry["item"]["base"], items[0]["base"], "{entry}");
+    }
+}

@@ -9,8 +9,9 @@
   import { gemColor } from "../lib/gems";
   import {
     BELT_ART, BELT_SLOTS, INVENTORY_H, PANEL_H, PANEL_SLOTS, PANEL_W, SET_TAB, SIDE_SLOTS,
-    impactList, inventoryScale, rarityClass, slotShown, slotWeaponSet, weaponSlot, type Box,
+    hasMods, impactList, inventoryScale, rarityClass, slotLabel, slotShown, slotWeaponSet, weaponSets, weaponSlot, type Box,
   } from "../lib/overview";
+  import { chooseItem, editMods, gearView, pasteItem } from "../lib/gearView.svelte";
   import { hasInventoryArt, inventoryPicture, loadInventoryArt } from "../lib/inventoryArt.svelte";
   import { onMount } from "svelte";
   import { gameDataStatus } from "../lib/gameData";
@@ -39,23 +40,24 @@
   const pos = (b: Box) => `left:${b.x * K}px;top:${b.y * K}px;width:${b.w * K}px;height:${b.h * K}px`;
   onMount(() => { void loadInventoryArt(); });
   const art = $derived(hasInventoryArt());
-  // The weapon set shown (the game's I / II / III tabs). Only the first counts in the stats.
-  let weaponSet = $state(1);
+  // The weapon set shown (the game's I / II / III tabs), the same one the
+  // Items tab shows. Only the first counts in the stats.
+  const weaponSet = $derived(gearView.weaponSet);
 
   interface Props {
     result: EditorResult;
     /** Only fetch while the tab is visible. */
     active: boolean;
-    onGoToItems: () => void;
+    onUnequip: (slot: string) => void;
     /** Count a skill group in the build's combined damage, or stop counting it. */
     onFullDps: (group: number, on: boolean) => void;
     busy: boolean;
   }
-  let { result, active, onGoToItems, onFullDps, busy }: Props = $props();
+  let { result, active, onUnequip, onFullDps, busy }: Props = $props();
 
   const slotEntries = $derived(new Map(result.editor.items.slots.map((s) => [s.slot, s])));
   const slots = $derived(new Map(result.editor.items.slots.map((s) => [s.slot, s.item])));
-  const weaponSets = $derived([1, 2, 3].filter((n) => n < 3 || slotShown(slotEntries.get("Weapon 1 Set 3"), false) || slotShown(slotEntries.get("Weapon 2 Set 3"), false)));
+  const sets = $derived(weaponSets((s) => slotEntries.get(s)));
   // The panel's slots for the weapon set shown, and the extra ones this build has.
   const panelSlots = $derived(
     PANEL_SLOTS.map((p) => ({ ...p, slot: weaponSlot(p.slot, weaponSet) }))
@@ -64,14 +66,35 @@
   const sideSlots = $derived(SIDE_SLOTS.filter((p) => slotShown(slotEntries.get(p.slot), false)));
   const charmSlots = $derived(result.editor.items.charm_slots);
   const pickSet = (n: number) => {
-    weaponSet = n;
-    if (slotWeaponSet(selected)) selected = weaponSlot(selected.replace(/ (Swap|Set 3)$/, ""), n);
+    gearView.weaponSet = n;
   };
-  const slotTitle = (slot: string) => slot.replace(/ Swap$/, " (weapon set II)").replace(/ Set 3$/, " (weapon set III)");
+  // Follow the weapon set (here or in the Items tab) with the slot picked.
+  $effect(() => {
+    const n = gearView.weaponSet;
+    if (slotWeaponSet(selected)) selected = weaponSlot(selected.replace(/ (Swap|Set 3)$/, ""), n);
+  });
   let impacts = $state.raw<Map<string, ItemImpact>>(new Map());
   let loading = $state(false);
   let failed = $state("");
-  let selected = $state("Body Armour");
+  let selected = $state("");
+  // The item panel on the right: open while a slot is picked, and by its
+  // button at any time.
+  let panelOpen = $state(false);
+  /**
+   * Pick a slot: show its item on the right; an empty slot opens the item
+   * list for it right away. Picking the picked slot again lets it go and
+   * closes the panel.
+   */
+  function pickSlot(slot: string) {
+    if (selected === slot) {
+      selected = "";
+      panelOpen = false;
+      return;
+    }
+    selected = slot;
+    panelOpen = true;
+    if (!slots.get(slot)) chooseItem(slot);
+  }
 
   // Recalculate when the build changes while the tab is open.
   $effect(() => {
@@ -129,19 +152,20 @@
     ].filter(Boolean).join(" · ");
 </script>
 
-<div class="overview">
+<div class="overview" class:closed={!panelOpen}>
   <div class="left" bind:this={leftEl} bind:clientHeight={viewH}>
+    <div class="sizer" bind:clientWidth={gearW}></div>
+    <div class="stage" style="width:{PANEL_W * K}px">
     <div class="title">
       <h2>{label || describeBuild(result.build)}</h2>
       {#if label}<p class="who">{describeBuild(result.build)}</p>{/if}
-      <p>{equippedCount ? `${equippedCount} items equipped. Pick one to see what it does for the build.` : "No gear yet."}
+      <p>{equippedCount ? `${equippedCount} items equipped. Pick one to see what it does for the build, or an empty slot to choose an item for it.` : "No gear yet. Pick a slot to choose an item for it."}
         {#if loading}<span class="muted"> Calculating…</span>{/if}</p>
       {#if !art && gameDataStatus()?.imported}
         <p class="hint">Press <b>Game data</b> to import again and see this as the game's own inventory panel.</p>
       {/if}
     </div>
 
-    <div class="sizer" bind:clientWidth={gearW}></div>
     <div class="inv" class:drawn={!art} bind:this={gearEl} style="width:{PANEL_W * K}px;height:{INVENTORY_H * K}px;--k:{K}">
       {#if art}
         <img class="art" src={inventoryPicture("panel")} alt="" style={pos({ x: 0, y: 0, w: PANEL_W, h: PANEL_H })} />
@@ -152,7 +176,7 @@
         <div class="drawn-panel" style={pos({ x: 0, y: 0, w: PANEL_W, h: PANEL_H })}></div>
       {/if}
 
-      {#each weaponSets as n (n)}
+      {#each sets as n (n)}
         {@const pic = inventoryPicture(`set${n}-${weaponSet === n ? "on" : "off"}`)}
         <button class="settab" class:on={weaponSet === n} style={pos({ ...SET_TAB, x: SET_TAB.x + (n - 1) * (SET_TAB.w + 4) })}
           onclick={() => pickSet(n)} title={n === 1 ? "Weapon set I (counted in the stats)" : `Weapon set ${"I".repeat(n)} (not counted in the stats)`}>
@@ -183,6 +207,7 @@
         {@render slotButton(s.slot, s.label, s, true)}
       {/each}
     </div>
+    </div>
 
     {#snippet slotButton(slot: string, label: string, b: Box, showLabel: boolean)}
       {@const it = slots.get(slot)}
@@ -194,8 +219,8 @@
         class:noart={!!it && !itemPicture(it, 10, 10)}
         class:selected={selected === slot}
         style={pos(b)}
-        onclick={() => (selected = slot)}
-        title={it ? `${it.name}\n${it.base}` : `${label}: empty`}
+        onclick={() => pickSlot(slot)}
+        title={it ? `${it.name}\n${it.base}` : `${label}: empty, click to choose an item`}
       >
         {#if it}
           <ItemArt item={it} maxW={b.w * K - 6} maxH={b.h * K - 6} />
@@ -259,8 +284,26 @@
     </div>
   </div>
 
+  <button class="panel-toggle" onclick={() => (panelOpen = !panelOpen)} aria-expanded={panelOpen}
+    title={panelOpen ? "Close the item panel" : "Open the item panel"}>{panelOpen ? "›" : "‹"}</button>
+
+  {#if panelOpen}
   <aside class="right">
-    <div class="slot-title">{slotTitle(selected)}</div>
+    {#if !selected}
+      <p class="muted">Pick a slot in the inventory to see its item here, or an empty slot to choose an item for it.</p>
+    {:else}
+    <div class="slot-head">
+      <div class="slot-title">{slotLabel(selected)}</div>
+      <button class="close" onclick={() => pickSlot(selected)} title="Let go of this slot" aria-label="Let go of this slot">✕</button>
+    </div>
+    <div class="actions">
+      <button class="small" onclick={() => chooseItem(selected)} disabled={busy}>{item ? "Change item" : "Choose item"}</button>
+      <button class="small" onclick={() => pasteItem(selected)} disabled={busy}>Paste item</button>
+      {#if item?.craft && hasMods(selected)}
+        <button class="small" onclick={() => editMods(selected, item.craft!)} disabled={busy}>{item.rarity === "NORMAL" ? "Add mods" : "Edit mods"}</button>
+      {/if}
+      {#if item}<button class="small" onclick={() => onUnequip(selected)} disabled={busy}>Remove</button>{/if}
+    </div>
     {#if item}
       <div class="card {rarityClass(item.rarity)}">
         <div class="card-art"><ItemArt {item} maxW={180} maxH={200} /></div>
@@ -313,15 +356,30 @@
       {/if}
     {:else}
       <p class="muted">Nothing equipped here.</p>
-      <button onclick={onGoToItems}>Add an item</button>
+    {/if}
     {/if}
     {#if failed}<p class="error">{failed}</p>{/if}
   </aside>
+  {/if}
 </div>
 
 <style>
-  .overview { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 24rem; height: 100%; min-height: 0; }
+  .overview { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto 24rem; height: 100%; min-height: 0; }
+  .overview.closed { grid-template-columns: minmax(0, 1fr) auto; }
   .left { padding: 1.1rem 1.4rem; overflow: auto; }
+  /* The inventory and its title, centred in the space the panel leaves. */
+  .stage { margin: 0 auto; max-width: 100%; }
+  .panel-toggle {
+    align-self: center; width: 1.1rem; height: 4rem; padding: 0; border-radius: 6px 0 0 6px; border-right: 0;
+    background: var(--panel); color: var(--muted); font-size: 1rem; cursor: pointer;
+  }
+  .panel-toggle:hover { color: var(--accent); }
+  .slot-head { display: flex; align-items: center; margin-bottom: 0.4rem; }
+  .slot-head .slot-title { flex: 1; margin: 0; }
+  .close { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0.1rem 0.3rem; }
+  .close:hover { color: var(--text); }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.7rem; }
+  button.small { padding: 0.15rem 0.5rem; font-size: 0.78rem; white-space: nowrap; }
   .right { border-left: 1px solid var(--line); background: var(--panel); padding: 1.1rem; overflow: auto; }
   .title h2 { margin: 0; font-size: 1.15rem; }
   .title p { margin: 0.3rem 0 1rem; color: var(--muted); font-size: 0.85rem; }

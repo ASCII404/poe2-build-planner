@@ -62,9 +62,9 @@ export const BELT_SLOTS: BeltSlot[] = (() => {
   const cy = BELT_TOP + (FLASK.h - CHARMS.h) / 2;
   const cell = 322 / 3;
   return [
-    { slot: "Flask 1", label: "Life flask", x: x0 + 10, y: BELT_TOP + 9, w: 128, h: 213 },
+    { slot: "Flask 1", label: "Life Flask", x: x0 + 10, y: BELT_TOP + 9, w: 128, h: 213 },
     ...[0, 1, 2].map((i) => ({ slot: `Charm ${i + 1}`, label: "Charm", charm: i, x: cx + 5 + i * cell + 2, y: cy + 9, w: cell - 4, h: 104 })),
-    { slot: "Flask 2", label: "Mana flask", x: cx + CHARMS.w + BELT_GAP + 25, y: BELT_TOP + 9, w: 127, h: 213 },
+    { slot: "Flask 2", label: "Mana Flask", x: cx + CHARMS.w + BELT_GAP + 25, y: BELT_TOP + 9, w: 127, h: 213 },
   ];
 })();
 /** Where the flask and charm pictures go. */
@@ -121,6 +121,11 @@ export function slotShown(entry: { slot: string; item?: unknown; locked?: boolea
   if (always || entry.item) return true;
   if (/^(Arm|Leg) /.test(entry.slot)) return false;
   return !entry.locked;
+}
+
+/** The weapon sets the build has: I and II always, III with Master at Arms (or when something is in it). */
+export function weaponSets(entry: (slot: string) => { slot: string; item?: unknown; locked?: boolean } | undefined): number[] {
+  return [1, 2, 3].filter((n) => n < 3 || slotShown(entry("Weapon 1 Set 3"), false) || slotShown(entry("Weapon 2 Set 3"), false));
 }
 
 const LABELS: Record<string, string> = {
@@ -181,6 +186,44 @@ const rank = (k: string) => {
   const i = HEADLINE_ORDER.indexOf(k);
   return i < 0 ? HEADLINE_ORDER.length : i;
 };
+
+/**
+ * A slot's name as the player knows it: PoB's "Flask 1" is the Life Flask,
+ * "Weapon 1 Swap" the main hand of weapon set II, and so on.
+ */
+export function slotLabel(slot: string): string {
+  const named: Record<string, string> = {
+    "Flask 1": "Life Flask", "Flask 2": "Mana Flask", "Weapon 1": "Main hand", "Weapon 2": "Off hand",
+  };
+  const set = slotWeaponSet(slot);
+  const base = slot.replace(/ (Swap|Set 3)$/, "");
+  const name = named[base] ?? base;
+  return set > 1 ? `${name} (weapon set ${"I".repeat(set)})` : name;
+}
+
+/**
+ * A plain base type drawn faded in an empty slot, so every slot shows what
+ * goes there (like the game's empty inventory outlines).
+ */
+const PLACEHOLDERS: Record<string, string> = {
+  "Weapon 1": "Broadsword", "Weapon 2": "Wooden Buckler", Helmet: "Rusted Greathelm", "Body Armour": "Leather Vest",
+  Gloves: "Stocky Mitts", Boots: "Rawhide Boots", Amulet: "Crimson Amulet", "Ring 1": "Iron Ring", "Ring 2": "Iron Ring",
+  "Ring 3": "Iron Ring", Belt: "Rawhide Belt", "Flask 1": "Lesser Life Flask", "Flask 2": "Lesser Mana Flask",
+  "Charm 1": "Ruby Charm", "Charm 2": "Ruby Charm", "Charm 3": "Ruby Charm",
+};
+export const placeholderBase = (slot: string): string | undefined => PLACEHOLDERS[slot.replace(/ (Swap|Set 3)$/, "")];
+
+/** Transcendent Limbs have no modifiers in PoB's data, so there's nothing to craft on them. */
+export const hasMods = (slot: string) => !/^(Arm|Leg) \d/.test(slot);
+
+/** The Items tab's groups of slots, in the order the game's inventory reads. */
+export const SLOT_GROUPS: { title: string; slots: string[] }[] = [
+  { title: "Weapons", slots: ["Weapon 1", "Weapon 2"] },
+  { title: "Armour", slots: ["Helmet", "Body Armour", "Gloves", "Boots"] },
+  { title: "Jewellery", slots: ["Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt"] },
+  { title: "Flasks and charms", slots: ["Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3"] },
+  { title: "Other slots", slots: ["Prospero's Coin 1", "Prospero's Coin 2", "Arm 1", "Arm 2", "Leg 1", "Leg 2"] },
+];
 
 /** CSS class for an item rarity, matching the game's name colours. */
 export const rarityClass = (r?: string) => (r ? r.toLowerCase() : "normal");
