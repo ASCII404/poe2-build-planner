@@ -10,8 +10,10 @@
     busy: boolean;
     onStage: (level: number) => void;
     onSteps: (steps: number | undefined) => void;
+    /** Pick another .build file; it replaces this guide. */
+    onLoadAnother: () => void;
   }
-  let { plan, busy, onStage, onSteps }: Props = $props();
+  let { plan, busy, onStage, onSteps, onLoadAnother }: Props = $props();
 
   const current = $derived(stageFor(plan.stages, plan.level));
   // The stage's own steps: a guide can take some passives at some levels
@@ -37,6 +39,7 @@
       </p>
     </div>
     <span class="loaded">{plan.snapshot ? "Build loaded" : "Guide loaded"}</span>
+    <button onclick={onLoadAnother} disabled={busy} title="Open another .build file. It replaces this guide and the build it set up.">Load another guide…</button>
   </div>
 
   {#if plan.unresolved.length}
