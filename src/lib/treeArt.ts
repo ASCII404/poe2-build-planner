@@ -41,7 +41,8 @@ export class TreeArt {
   }
 
   /** Loads the sheet holding a class or ascendancy picture ("classWitch:Class1"). */
-  async loadClassArt(name: string): Promise<Sprite | undefined> {
+  async loadClassArt(art: string): Promise<Sprite | undefined> {
+    const name = classArtSprite(art);
     const m = /^class(\w+):/.exec(name);
     if (!m) return undefined;
     await this.loadSheet(`${BASE}background-${m[1].toLowerCase()}`);
@@ -75,6 +76,49 @@ export class TreeArt {
     }
     return true;
   }
+}
+
+// PoB2 v0.26.0 names class pictures after GGG's sprite frames ("classRanger:Class1");
+// its newer development trees use GGG's texture names instead ("ClassesDeadeye").
+// The sheets in public/tree-art only know the frame names, so map the new ones.
+const CLASS_ART: Record<string, string> = {
+  Infernalist: "classWitch:Class1",
+  "Blood Mage": "classWitch:Class2",
+  Lich: "classWitch:Class3",
+  "Abyssal Lich": "classWitch:Class4",
+  Deadeye: "classRanger:Class1",
+  Pathfinder: "classRanger:Class3",
+  "Master at Arms": "classDuelist:Class1",
+  Knight: "classDuelist:Class2",
+  Assassin: "classShadow:Class1",
+  Infiltrator: "classShadow:Class2",
+  Titan: "classWarrior:Class1",
+  Warbringer: "classWarrior:Class2",
+  "Smith of Kitava": "classWarrior:Class3",
+  Stormweaver: "classSorceress:Class1",
+  Chronomancer: "classSorceress:Class2",
+  "Disciple of Varashta": "classSorceress:Class3",
+  Amazon: "classHuntress:Class1",
+  "Spirit Walker": "classHuntress:Class2",
+  Ritualist: "classHuntress:Class3",
+  Tactician: "classMercenary:Class1",
+  Witchhunter: "classMercenary:Class2",
+  "Gemling Legionnaire": "classMercenary:Class3",
+  "Martial Artist": "classMonk:Class1",
+  Invoker: "classMonk:Class2",
+  "Acolyte of Chayula": "classMonk:Class3",
+  Oracle: "classDruid:Class1",
+  Shaman: "classDruid:Class2",
+};
+const BASE_CLASSES = ["Witch", "Ranger", "Duelist", "Shadow", "Warrior", "Sorceress", "Huntress", "Mercenary", "Monk", "Druid"];
+
+/** The sprite frame of a class or ascendancy picture, whichever way the engine names it. */
+export function classArtSprite(art: string): string {
+  const m = /^Classes(.+)$/.exec(art);
+  if (!m) return art;
+  const name = m[1];
+  if (BASE_CLASSES.includes(name)) return `class${name}:Class0`;
+  return CLASS_ART[name] ?? art;
 }
 
 export type NodeState = "normal" | "path" | "alloc";
