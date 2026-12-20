@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noteLines, slotName, stageFor, stageLabel, stageLevel, stageSteps, stepBreakdown } from "./plan";
+import { actLabel, noteLines, stageTitle, slotName, stageFor, stageLabel, stageLevel, stageSteps, stepBreakdown } from "./plan";
 
 const stages = [
   { from: 0, to: 15 },
@@ -50,5 +50,28 @@ describe("stageSteps", () => {
       { step: 3, name: "c" },
     ];
     expect(stageSteps(steps).map((s) => s.step)).toEqual([1, 3]);
+  });
+});
+
+describe("act labels", () => {
+  const acts = [
+    { name: "Act 1", from: 1, to: 15 },
+    { name: "Act 2", from: 16, to: 30 },
+    { name: "Act 3", from: 31, to: 44 },
+    { name: "Act 4", from: 45, to: 52 },
+    { name: "Interludes", from: 53, to: 64 },
+    { name: "Endgame", from: 65, to: 100 },
+  ];
+  it("names the acts a stage covers", () => {
+    expect(actLabel({ from: 0, to: 15 }, acts)).toBe("Act 1");
+    expect(actLabel({ from: 16, to: 44 }, acts)).toBe("Act 2–3");
+    expect(actLabel({ from: 31, to: 100 }, acts)).toBe("Act 3+");
+    expect(actLabel({ from: 45, to: 64 }, acts)).toBe("Act 4 – Interludes");
+    expect(actLabel({ from: 70, to: 100 }, acts)).toBe("Endgame");
+    expect(actLabel({ from: 1, to: 15 }, undefined)).toBeUndefined();
+  });
+  it("puts the act before the levels", () => {
+    expect(stageTitle({ from: 16, to: 30 }, acts)).toBe("Act 2 · Levels 16–30");
+    expect(stageTitle({ from: 16, to: 30 }, [])).toBe("Levels 16–30");
   });
 });

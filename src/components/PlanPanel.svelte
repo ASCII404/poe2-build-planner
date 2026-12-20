@@ -3,7 +3,7 @@
   // build site): level stages for skills, passives in the order to take
   // them, and the guide's gear, equipped from its uniques and gear notes.
   import type { BuildPlan } from "../lib/engine";
-  import { noteLines, slotName, stageFor, stageLabel, stageLevel, stageSteps, stepBreakdown } from "../lib/plan";
+  import { noteLines, slotName, stageFor, stageLevel, stageSteps, stageTitle, stepBreakdown } from "../lib/plan";
 
   interface Props {
     plan: BuildPlan;
@@ -48,8 +48,13 @@
   {#if plan.stages.length > 1}
     <div class="stages" role="group" aria-label="Skills by level">
       {#each plan.stages as stage (stage.from)}
-        <button class:active={stage === current} disabled={busy} onclick={() => onStage(stageLevel(stage))}>
-          {stageLabel(stage)}
+        <button
+          class:active={stage === current}
+          disabled={busy}
+          onclick={() => onStage(stageLevel(stage))}
+          title="Acts are named from the area level of each act's last quest; your level may run a little ahead or behind"
+        >
+          {stageTitle(stage, plan.acts)}
         </button>
       {/each}
     </div>
@@ -57,7 +62,7 @@
 
   <section class="stage-banner">
     <div class="stage-text">
-      <div class="eyebrow">{current ? stageLabel(current) : `Level ${plan.level}`} · Skills and passives</div>
+      <div class="eyebrow">{current ? stageTitle(current, plan.acts) : `Level ${plan.level}`} · Skills and passives</div>
       <div>
         {#if plan.stages.length > 1}Picking a stage loads the build as the guide has it at those levels: its passives, skills and gear, and the stats and damage that come with them. Take fewer passives by clicking a step.{:else}Take the guide's passives in order, then check the gear it recommends.{/if}
       </div>

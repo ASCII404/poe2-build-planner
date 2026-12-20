@@ -26,6 +26,7 @@
     type SkillGroup,
     type TreeNode,
   } from "./lib/engine";
+  import { actLabel, stageFor, stageLabel, stageLevel, stageTitle } from "./lib/plan";
   import { ATLAS_STORAGE_KEY, clearAtlas } from "./lib/atlasStore";
   import { loadSavedBuild, saveToLibrary, type SavedBuildInfo } from "./lib/library";
   import LibraryBanner from "./components/LibraryBanner.svelte";
@@ -690,6 +691,35 @@
           <div class="tree-tools">
             <input placeholder="Search passives (e.g. life, fire)" bind:value={search} />
             {#if search.trim().length >= 2}<span class="muted">{highlight.size} found</span>{/if}
+            {#if plan && plan.stages.length > 1}
+              {@const currentStage = stageFor(plan.stages, plan.level)}
+              <div class="stage-pick" role="group" aria-label="Guide stage">
+                <span class="muted">Guide stage</span>
+                {#if plan.stages.length <= 5}
+                  {#each plan.stages as stage (stage.from)}
+                    <button
+                      class:active={stage === currentStage}
+                      disabled={busy}
+                      onclick={() => planStage(stageLevel(stage))}
+                      title={`${stageTitle(stage, plan.acts)}: the guide's passives, skills and gear at these levels`}
+                    >
+                      {actLabel(stage, plan.acts) ?? stageLabel(stage)}
+                    </button>
+                  {/each}
+                {:else}
+                  <select
+                    disabled={busy}
+                    value={currentStage?.from}
+                    onchange={(e) => {
+                      const stage = plan?.stages.find((s) => s.from === Number(e.currentTarget.value));
+                      if (stage) planStage(stageLevel(stage));
+                    }}
+                  >
+                    {#each plan.stages as stage (stage.from)}<option value={stage.from}>{stageTitle(stage, plan.acts)}</option>{/each}
+                  </select>
+                {/if}
+              </div>
+            {/if}
             <span class="spacer"></span>
             <button class:active={!showAscendancy} onclick={() => (showAscendancy = false)}>Main tree</button>
             <button class:active={showAscendancy} onclick={() => (showAscendancy = true)} title="Every ascendancy of your class, side by side">
@@ -875,6 +905,9 @@
   .tree-tools .muted { background: rgba(17, 16, 18, 0.8); padding: 0.15rem 0.45rem; border-radius: 4px; }
   .tree-tools input { width: 260px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; font: inherit; }
   .tree-tools button.active { border-color: var(--accent); color: var(--accent); }
+  .stage-pick { display: flex; gap: 0.3rem; align-items: center; }
+  .stage-pick button { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+  .stage-pick select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.4rem; font: inherit; }
   .engine-box { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
   .engine-switch { display: flex; }
   .engine-switch button { padding: 0.35rem 0.75rem; font-size: 0.85rem; border-radius: 0; }

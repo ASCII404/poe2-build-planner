@@ -1115,6 +1115,41 @@ return function(ctx)
 		return stages
 	end
 
+	-- The campaign's level ranges, from PoB's quest data: each act ends at
+	-- the area level of its last quest and the next one starts after it.
+	-- The interludes (and the epilogue after them) are one part; the
+	-- endgame starts after them. Players are often a few levels above or
+	-- below these, so they only name a guide's stages.
+	local function campaignActs()
+		local parts, order = { }, { }
+		for _, quest in ipairs(data.questRewards or { }) do
+			local act, level = tonumber(quest.Act), tonumber(quest.AreaLevel)
+			if act and level then
+				local desc = type(quest.Description) == "string" and quest.Description or ""
+				local name = (desc:match("^Interlude") or desc:match("^Epilog")) and "Interludes" or ("Act " .. act)
+				if not parts[name] then
+					parts[name] = { name = name, act = act, to = level }
+					t_insert(order, parts[name])
+				else
+					parts[name].act = math.min(parts[name].act, act)
+					parts[name].to = math.max(parts[name].to, level)
+				end
+			end
+		end
+		table.sort(order, function(a, b) return a.act < b.act end)
+		local acts, from = { }, 1
+		for _, part in ipairs(order) do
+			if part.to >= from then
+				t_insert(acts, { name = part.name, from = from, to = part.to })
+				from = part.to + 1
+			end
+		end
+		if acts[1] and from <= 100 then
+			t_insert(acts, { name = "Endgame", from = from, to = 100 })
+		end
+		return acts
+	end
+
 	local function findGem(build, id)
 		if type(id) ~= "string" then return nil end
 		local gem = build.data.gems[id] or build.data.gems[(id:gsub("/Gem/", "/Gems/"))]
@@ -1436,6 +1471,7 @@ return function(ctx)
 			level = level,
 			steps_taken = maxSteps and math.min(maxSteps, #(file.passives or { })) or #(file.passives or { }),
 			stages = stages,
+			acts = campaignActs(),
 			steps = steps,
 			items = itemNotes,
 			unresolved = unresolved,

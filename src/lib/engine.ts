@@ -355,6 +355,8 @@ export interface BuildPlan {
   level: number;
   steps_taken: number;
   stages: { from: number; to: number }[];
+  /** The campaign's level ranges (Act 1, ..., Interludes, Endgame), from PoB's quest data. */
+  acts?: { name: string; from: number; to: number }[];
   /** quest: a quest reward that gives a passive point (no tree node). */
   /** ascendancy: an ascendancy passive; weapon_set: taken for that weapon set only. */
   /** other_stage: the guide takes this passive at other levels only, so it isn't allocated now. */

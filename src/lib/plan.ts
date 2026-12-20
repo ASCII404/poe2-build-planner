@@ -10,6 +10,31 @@ export function stageLabel(stage: Stage): string {
   return `Levels ${from}–${stage.to}`;
 }
 
+export type Act = NonNullable<BuildPlan["acts"]>[number];
+
+/**
+ * The part of the campaign a stage covers: "Act 1", "Act 2–3", "Act 3+"
+ * (through the endgame), "Interludes", "Endgame". Undefined without acts.
+ */
+export function actLabel(stage: Stage, acts: Act[] | undefined): string | undefined {
+  const from = Math.max(1, stage.from);
+  const hit = (acts ?? []).filter((a) => a.to >= from && a.from <= stage.to);
+  if (!hit.length) return undefined;
+  const first = hit[0];
+  const last = hit[hit.length - 1];
+  if (hit.length === 1) return first.name;
+  if (last.name === "Endgame" && last.to >= 100 && stage.to >= 100) return `${first.name}+`;
+  const short = (a: Act) => a.name.replace(/^Act /, "");
+  if (/^Act \d/.test(first.name) && /^Act \d/.test(last.name)) return `Act ${short(first)}–${short(last)}`;
+  return `${first.name} – ${last.name}`;
+}
+
+/** "Act 2–3 · Levels 16–44", or the levels alone when there are no acts. */
+export function stageTitle(stage: Stage, acts: Act[] | undefined): string {
+  const act = actLabel(stage, acts);
+  return act ? `${act} · ${stageLabel(stage)}` : stageLabel(stage);
+}
+
 /** The stage a character level falls in, or undefined. */
 export function stageFor(stages: Stage[], level: number): Stage | undefined {
   return stages.find((s) => level >= s.from && level <= s.to);

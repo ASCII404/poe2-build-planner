@@ -551,6 +551,15 @@ fn build_file_stages_switch_passives_skills_and_gear() {
         .map(|s| (s["from"].as_u64().unwrap(), s["to"].as_u64().unwrap()))
         .collect();
     assert_eq!(stages, vec![(0, 15), (16, 30), (31, 100)], "{plan}");
+    // The campaign's acts by level, from PoB's quest data, to name stages.
+    let acts = plan["acts"].as_array().unwrap();
+    assert_eq!(acts[0]["name"], "Act 1", "{plan}");
+    assert_eq!(acts[0]["from"], 1);
+    assert_eq!(acts.last().unwrap()["name"], "Endgame", "{plan}");
+    assert_eq!(acts.last().unwrap()["to"], 100);
+    for w in acts.windows(2) {
+        assert_eq!(w[1]["from"].as_u64(), w[0]["to"].as_u64().map(|t| t + 1), "{plan}");
+    }
     assert_eq!(plan["level"], 31);
     let tree = allocated(&late);
     for i in [0, 2, 3] {
